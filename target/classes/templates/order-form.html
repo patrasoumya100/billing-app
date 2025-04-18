@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Billing Form</title>
+    <style>
+
+    #amountInWordsWrapper {
+    max-width: 300px; /* Adjust as needed */
+    word-wrap: break-word;
+    white-space: normal;
+}
+    @media print {
+
+        @page {
+            size: 80mm auto;
+            margin: 5mm;
+        }
+
+        body {
+            width: 80mm;
+            font-size: 12px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        td, th {
+            padding: 2px;
+            font-size: 11px;
+        }
+
+        input {
+            border: none;
+            width: 50px;
+        }
+
+        button, .no-print {
+            display: none !important;
+        }
+    }
+
+    </style>
+</head>
+<body>
+<h2>Tribeni Bakery Billing</h2>
+<form th:action="@{/submit}" th:object="${order}" method="post">
+    <strong>Name:</strong>
+    <select th:field="*{name}" id="customerName">
+        <option value="Bishnu">Bishnu</option>
+        <option value="Dibakar">Dibakar</option>
+        <option value="Dilip">Dilip</option>
+        <option value="Ishwar">Ishwar</option>
+        <option value="Kabi">Kabi</option>
+        <option value="Laxman">Laxman</option>
+        <option value="Oth">Oth</option>
+        <option value="Pal">Pal</option>
+        <option value="Pandav">Pandav</option>
+        <option value="Pati">Pati</option>
+        <option value="Pitambar">Pitambar</option>
+        <option value="Rabi">Rabi</option>
+        <option value="Rama">Rama</option>
+        <option value="Ranka" selected>Ranka</option>
+        <option value="Ratna">Ratna</option>
+        <option value="Shp">Shp</option>
+        <option value="Sima">Sima</option>
+        <option value="Sushant">Sushant</option>
+        <option value="Titu">Titu</option>
+        <option value="Trinath">Trinath</option>
+        <option value="Umesh">Umesh</option>
+    </select><br/>
+
+    <p><strong>
+        Date: <input th:field="*{date}" type="date" style="width: 124px;"/>
+        &nbsp;&nbsp;
+        Inv.No: <span th:text="*{invoiceNo}">INV-XXXX</span>
+    </strong></p>
+    <input type="hidden" th:field="*{invoiceNo}"/>
+    <table>
+        <tr>
+            <th>Particular</th>
+            <th>Qty</th>
+            <th>Amount</th>
+        </tr>
+        <tr>
+            <td><input name="items[0].particular" value="200GM" style="width: 90px;"/></td>
+            <td><input name="items[0].quantity" value="0" type="number" min="0" style="width: 60px;"/></td>
+            <td><input name="items[0].amount" value="0" type="number" min="0" style="width: 60px;"/></td>
+        </tr>
+        <tr>
+            <td><input name="items[1].particular" value="400GM" style="width: 90px;"/></td>
+            <td><input name="items[1].quantity" value="0" type="number" min="0" style="width: 60px;"/></td>
+            <td><input name="items[1].amount" value="0" type="number" min="0" style="width: 60px;"/></td>
+        </tr>
+        <tr>
+            <td><input name="items[2].particular" value="PRE" style="width: 90px;"/></td>
+            <td><input name="items[2].quantity" value="0" type="number" min="0" style="width: 60px;"/></td>
+            <td><input name="items[2].amount" value="0" type="number" min="0" style="width: 60px;"/></td>
+        </tr>
+        <tr>
+            <td><input name="items[3].particular" value="L.BRD" style="width: 90px;"/></td>
+            <td><input name="items[3].quantity" value="0" type="number" min="0" style="width: 60px;"/></td>
+            <td><input name="items[3].amount" value="0" type="number" min="0" style="width: 60px;"/></td>
+        </tr>
+        <tr>
+            <td><input name="items[4].particular" value="R.BRD" style="width: 90px;"/></td>
+            <td><input name="items[4].quantity" value="0" type="number" min="0" style="width: 60px;"/></td>
+            <td><input name="items[4].amount" value="0" type="number" min="0" style="width: 60px;"/></td>
+        </tr>
+        <tr>
+            <td><input name="items[5].particular" value="S.R.BRD" style="width: 90px;"/></td>
+            <td><input name="items[5].quantity" value="0" type="number" min="0" style="width: 60px;"/></td>
+            <td><input name="items[5].amount" value="0" type="number" min="0" style="width: 60px;"/></td>
+        </tr>
+        <tr>
+            <td><input name="items[6].particular" value="F.L.BRD" style="width: 90px;"/></td>
+            <td><input name="items[6].quantity" value="0" type="number" min="0" style="width: 60px;"/></td>
+            <td><input name="items[6].amount" value="0" type="number" min="0" style="width: 60px;"/></td>
+        </tr>
+        <tr>
+            <td><input name="items[7].particular" value="Br.BRD" style="width: 90px;"/></td>
+            <td><input name="items[7].quantity" value="0" type="number" min="0" style="width: 60px;"/></td>
+            <td><input name="items[7].amount" value="0" type="number" min="0" style="width: 60px;"/></td>
+        </tr>
+        <tr>
+            <td><input name="items[8].particular" value="Pw.BRD" style="width: 90px;"/></td>
+            <td><input name="items[8].quantity" value="0" type="number" min="0" style="width: 60px;"/></td>
+            <td><input name="items[8].amount" value="0" type="number" min="0" style="width: 60px;"/></td>
+        </tr>
+        <tr>
+            <td><input name="items[9].particular" value="RUSK" style="width: 90px;"/></td>
+            <td><input name="items[9].quantity" value="0" type="number" min="0" style="width: 60px;"/></td>
+            <td><input name="items[9].amount" value="0" type="number" min="0" style="width: 60px;"/></td>
+        </tr>
+        <tr>
+            <td><input name="items[10].particular" value="CAKE1" style="width: 90px;"/></td>
+            <td><input name="items[10].quantity" value="0" type="number" min="0" style="width: 60px;"/></td>
+            <td><input name="items[10].amount" value="0" type="number" min="0" style="width: 60px;"/></td>
+        </tr>
+        <tr>
+            <td><input name="items[11].particular" value="CAKE2" style="width: 90px;"/></td>
+            <td><input name="items[11].quantity" value="0" type="number" min="0" style="width: 60px;"/></td>
+            <td><input name="items[11].amount" value="0" type="number" min="0" style="width: 60px;"/></td>
+        </tr>
+        <tr>
+            <td><input name="items[12].particular" value="CAKE3" style="width: 90px;"/></td>
+            <td><input name="items[12].quantity" value="0" type="number" min="0" style="width: 60px;"/></td>
+            <td><input name="items[12].amount" value="0" type="number" min="0" style="width: 60px;"/></td>
+        </tr>
+        <tr>
+            <td><input name="items[13].particular" value="COOKSES" style="width: 90px;"/></td>
+            <td><input name="items[13].quantity" value="0" type="number" min="0" style="width: 60px;"/></td>
+            <td><input name="items[13].amount" value="0" type="number" min="0" style="width: 60px;"/></td>
+        </tr>
+        <tr>
+            <td><input name="items[14].particular" value="ITEM1" style="width: 90px;"/></td>
+            <td><input name="items[14].quantity" value="0" type="number" min="0" style="width: 60px;"/></td>
+            <td><input name="items[14].amount" value="0" type="number" min="0" style="width: 60px;"/></td>
+        </tr>
+        <tr>
+            <td><input name="items[15].particular" value="ITEM2" style="width: 90px;"/></td>
+            <td><input name="items[15].quantity" value="0" type="number" min="0" style="width: 60px;"/></td>
+            <td><input name="items[15].amount" value="0" type="number" min="0" style="width: 60px;"/></td>
+        </tr>
+        <tr>
+            <td><input name="items[16].particular" value="ITEM3" style="width: 90px;"/></td>
+            <td><input name="items[16].quantity" value="0" type="number" min="0" style="width: 60px;"/></td>
+            <td><input name="items[16].amount" value="0" type="number" min="0" style="width: 60px;"/></td>
+        </tr>
+        <tr>
+            <td><input name="items[17].particular" value="ITEM4" style="width: 90px;"/></td>
+            <td><input name="items[17].quantity" value="0" type="number" min="0" style="width: 60px;"/></td>
+            <td><input name="items[17].amount" value="0" type="number" min="0" style="width: 60px;"/></td>
+        </tr>
+        <tr>
+            <td><input name="items[18].particular" value="ITEM5" style="width: 90px;"/></td>
+            <td><input name="items[18].quantity" value="0" type="number" min="0" style="width: 60px;"/></td>
+            <td><input name="items[18].amount" value="0" type="number" min="0" style="width: 60px;"/></td>
+        </tr>
+
+
+    </table>
+
+    <div style="display: flex; gap: 2rem;">
+        <p><strong>Total Items:</strong> <span id="totalItems">0</span></p>
+        <p><strong>Total Amount:</strong> <span id="totalAmount">0</span></p>
+    </div>
+    <div style="display: flex; gap: 2rem; align-items: center;">
+        <p style="margin: 0;"><strong>
+            Old Due: <span id="oldDueDisplay" th:text="*{oldDue}">0.0</span>
+            <input type="hidden" th:field="*{oldDue}"/>
+        </strong></p>
+
+        <p style="margin: 0;"><strong>
+            Total Payable: <span id="totalPayable">0.00</span>
+        </strong></p>
+    </div>
+    <p id="amountInWordsWrapper"><strong>Rs:&nbsp;</strong> <span id="amountInWords">Zero Rupees Only</span></p>
+    <p><strong>
+        Paid: <input th:field="*{paid}" type="number" min="0" style="width: 100px;"/>
+    </strong></p>
+
+    <div class="no-print" style="display: flex; gap: 1rem; margin-top: 1rem;">
+        <button type="submit">Submit</button>
+        <button type="button" onclick="window.print()">Print</button>
+    </div>
+    <hr/>
+    <div id="terms" style="margin-top: 1rem; font-size: 10px;">
+        <strong>Terms & Conditions:</strong>
+        <ol style="margin: 4px 0; padding-left: 16px;">
+            <li>Goods once sold will not be taken back or exchanged.</li>
+            <li>If you have any doubts, please ask the concerned person before placing the order.</li>
+            <li>Please check the quality before leaving. Prescribed Sales Tax declaration will be given.</li>
+        </ol>
+    </div>
+    <!--    <div th:if="${success}" style="color: green; font-weight: bold;">-->
+    <!--        <p th:text="${success}"></p>-->
+    <!--    </div>-->
+</form>
+<script>
+function convertNumberToWords(amount) {
+    const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine",
+                  "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen",
+                  "Seventeen", "Eighteen", "Nineteen"];
+    const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+
+    function numberToWords(n) {
+        if (n < 20) return ones[n];
+        if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 ? " " + ones[n % 10] : "");
+        if (n < 1000) return ones[Math.floor(n / 100)] + " Hundred" + (n % 100 ? " " + numberToWords(n % 100) : "");
+        if (n < 100000) return numberToWords(Math.floor(n / 1000)) + " Thousand" + (n % 1000 ? " " + numberToWords(n % 1000) : "");
+        if (n < 10000000) return numberToWords(Math.floor(n / 100000)) + " Lakh" + (n % 100000 ? " " + numberToWords(n % 100000) : "");
+        return numberToWords(Math.floor(n / 10000000)) + " Crore" + (n % 10000000 ? " " + numberToWords(n % 10000000) : "");
+    }
+
+    const intPart = Math.floor(amount);
+    if (intPart === 0) return "Zero Rupees Only";
+    return numberToWords(intPart) + " Rupees Only";
+}
+    function updateTotals() {
+        let totalItems = 0;
+        let totalAmount = 0;
+
+        // Loop through each row by index
+        for (let i = 0; i <= 18; i++) {
+            const qtyInput = document.querySelector(`input[name="items[${i}].quantity"]`);
+            const amtInput = document.querySelector(`input[name="items[${i}].amount"]`);
+
+            const qty = parseInt(qtyInput.value) || 0;
+            const amt = parseFloat(amtInput.value) || 0;
+
+            totalItems += qty;
+            totalAmount += qty * amt;
+
+        }
+
+        const oldDueInput = document.querySelector('input[name="oldDue"]');
+        const oldDue = parseFloat(oldDueInput.value) || 0;
+
+        // Display the results
+        document.getElementById('totalItems').textContent = totalItems;
+        document.getElementById('totalAmount').textContent = totalAmount.toFixed(2);
+        const totalPayable = totalAmount + oldDue;
+        document.getElementById('totalPayable').textContent = totalPayable.toFixed(2);
+
+        // Update amount in words
+    const inWords = convertNumberToWords(totalPayable);
+    document.getElementById('amountInWords').textContent = inWords;
+    }
+
+    function setCurrentDate() {
+        const today = new Date();
+        const yyyy = today.getFullYear();
+        const mm = String(today.getMonth() + 1).padStart(2, '0');
+        const dd = String(today.getDate()).padStart(2, '0');
+        const formattedDate = `${yyyy}-${mm}-${dd}`;
+
+        const dateInput = document.querySelector('input[type="date"]');
+        if (dateInput) {
+            dateInput.value = formattedDate;
+        }
+    }
+
+    // Attach event listeners to all inputs
+    document.querySelectorAll('input[name$=".quantity"], input[name$=".amount"]').forEach(input => {
+        input.addEventListener('input', updateTotals);
+    });
+
+    setCurrentDate();
+    // Initial total calculation
+    updateTotals();
+
+    document.getElementById('customerName').addEventListener('change', function () {
+        const selectedName = this.value;
+
+        if (!selectedName) return;
+
+        // Redirect to the same form, passing the name as a query param
+        window.location.href = `/?name=${encodeURIComponent(selectedName)}`;
+    });
+
+</script>
+</body>
+</html>

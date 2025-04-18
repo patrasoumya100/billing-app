@@ -1,0 +1,74 @@
+package com.example.billing.controller;
+
+import com.example.billing.model.Order;
+import com.example.billing.model.OrderItem;
+import com.example.billing.repository.OrderRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.*;
+
+@Controller
+public class OrderController {
+
+    @Autowired
+    private OrderRepository orderRepo;
+
+    @GetMapping("/")
+    public String showForm(@RequestParam(required = false) String name, Model model) {
+        Order order = new Order();
+
+        // Prepopulate 19 items
+        for (int i = 0; i < 19; i++) {
+            order.getItems().add(new OrderItem());
+        }
+        if (name == null) {
+            name = "Bishnu";
+        }
+        // Default name or user input
+        if (name != null && !name.isEmpty()) {
+            order.setName(name); // Set name for the order
+
+            Double oldDue = orderRepo.findOldDueByCustomerName(name);
+            order.setOldDue(oldDue != null ? oldDue : 0.0);
+        } else {
+            order.setOldDue(0.0);
+        }
+        int randomNumber = (int)(Math.random() * 90000000) + 10000000;
+        order.setInvoiceNo(randomNumber);
+        model.addAttribute("order", order);
+        return "order-form";
+    }
+
+    @PostMapping("/submit")
+    public String submit(@ModelAttribute Order order,Model model) {
+        int totalQty = 0;
+        double totalAmount = 0.0;
+
+        for (OrderItem item : order.getItems()) {
+            item.setOrder(order);
+            totalQty += item.getQuantity();
+            totalAmount += item.getQuantity() * item.getAmount();
+        }
+        order.setTotalItems(totalQty);
+        order.setTotalAmount(totalAmount);
+        order.setTotalPayable(order.getTotalPayable());
+        order.setOldDue(order.getTotalPayable() - order.getPaid());
+        orderRepo.save(order);
+        //model.addAttribute("success", "Order submitted successfully!");
+        return "redirect:/success";
+        //return "order-form";
+    }
+
+    @GetMapping("/get-old-due")
+    @ResponseBody
+    public Double getOldDue(@RequestParam String name) {
+        Double due = orderRepo.findOldDueByCustomerName(name);
+        return due != null ? due : 0.0;
+    }
+
+    @GetMapping("/success")
+    public String successPage() {
+        return "success";
+    }
+}
