@@ -17,7 +17,7 @@ public class OrderController {
     @Autowired
     private OrderRepository orderRepo;
 
-    @GetMapping("/")
+    @GetMapping("/order-form")
     public String showForm(@RequestParam(required = false) String name, Model model) {
         Order order = new Order();
         List<String> particulars = Arrays.asList(
@@ -71,7 +71,7 @@ public class OrderController {
         order.setOldDue(order.getTotalPayable() - order.getPaid());
         orderRepo.save(order);
         //model.addAttribute("success", "Order submitted successfully!");
-        return "redirect:/success";
+        return "redirect:/order-form";
         //return "order-form";
     }
 
@@ -85,5 +85,10 @@ public class OrderController {
     @GetMapping("/success")
     public String successPage() {
         return "success";
+    }
+
+    @GetMapping("/")
+    public String home() {
+        return "home"; // Will load home.html
     }
 }

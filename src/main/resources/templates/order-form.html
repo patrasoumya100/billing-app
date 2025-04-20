@@ -106,6 +106,7 @@
     <div class="no-print" style="display: flex; gap: 1rem; margin-top: 1rem;">
         <button type="submit">Submit</button>
         <button type="button" onclick="window.print()">Print</button>
+        <button type="button" onclick="window.location.href='/'">Home</button>
     </div>
 
     <hr/>
@@ -195,7 +196,7 @@ window.addEventListener('DOMContentLoaded', () => {
     document.getElementById('customerName').addEventListener('change', function () {
         const selectedName = this.value;
         if (!selectedName) return;
-        window.location.href = `/?name=${encodeURIComponent(selectedName)}`;
+        window.location.href = `/order-form?name=${encodeURIComponent(selectedName)}`;
     });
 
 });
