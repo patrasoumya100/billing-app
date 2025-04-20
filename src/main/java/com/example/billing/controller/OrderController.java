@@ -31,7 +31,7 @@ public class OrderController {
         model.addAttribute("particulars", particulars);
         model.addAttribute("customers", customers);
         // Prepopulate 19 items
-        for (int i = 0; i < 19; i++) {
+        for (int i = 0; i < particulars.size(); i++) {
             order.getItems().add(new OrderItem());
         }
         if (name == null) {
