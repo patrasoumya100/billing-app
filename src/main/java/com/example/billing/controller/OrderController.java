@@ -54,6 +54,9 @@ public class OrderController {
 
     @PostMapping("/submit")
     public String submit(@ModelAttribute Order order,Model model) {
+        // Remove items with quantity 0
+        order.getItems().removeIf(item -> item.getQuantity() == 0);
+
         int totalQty = 0;
         double totalAmount = 0.0;
 
