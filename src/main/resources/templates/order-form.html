@@ -42,7 +42,7 @@
     </style>
 </head>
 <body>
-<h2>Tribeni Bakery Billing</h2>
+<h2>Order Billing</h2>
 <form th:action="@{/submit}" th:object="${order}" method="post">
     <strong>Name:</strong>
     <select th:field="*{name}" id="customerName">

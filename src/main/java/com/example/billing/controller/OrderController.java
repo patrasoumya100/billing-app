@@ -1,7 +1,9 @@
 package com.example.billing.controller;
 
+import com.example.billing.model.Customer;
 import com.example.billing.model.Order;
 import com.example.billing.model.OrderItem;
+import com.example.billing.repository.CustomerRepository;
 import com.example.billing.repository.OrderRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
@@ -17,6 +19,9 @@ public class OrderController {
     @Autowired
     private OrderRepository orderRepo;
 
+    @Autowired
+    private CustomerRepository customerRepo;
+
     @GetMapping("/order-form")
     public String showForm(@RequestParam(required = false) String name, Model model) {
         Order order = new Order();
@@ -25,17 +30,18 @@ public class OrderController {
                 "F.L.BRD", "Br.BRD", "Pw.BRD", "RUSK", "CAKE1", "CAKE2",
                 "CAKE3", "COOKSES"
         );
-        List<String> customers = Arrays.asList(
-                "Bishnu","Dibakar","Dilip","Ishwar","Kabi","Laxman","Oth","Pal","Pandav","Pati","Pitambar","Rabi","Rama","Ranka","Ratna","Shp","Sima","Sushant","Titu","Trinath","Umesh"
-        );
+//        List<String> customers = Arrays.asList(
+//                "Bishnu","Dibakar","Dilip","Ishwar","Kabi","Laxman","Oth","Pal","Pandav","Pati","Pitambar","Rabi","Rama","Ranka","Ratna","Shp","Sima","Sushant","Titu","Trinath","Umesh"
+//        );
+        List<String> customers = customerRepo.findAllCustomerNames();
         model.addAttribute("particulars", particulars);
         model.addAttribute("customers", customers);
         // Prepopulate 19 items
         for (int i = 0; i < particulars.size(); i++) {
             order.getItems().add(new OrderItem());
         }
-        if (name == null) {
-            name = "Bishnu";
+        if (name == null && !customers.isEmpty()) {
+            name = customers.get(0);
         }
         // Default name or user input
         if (name != null && !name.isEmpty()) {
@@ -90,5 +96,17 @@ public class OrderController {
     @GetMapping("/")
     public String home() {
         return "home"; // Will load home.html
+    }
+
+    @GetMapping("/customers/new")
+    public String showAddCustomerForm(Model model) {
+        model.addAttribute("customer", new Customer());
+        return "add-customer";
+    }
+
+    @PostMapping("/customers/save")
+    public String saveCustomer(@ModelAttribute Customer customer) {
+        customerRepo.save(customer);
+        return "redirect:/"; // redirect to home after saving
     }
 }
