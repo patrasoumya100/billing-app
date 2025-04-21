@@ -109,4 +109,8 @@ public class OrderController {
         customerRepo.save(customer);
         return "redirect:/"; // redirect to home after saving
     }
+    @GetMapping("/login")
+    public String login() {
+        return "login"; // return login.html
+    }
 }
