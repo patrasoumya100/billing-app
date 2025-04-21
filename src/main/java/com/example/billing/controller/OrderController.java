@@ -12,8 +12,8 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Controller
 public class OrderController {
@@ -30,14 +30,8 @@ public class OrderController {
     @GetMapping("/order-form")
     public String showForm(@RequestParam(required = false) String name, Model model) {
         Order order = new Order();
-        List<String> particulars = Arrays.asList(
-                "200GM", "400GM", "PRE", "L.BRD", "R.BRD", "S.R.BRD",
-                "F.L.BRD", "Br.BRD", "Pw.BRD", "RUSK", "CAKE1", "CAKE2",
-                "CAKE3", "COOKSES"
-        );
-//        List<String> customers = Arrays.asList(
-//                "Bishnu","Dibakar","Dilip","Ishwar","Kabi","Laxman","Oth","Pal","Pandav","Pati","Pitambar","Rabi","Rama","Ranka","Ratna","Shp","Sima","Sushant","Titu","Trinath","Umesh"
-//        );
+        //List<Particular> particulars = particularRepo.findAll();
+        List<String> particulars = particularRepo.findAll().stream().map(s -> s.getName()).collect(Collectors.toList());
         List<String> customers = customerRepo.findAllCustomerNames();
         model.addAttribute("particulars", particulars);
         model.addAttribute("customers", customers);
