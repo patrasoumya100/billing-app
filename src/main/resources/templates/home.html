@@ -38,6 +38,14 @@
   <button type="submit">Add Customer</button>
 </form>
 <br>
+<form th:action="@{/particulars}" method="get">
+  <button type="submit">View Item</button>
+</form>
+<br>
+<form th:action="@{/items/new}" method="get">
+  <button type="submit">Add Item</button>
+</form>
+<br>
 <form th:action="@{/logout}" method="post">
   <button type="submit">Logout</button>
 </form>

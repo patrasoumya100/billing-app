@@ -3,8 +3,10 @@ package com.example.billing.controller;
 import com.example.billing.model.Customer;
 import com.example.billing.model.Order;
 import com.example.billing.model.OrderItem;
+import com.example.billing.model.Particular;
 import com.example.billing.repository.CustomerRepository;
 import com.example.billing.repository.OrderRepository;
+import com.example.billing.repository.ParticularRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -21,6 +23,9 @@ public class OrderController {
 
     @Autowired
     private CustomerRepository customerRepo;
+
+    @Autowired
+    private ParticularRepository particularRepo;
 
     @GetMapping("/order-form")
     public String showForm(@RequestParam(required = false) String name, Model model) {
@@ -112,5 +117,21 @@ public class OrderController {
     @GetMapping("/login")
     public String login() {
         return "login"; // return login.html
+    }
+
+    @GetMapping("/particulars")
+    public String showParticulars(Model model) {
+        model.addAttribute("particulars", particularRepo.findAll());
+        return "particulars-list";  // HTML page name
+    }
+    @GetMapping("/items/new")
+    public String showAddItemForm(Model model) {
+        model.addAttribute("particular", new Particular());
+        return "add-item";
+    }
+    @PostMapping("/items")
+    public String saveItem(@ModelAttribute Particular particular) {
+        particularRepo.save(particular);
+        return "redirect:/particulars";
     }
 }
