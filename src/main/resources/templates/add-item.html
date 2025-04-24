@@ -37,6 +37,20 @@
       button:hover {
           background-color: #45a049;
       }
+
+      a.button {
+          padding: 10px 20px;
+          background-color: #4CAF50;
+          color: white;
+          text-decoration: none;
+          border: none;
+          border-radius: 5px;
+          cursor: pointer;
+      }
+
+      a.button:hover {
+          background-color: #45a049;
+      }
   </style>
 </head>
 <body>
@@ -49,7 +63,10 @@
     <input type="number" id="amount" th:field="*{amount}" required />
 
     <br>
-    <button type="submit">Save</button>
+    <div style="display: flex; justify-content: center; gap: 10px; margin-top: 20px;">
+        <button type="submit">Save</button>
+        <a th:href="@{/}" class="button">Home</a>
+    </div>
 </form>
 </body>
 </html>
