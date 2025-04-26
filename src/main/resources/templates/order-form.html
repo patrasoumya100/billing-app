@@ -70,15 +70,17 @@
         <tr th:each="particular, iterStat : ${particulars}">
             <td>
                 <input th:name="'items[' + ${iterStat.index} + '].particular'"
-                       th:value="${particular}" style="width: 90px;" />
+                       th:value="${particular.name}" style="width: 90px;" readonly />
+                <input type="hidden" th:name="'items[' + ${iterStat.index} + '].amount'"
+                       th:value="${particular.amount}" class="rate-hidden" />
             </td>
             <td>
                 <input th:name="'items[' + ${iterStat.index} + '].quantity'"
-                       value="0" type="number" min="0" style="width: 60px;" />
+                       value="0" type="number" min="0" class="quantity-input" style="width: 60px;" />
             </td>
             <td>
-                <input th:name="'items[' + ${iterStat.index} + '].amount'"
-                       value="0" type="number" min="0" style="width: 60px;" />
+                <input th:name="'items[' + ${iterStat.index} + '].actualAmount'"
+                       class="actual-amount" type="text" readonly style="width: 80px; background-color: #f0f0f0;" />
             </td>
         </tr>
     </table>
@@ -148,31 +150,35 @@ window.addEventListener('DOMContentLoaded', () => {
 
     function updateTotals() {
         let totalItems = 0;
-        let totalAmount = 0;
+    let totalAmount = 0;
 
-        for (let i = 0; i < 100; i++) {
-            const qtyInput = document.querySelector(`input[name="items[${i}].quantity"]`);
-            const amtInput = document.querySelector(`input[name="items[${i}].amount"]`);
+    const rows = document.querySelectorAll('input.quantity-input');
 
-            if (!qtyInput || !amtInput) continue;
+    rows.forEach((qtyInput, index) => {
+        const rateInput = document.querySelectorAll('.rate-hidden')[index];
+        const actualAmtInput = document.querySelectorAll('.actual-amount')[index];
 
-            const qty = parseInt(qtyInput.value) || 0;
-            const amt = parseFloat(amtInput.value) || 0;
+        const qty = parseInt(qtyInput.value) || 0;
+        const rate = parseFloat(rateInput.value) || 0;
+        const actualAmt = qty * rate;
 
-            totalItems += qty;
-            totalAmount += qty * amt;
-        }
+        actualAmtInput.value = actualAmt.toFixed(2);
 
-        const oldDueInput = document.querySelector('input[name="oldDue"]');
-        const oldDue = parseFloat(oldDueInput?.value) || 0;
+        totalItems += qty;
+        totalAmount += actualAmt;
+    });
 
-        document.getElementById('totalItems').textContent = totalItems;
-        document.getElementById('totalAmount').textContent = totalAmount.toFixed(2);
-        const totalPayable = totalAmount + oldDue;
-        document.getElementById('totalPayable').textContent = totalPayable.toFixed(2);
+    const oldDueInput = document.querySelector('input[name="oldDue"]');
+    const oldDue = parseFloat(oldDueInput?.value) || 0;
 
-        const inWords = convertNumberToWords(totalPayable);
-        document.getElementById('amountInWords').textContent = inWords;
+    document.getElementById('totalItems').textContent = totalItems;
+    document.getElementById('totalAmount').textContent = totalAmount.toFixed(2);
+
+    const totalPayable = totalAmount + oldDue;
+    document.getElementById('totalPayable').textContent = totalPayable.toFixed(2);
+
+    const inWords = convertNumberToWords(totalPayable);
+    document.getElementById('amountInWords').textContent = inWords;
     }
 
     function setCurrentDate() {

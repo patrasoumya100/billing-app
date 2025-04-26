@@ -30,8 +30,8 @@ public class OrderController {
     @GetMapping("/order-form")
     public String showForm(@RequestParam(required = false) String name, Model model) {
         Order order = new Order();
-        //List<Particular> particulars = particularRepo.findAll();
-        List<String> particulars = particularRepo.findAll().stream().map(s -> s.getName()).collect(Collectors.toList());
+        List<Particular> particulars = particularRepo.findAll();
+        //List<String> particulars = particularRepo.findAll().stream().map(s -> s.getName()).collect(Collectors.toList());
         List<String> customers = customerRepo.findAllCustomerNames();
         model.addAttribute("particulars", particulars);
         model.addAttribute("customers", customers);
@@ -68,7 +68,7 @@ public class OrderController {
         for (OrderItem item : order.getItems()) {
             item.setOrder(order);
             totalQty += item.getQuantity();
-            totalAmount += item.getQuantity() * item.getAmount();
+            totalAmount += item.getActualAmount();
         }
         order.setTotalItems(totalQty);
         order.setTotalAmount(totalAmount);

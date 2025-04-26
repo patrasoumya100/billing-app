@@ -11,6 +11,8 @@ public class OrderItem {
     private int quantity;
     private double amount;
 
+    private double actualAmount;
+
     @ManyToOne
     @JoinColumn(name = "order_id")
     private Order order;
@@ -34,4 +36,12 @@ public class OrderItem {
 
     public Order getOrder() { return order; }
     public void setOrder(Order order) { this.order = order; }
+
+    public double getActualAmount() {
+        return actualAmount;
+    }
+
+    public void setActualAmount(double actualAmount) {
+        this.actualAmount = actualAmount;
+    }
 }
