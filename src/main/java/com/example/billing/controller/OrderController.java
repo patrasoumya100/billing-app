@@ -1,9 +1,6 @@
 package com.example.billing.controller;
 
-import com.example.billing.model.Customer;
-import com.example.billing.model.Order;
-import com.example.billing.model.OrderItem;
-import com.example.billing.model.Particular;
+import com.example.billing.model.*;
 import com.example.billing.repository.CustomerRepository;
 import com.example.billing.repository.OrderRepository;
 import com.example.billing.repository.ParticularRepository;
@@ -13,7 +10,6 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Controller
 public class OrderController {
@@ -127,5 +123,13 @@ public class OrderController {
     public String saveItem(@ModelAttribute Particular particular) {
         particularRepo.save(particular);
         return "redirect:/particulars";
+    }
+
+    @PostMapping("/particulars/update")
+    public String updateParticulars(@ModelAttribute ParticularListWrapper wrapper) {
+        for (Particular p : wrapper.getParticulars()) {
+            particularRepo.save(p); // or update logic
+        }
+        return "redirect:/particulars"; // or wherever you want to go after
     }
 }
