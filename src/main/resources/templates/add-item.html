@@ -3,70 +3,105 @@
 <head>
     <title>Add Item</title>
     <style>
-      body {
-          font-family: Arial, sans-serif;
-          text-align: center;
-          margin-top: 100px;
-      }
+        body {
+            font-family: Arial, sans-serif;
+            height: 100vh;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #f7f7f7;
+        }
 
-      form {
-          display: inline-block;
-          text-align: left;
-      }
+        .form-container {
+            background: white;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            max-width: 400px;
+            width: 100%;
+        }
 
-      label, input {
-          display: block;
-          margin: 10px 0;
-      }
+        h2 {
+            margin-bottom: 20px;
+            text-align: center;
+        }
 
-      input[type="text"], input[type="number"] {
-          padding: 8px;
-          width: 100%;
-          box-sizing: border-box;
-      }
+        .form-group {
+            margin-bottom: 15px;
+        }
 
-      button {
-          padding: 10px 20px;
-          background-color: #4CAF50;
-          color: white;
-          border: none;
-          border-radius: 5px;
-          cursor: pointer;
-      }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
 
-      button:hover {
-          background-color: #45a049;
-      }
+        .form-group input {
+            width: 100%;
+            padding: 8px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
 
-      a.button {
-          padding: 10px 20px;
-          background-color: #4CAF50;
-          color: white;
-          text-decoration: none;
-          border: none;
-          border-radius: 5px;
-          cursor: pointer;
-      }
+        .button-group {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 20px;
+        }
 
-      a.button:hover {
-          background-color: #45a049;
-      }
-  </style>
+        button, a.button {
+            padding: 10px 20px;
+            font-size: 14px;
+            border: none;
+            border-radius: 5px;
+            color: white;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        button {
+            background-color: #4CAF50;
+        }
+
+        button:hover {
+            background-color: #45a049;
+        }
+
+        a.button {
+            background-color: #d9534f;
+            text-align: center;
+            line-height: 30px;
+        }
+
+        a.button:hover {
+            background-color: #c9302c;
+        }
+    </style>
 </head>
 <body>
-<h1>Add New Item</h1>
-<form th:action="@{/items}" th:object="${particular}" method="post">
-    <label for="name">Item Name:</label>
-    <input type="text" id="name" th:field="*{name}" required />
 
-    <label for="amount">Amount:</label>
-    <input type="number" id="amount" th:field="*{amount}" required />
+<div class="form-container">
+    <form th:action="@{/items}" th:object="${particular}" method="post">
+        <h2>Add New Item</h2>
 
-    <br>
-    <div style="display: flex; justify-content: center; gap: 10px; margin-top: 20px;">
-        <button type="submit">Save</button>
-        <a th:href="@{/}" class="button">Home</a>
-    </div>
-</form>
+        <div class="form-group">
+            <label for="name">Item Name:</label>
+            <input type="text" id="name" th:field="*{name}" required />
+        </div>
+
+        <div class="form-group">
+            <label for="amount">Amount:</label>
+            <input type="number" id="amount" th:field="*{amount}" required />
+        </div>
+
+        <div class="button-group">
+            <button type="submit">Save</button>
+            <a th:href="@{/}" class="button">Home</a>
+        </div>
+    </form>
+</div>
+
 </body>
 </html>
