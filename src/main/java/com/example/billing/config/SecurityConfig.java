@@ -38,22 +38,38 @@ public class SecurityConfig {
 //                        .maximumSessions(1)
 //                        .expiredUrl("/login?session=expired")
 //                );
+//        http
+//                .authorizeHttpRequests(auth -> auth
+//                        .anyRequest().permitAll()
+//                )
+//                .csrf(c srf -> csrf.disable())
+//                .headers(headers -> headers
+//                        .frameOptions(frame -> frame.disable()) // ✅ New way to disable frame options
+//                );
         http
                 .authorizeHttpRequests(auth -> auth
-                        .anyRequest().permitAll()
+                        .requestMatchers("/particulars","/customer-sales","/particular-sales","/particulars/update","/items/new","/customers/new","/particulars/update")
+                        .authenticated() // Protect these routes, require authentication
+                        .anyRequest().permitAll() // Allow all other routes without authentication
                 )
-                .csrf(csrf -> csrf.disable())
+                .formLogin(form -> form
+                        .loginPage("/login")  // Specify the login page
+                        .permitAll()  // Allow anyone to access the login page
+                )
+                .logout(logout -> logout
+                        .logoutUrl("/logout")
+                        .logoutSuccessUrl("/"))
+                .csrf(csrf -> csrf.disable()) // If needed, disable CSRF protection for non-browser clients
                 .headers(headers -> headers
-                        .frameOptions(frame -> frame.disable()) // ✅ New way to disable frame options
+                        .frameOptions(frame -> frame.disable()) // Disable frame options if required
                 );
-
         return http.build();
     }
 
     @Bean
     public InMemoryUserDetailsManager userDetailsService(PasswordEncoder passwordEncoder) {
-        UserDetails user = User.withUsername("admin")
-                .password(passwordEncoder.encode("password"))  // password is "password"
+        UserDetails user = User.withUsername("maneet")
+                .password(passwordEncoder.encode("dubai"))  // password is "password"
                 .roles("USER")
                 .build();
         return new InMemoryUserDetailsManager(user);
