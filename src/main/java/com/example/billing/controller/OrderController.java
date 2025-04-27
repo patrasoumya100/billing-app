@@ -1,6 +1,7 @@
 package com.example.billing.controller;
 
 import com.example.billing.model.*;
+import com.example.billing.repository.CustomerOrderRepository;
 import com.example.billing.repository.CustomerRepository;
 import com.example.billing.repository.OrderRepository;
 import com.example.billing.repository.ParticularRepository;
@@ -9,7 +10,14 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.*;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Controller
 public class OrderController {
@@ -22,6 +30,9 @@ public class OrderController {
 
     @Autowired
     private ParticularRepository particularRepo;
+
+    @Autowired
+    private CustomerOrderRepository customerOrderRepo;
 
     @GetMapping("/order-form")
     public String showForm(@RequestParam(required = false) String name, Model model) {
@@ -131,5 +142,44 @@ public class OrderController {
             particularRepo.save(p); // or update logic
         }
         return "redirect:/particulars"; // or wherever you want to go after
+    }
+    @GetMapping("/customer-sales")
+    public String showCustomerSales(
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate,
+            Model model) {
+        // Fetch customer sales data
+        List<Object[]> salesList;
+        LocalDate start;
+        LocalDate end;
+        if (startDate != null && endDate != null) {
+            start = LocalDate.parse(startDate, DateTimeFormatter.ISO_DATE);
+            end = LocalDate.parse(endDate, DateTimeFormatter.ISO_DATE);
+            salesList = customerOrderRepo.findCustomerSalesBetweenDates(start, end);
+        } else {
+            start = LocalDate.now().minusYears(1);
+            end = LocalDate.now();
+            salesList = customerOrderRepo.findCustomerSalesBetweenDates(start, end);
+        }
+
+        long numberOfDays = Duration.between(start.atStartOfDay(), end.atStartOfDay()).toDays();
+        System.out.println(numberOfDays);
+        List<Map<String, Object>> salesListNew = new ArrayList<>();
+        for (Object[] record : salesList) {
+            String customerName = (String) record[0];
+            Double totalSales = (Double) record[1];
+
+            BigDecimal averageSales = new BigDecimal((totalSales / numberOfDays)).setScale(2,BigDecimal.ROUND_UP);
+            Map<String, Object> sale = new HashMap<>();
+            sale.put("name", customerName);
+            sale.put("totalSales", totalSales);
+            sale.put("averageSales", averageSales);
+
+            salesListNew.add(sale);
+        }
+        model.addAttribute("salesList", salesListNew);
+        model.addAttribute("startDate", startDate);
+        model.addAttribute("endDate", endDate);
+        return "customer-sales"; // Return the name of the HTML page
     }
 }

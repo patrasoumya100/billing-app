@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <title>Customer Sales | Tribeni Bakery</title>
+  <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background-color: #f2f2f2;
+        }
+        table {
+            width: 70%;
+            margin: 20px auto;
+            border-collapse: collapse;
+            background: white;
+        }
+        th, td {
+            padding: 10px;
+            text-align: center;
+            border: 1px solid #ccc;
+        }
+        th {
+            background-color: #4CAF50;
+            color: white;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .filter-form {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        input[type="date"], button {
+            padding: 8px;
+            margin: 5px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .button-group {
+            display: inline-flex;
+            gap: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Customer Sales</h1>
+
+<div class="filter-form">
+  <form th:action="@{/customer-sales}" method="get" class="button-group">
+    <label for="startDate">From:</label>
+    <input type="date" id="startDate" name="startDate" required>
+
+    <label for="endDate">To:</label>
+    <input type="date" id="endDate" name="endDate" required>
+
+    <button type="submit">Submit</button>
+    <a th:href="@{/}" class="home-button">
+      <button type="button">Home</button>
+    </a>
+  </form>
+</div>
+<div th:if="${salesList != null}">
+  <table>
+    <thead>
+    <tr>
+      <th>Customer Name</th>
+      <th>Total Sales</th>
+      <th>Average Sales per Day</th> <!-- new column -->
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="sale : ${salesList}">
+      <td th:text="${sale.name}">Customer Name</td>
+      <td th:text="'₹ ' + ${sale.totalSales}">Total Sales</td>
+      <td th:text="'₹ ' + ${sale.averageSales}">Average Sales</td> <!-- new column -->
+    </tr>
+    </tbody>
+  </table>
+</div>
+</body>
+</html>
