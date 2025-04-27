@@ -1,16 +1,13 @@
 package com.example.billing.controller;
 
 import com.example.billing.model.*;
-import com.example.billing.repository.CustomerOrderRepository;
-import com.example.billing.repository.CustomerRepository;
-import com.example.billing.repository.OrderRepository;
-import com.example.billing.repository.ParticularRepository;
+import com.example.billing.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
-import java.math.*;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -33,6 +30,9 @@ public class OrderController {
 
     @Autowired
     private CustomerOrderRepository customerOrderRepo;
+
+    @Autowired
+    private OrderItemRepository orderItemRepo;
 
     @GetMapping("/order-form")
     public String showForm(@RequestParam(required = false) String name, Model model) {
@@ -163,7 +163,6 @@ public class OrderController {
         }
 
         long numberOfDays = Duration.between(start.atStartOfDay(), end.atStartOfDay()).toDays();
-        System.out.println(numberOfDays);
         List<Map<String, Object>> salesListNew = new ArrayList<>();
         for (Object[] record : salesList) {
             String customerName = (String) record[0];
@@ -181,5 +180,28 @@ public class OrderController {
         model.addAttribute("startDate", startDate);
         model.addAttribute("endDate", endDate);
         return "customer-sales"; // Return the name of the HTML page
+    }
+
+    @GetMapping("/particular-sales")
+    public String showParticularSales(
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate,
+            Model model) {
+        // Fetch customer sales data
+        List<Object[]> salesList;
+        LocalDate start;
+        LocalDate end;
+        if (startDate != null && endDate != null) {
+            start = LocalDate.parse(startDate, DateTimeFormatter.ISO_DATE);
+            end = LocalDate.parse(endDate, DateTimeFormatter.ISO_DATE);
+            salesList = orderItemRepo.findParticularSalesBetweenDates(start, end);
+        } else {
+            start = LocalDate.now().minusYears(1);
+            end = LocalDate.now();
+            salesList = orderItemRepo.findParticularSalesBetweenDates(start, end);
+        }
+        System.out.println(start +" " + end);
+        model.addAttribute("salesList", salesList);
+        return "particular-sales"; // Return the name of the HTML page
     }
 }
