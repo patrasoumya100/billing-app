@@ -148,35 +148,42 @@ window.addEventListener('DOMContentLoaded', () => {
 
     function updateTotals() {
         let totalItems = 0;
-    let totalAmount = 0;
+        let totalAmount = 0;
 
-    const rows = document.querySelectorAll('input.quantity-input');
+        const rows = document.querySelectorAll('input.quantity-input');
 
-    rows.forEach((qtyInput, index) => {
-        const rateInput = document.querySelectorAll('.rate-hidden')[index];
-        const actualAmtInput = document.querySelectorAll('.actual-amount')[index];
+        rows.forEach((qtyInput, index) => {
+            const rateInput = document.querySelectorAll('.rate-hidden')[index];
+            const actualAmtInput = document.querySelectorAll('.actual-amount')[index];
 
-        const qty = parseInt(qtyInput.value) || 0;
-        const rate = parseFloat(rateInput.value) || 0;
-        const actualAmt = qty * rate;
+            const qty = parseInt(qtyInput.value) || 0;
+            const rate = parseFloat(rateInput.value) || 0;
+            const actualAmt = qty * rate;
 
-        actualAmtInput.value = actualAmt.toFixed(2);
+            actualAmtInput.value = actualAmt.toFixed(2);
 
-        totalItems += qty;
-        totalAmount += actualAmt;
-    });
+            totalItems += qty;
+            totalAmount += actualAmt;
+        });
 
-    const oldDueInput = document.querySelector('input[name="oldDue"]');
-    const oldDue = parseFloat(oldDueInput?.value) || 0;
+        const oldDueInput = document.querySelector('input[name="oldDue"]');
+        let oldDue = parseFloat(oldDueInput?.value) || 0;
 
-    document.getElementById('totalItems').textContent = totalItems;
-    document.getElementById('totalAmount').textContent = totalAmount.toFixed(2);
+        // Round Old Due to nearest integer (0.5 rule)
+        oldDue = Math.round(oldDue);
 
-    const totalPayable = totalAmount + oldDue;
-    document.getElementById('totalPayable').textContent = totalPayable.toFixed(2);
+        document.getElementById('oldDueDisplay').textContent = oldDue.toFixed(2);
 
-    const inWords = convertNumberToWords(totalPayable);
-    document.getElementById('amountInWords').textContent = inWords;
+        // Calculate Total Payable and round it similarly
+        let totalPayable = totalAmount + oldDue;
+        totalPayable = Math.round(totalPayable);
+
+        document.getElementById('totalItems').textContent = totalItems;
+        document.getElementById('totalAmount').textContent = totalAmount.toFixed(2);
+        document.getElementById('totalPayable').textContent = totalPayable.toFixed(2);
+
+        const inWords = convertNumberToWords(totalPayable);
+        document.getElementById('amountInWords').textContent = inWords;
     }
 
     function setCurrentDate() {
