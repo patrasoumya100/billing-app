@@ -3,6 +3,28 @@
 <head>
     <title>Billing Form</title>
     <style>
+        button {
+            padding: 6px 12px;
+            font-size: 14px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        .no-print button {
+            margin-right: 10px;
+        }
         #amountInWordsWrapper {
             max-width: 300px;
             word-wrap: break-word;
