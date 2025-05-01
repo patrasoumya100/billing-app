@@ -107,7 +107,7 @@
 
     <div class="no-print" style="display: flex; gap: 1rem; margin-top: 1rem;">
         <button type="submit">Submit</button>
-        <button type="button" onclick="window.print()">Print</button>
+        <button type="button" onclick="prepareAndPrint()">Print</button>
         <button type="button" onclick="window.location.href='/'">Home</button>
     </div>
 
@@ -209,6 +209,19 @@ window.addEventListener('DOMContentLoaded', () => {
         if (!selectedName) return;
         window.location.href = `/order-form?name=${encodeURIComponent(selectedName)}`;
     });
+
+    // Define prepareAndPrint in global scope
+    window.prepareAndPrint = function () {
+        const quantityInputs = document.querySelectorAll('input.quantity-input');
+        quantityInputs.forEach(input => {
+            const quantity = parseInt(input.value) || 0;
+            if (quantity === 0) {
+                const row = input.closest('tr');
+                if (row) row.remove();
+            }
+        });
+        window.print();
+    }
 
 });
 </script>
