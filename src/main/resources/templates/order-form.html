@@ -92,17 +92,19 @@
         <tr th:each="particular, iterStat : ${particulars}">
             <td>
                 <input th:name="'items[' + ${iterStat.index} + '].particular'"
-                       th:value="${particular.name}" style="width: 90px;" readonly />
+                       th:value="${particular.name}" style="width: 90px; text-align: right;" readonly />
                 <input type="hidden" th:name="'items[' + ${iterStat.index} + '].amount'"
                        th:value="${particular.amount}" class="rate-hidden" />
             </td>
             <td>
                 <input th:name="'items[' + ${iterStat.index} + '].quantity'"
-                       value="0" type="number" min="0" class="quantity-input" style="width: 60px;" />
+                       value="0" type="number" min="0" class="quantity-input"
+                       style="width: 60px; text-align: right;" />
             </td>
             <td>
                 <input th:name="'items[' + ${iterStat.index} + '].actualAmount'"
-                       class="actual-amount" type="text" readonly style="width: 80px; background-color: #f0f0f0;" />
+                       class="actual-amount" type="text" readonly
+                       style="width: 80px; background-color: #f0f0f0; text-align: right;" />
             </td>
         </tr>
     </table>
