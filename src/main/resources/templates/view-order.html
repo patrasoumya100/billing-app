@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <title>View Order | Tribeni Bakery</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      margin-top: 50px;
+    }
+
+    .form-container {
+      display: flex;
+      flex-direction: row;
+      justify-content: center;
+      align-items: center;
+      gap: 15px;
+      margin-bottom: 30px;
+    }
+
+    form {
+      display: inline-block;
+      text-align: left;
+    }
+
+    select, input[type="date"] {
+      padding: 8px;
+      margin: 8px 0;
+    }
+
+    button {
+      padding: 10px;
+      background-color: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      margin: 0 5px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background-color: #45a049;
+    }
+
+    .home-button {
+      background-color: #008CBA;
+      text-decoration: none;
+      color: white;
+      padding: 10px 20px;
+      border-radius: 8px;
+      display: inline-block;
+      text-align: center;
+    }
+
+    .home-button:hover {
+      background-color: #007BB5;
+    }
+
+    table {
+      margin: 0 auto;
+      border-collapse: collapse;
+      width: 90%;
+    }
+
+    table, th, td {
+      border: 1px solid black;
+    }
+
+    th, td {
+      padding: 10px;
+      text-align: center;
+    }
+
+    th {
+      background-color: #f2f2f2;
+    }
+  </style>
+</head>
+<body>
+<h2>View Order</h2>
+
+<form th:action="@{/fetch-orders}" method="get">
+  <div class="form-container">
+    <div>
+      <label for="name">Name:</label><br/>
+      <select name="name" id="name" required>
+        <option th:each="name : ${names}" th:value="${name}" th:text="${name}">Name</option>
+      </select>
+    </div>
+
+    <div>
+      <label for="orderDate">Date:</label><br/>
+      <input type="date" name="orderDate" id="orderDate" required/>
+    </div>
+
+    <div>
+      <button type="submit">View Order</button>
+    </div>
+
+    <div>
+      <a th:href="@{ /}" class="home-button">Back to Home</a>
+    </div>
+  </div>
+</form>
+
+<div th:if="${orders != null}">
+  <h3>Order Details:</h3>
+
+  <table>
+    <thead>
+    <tr>
+      <th>Order ID</th>
+      <th>Name</th>
+      <th>Order Date</th>
+      <th>Invoice No</th>
+      <th>Total Items</th>
+      <th>Old Due</th>
+      <th>Total Amount</th>
+      <th>Total Payable</th>
+      <th>Paid</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:if="${orders.isEmpty()}">
+      <td colspan="9">No Records</td>
+    </tr>
+    <tr th:each="order : ${orders}">
+      <td th:text="${order.id}">ID</td>
+      <td th:text="${order.name}">Name</td>
+      <td th:text="${order.date}">Date</td>
+      <td th:text="${order.invoiceNo}">Invoice</td>
+      <td th:text="${order.totalItems}">Items</td>
+      <td th:text="${order.oldDue}">Old Due</td>
+      <td th:text="${order.totalAmount}">Total Amt</td>
+      <td th:text="${order.totalPayable}">Payable</td>
+      <td th:text="${order.paid}">Paid</td>
+    </tr>
+    </tbody>
+  </table>
+</div>
+</body>
+</html>

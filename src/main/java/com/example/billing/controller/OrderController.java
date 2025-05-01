@@ -3,6 +3,7 @@ package com.example.billing.controller;
 import com.example.billing.model.*;
 import com.example.billing.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -34,6 +35,39 @@ public class OrderController {
     @Autowired
     private OrderItemRepository orderItemRepo;
 
+    @GetMapping("/view-order")
+    public String viewOrderPage(Model model) {
+        // Fetch a list of names from the database
+        List<String> names = customerRepo.findAllCustomerNames();
+        model.addAttribute("names", names);
+
+        List<Order> orders = orderRepo.findOrdersByNameAndDate("Bishnu", LocalDate.now());
+        for (Order order : orders) {
+            if (order.getItems() == null) {
+                order.setItems(new ArrayList<>()); // Prevent null
+            }
+        }
+        model.addAttribute("orders", orders);
+        return "view-order";
+    }
+
+    @GetMapping("/fetch-orders")
+    public String fetchOrders(@RequestParam String name,
+                              @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate orderDate,
+                              Model model) {
+        // Fetch a list of names from the database
+        List<String> names = customerRepo.findAllCustomerNames();
+        model.addAttribute("names", names);
+
+        List<Order> orders = orderRepo.findOrdersByNameAndDate(name, orderDate);
+        for (Order order : orders) {
+            if (order.getItems() == null) {
+                order.setItems(new ArrayList<>()); // Prevent null
+            }
+        }
+        model.addAttribute("orders", orders);
+        return "view-order";
+    }
     @GetMapping("/order-form")
     public String showForm(@RequestParam(required = false) String name, Model model) {
         Order order = new Order();
@@ -79,8 +113,8 @@ public class OrderController {
         }
         order.setTotalItems(totalQty);
         order.setTotalAmount(totalAmount);
-        order.setTotalPayable(order.getTotalPayable());
-        order.setOldDue(order.getTotalPayable() - order.getPaid());
+        order.setTotalPayable(Math.round(order.getTotalPayable()));
+        order.setOldDue(Math.round(order.getTotalPayable() - order.getPaid()));
         orderRepo.save(order);
         //model.addAttribute("success", "Order submitted successfully!");
         return "redirect:/order-form";
