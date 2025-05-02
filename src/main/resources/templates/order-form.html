@@ -64,22 +64,23 @@
 
     /* ✅ Watermark Style */
     body::before {
-        content: "Tribeni Bakery";
+        content: "TRIBENI BAKERY";
         position: fixed;
         top: 8%;
         left: 4%;
-        font-size: 36px;
+        font-size: 24px;
         color: rgba(0, 0, 0, 0.15); /* Faint grey */
         transform: rotate(-30deg);
         z-index: 0;
         white-space: nowrap;
         pointer-events: none;
+        font-family: 'Segoe Script', cursive;
     }
 }
     </style>
 </head>
 <body>
-<h2 style="text-align: left;">Order Billing</h2>
+<h2 style="margin-left: calc(7% - 20px); width: fit-content;">Order Billing</h2>
 <form th:action="@{/submit}" th:object="${order}" method="post">
     <strong>Name:</strong>
     <select th:field="*{name}" id="customerName">
