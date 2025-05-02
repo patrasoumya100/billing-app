@@ -32,39 +32,54 @@
         }
 
         @media print {
-            @page {
-                size: 80mm auto;
-                margin: 5mm;
-            }
+    @page {
+        size: 80mm auto;
+        margin: 5mm;
+    }
 
-            body {
-                width: 80mm;
-                font-size: 12px;
-            }
+    body {
+        width: 80mm;
+        font-size: 12px;
+        position: relative;
+    }
 
-            table {
-                width: 100%;
-                border-collapse: collapse;
-            }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+    }
 
-            td, th {
-                padding: 2px;
-                font-size: 11px;
-            }
+    td, th {
+        padding: 2px;
+        font-size: 11px;
+    }
 
-            input {
-                border: none;
-                width: 50px;
-            }
+    input {
+        border: none;
+        width: 50px;
+    }
 
-            button, .no-print {
-                display: none !important;
-            }
-        }
+    button, .no-print {
+        display: none !important;
+    }
+
+    /* ✅ Watermark Style */
+    body::before {
+        content: "Tribeni Bakery";
+        position: fixed;
+        top: 8%;
+        left: 4%;
+        font-size: 36px;
+        color: rgba(0, 0, 0, 0.15); /* Faint grey */
+        transform: rotate(-30deg);
+        z-index: 0;
+        white-space: nowrap;
+        pointer-events: none;
+    }
+}
     </style>
 </head>
 <body>
-<h2>Order Billing</h2>
+<h2 style="text-align: left;">Order Billing</h2>
 <form th:action="@{/submit}" th:object="${order}" method="post">
     <strong>Name:</strong>
     <select th:field="*{name}" id="customerName">
