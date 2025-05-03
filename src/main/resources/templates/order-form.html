@@ -80,7 +80,6 @@
     </style>
 </head>
 <body>
-<h2 style="margin-left: calc(7% - 20px); width: fit-content;">Order Billing</h2>
 <form th:action="@{/submit}" th:object="${order}" method="post">
     <strong>Name:</strong>
     <select th:field="*{name}" id="customerName">
