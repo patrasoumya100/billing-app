@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Customer List | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Customer List</h1>
+  <p class="subtitle">Edit, add or remove customers, then save. Reload the page to undo unsaved changes.</p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+  <form th:action="@{/customers/update}" method="post">
+    <div class="card card-flush">
+      <table>
+        <thead><tr><th>Customer name</th><th>Phone number</th><th>Address</th><th>Balance due (₹)</th><th></th></tr></thead>
+        <tbody id="rows">
+        <tr th:each="customer, iterStat : ${customers}" th:with="due=${balances.get(customer.id)}">
+          <td>
+            <input type="hidden" th:name="customers[__${iterStat.index}__].id" th:value="${customer.id}">
+            <input type="text" aria-label="Customer name" required
+                   th:name="customers[__${iterStat.index}__].name" th:value="${customer.name}">
+          </td>
+          <td><input type="tel" aria-label="Phone number" th:name="customers[__${iterStat.index}__].phone" th:value="${customer.phone}"></td>
+          <td><input type="text" aria-label="Address" th:name="customers[__${iterStat.index}__].address" th:value="${customer.address}"></td>
+          <td th:text="${due != null} ? ${due} : '0'">0</td>
+          <td><button type="button" class="btn btn-secondary remove-row">Remove</button></td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+    <div id="removed">
+      <input type="hidden" name="removedIds" th:each="id : ${removedIds}" th:value="${id}">
+    </div>
+    <div class="actions">
+      <button type="button" class="btn btn-secondary" id="addCustomer">+ Add customer</button>
+      <button type="submit" class="btn">Save changes</button>
+    </div>
+  </form>
+
+  <template id="newRow">
+    <tr>
+      <td><input type="text" name="customers[__i__].name" aria-label="Customer name" placeholder="New customer name" required></td>
+      <td><input type="tel" name="customers[__i__].phone" aria-label="Phone number" placeholder="Phone"></td>
+      <td><input type="text" name="customers[__i__].address" aria-label="Address" placeholder="Address"></td>
+      <td>0</td>
+      <td><button type="button" class="btn btn-secondary remove-row">Remove</button></td>
+    </tr>
+  </template>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<script>
+  const rows = document.getElementById('rows');
+  const template = document.getElementById('newRow').innerHTML;
+  let nextIndex = rows.children.length;
+
+  document.getElementById('addCustomer').addEventListener('click', () => {
+    rows.insertAdjacentHTML('beforeend', template.replaceAll('__i__', nextIndex++));
+    rows.lastElementChild.querySelector('input').focus();
+  });
+
+  // A saved customer is deleted only when the form is saved
+  rows.addEventListener('click', event => {
+    if (!event.target.classList.contains('remove-row')) return;
+    const row = event.target.closest('tr');
+    const id = row.querySelector('input[type="hidden"]')?.value;
+    if (id) {
+      const removed = document.createElement('input');
+      removed.type = 'hidden';
+      removed.name = 'removedIds';
+      removed.value = id;
+      document.getElementById('removed').appendChild(removed);
+    }
+    row.remove();
+  });
+</script>
+</body>
+</html>

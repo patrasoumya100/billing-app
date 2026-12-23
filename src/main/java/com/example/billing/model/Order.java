@@ -1,7 +1,9 @@
 package com.example.billing.model;
 
 import jakarta.persistence.*;
+import org.springframework.format.annotation.DateTimeFormat;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.*;
 
@@ -12,14 +14,19 @@ public class Order {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private String name;
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) // the format a date input needs
     private LocalDate date;
-    private double oldDue;
+    @Column(precision = 12, scale = 2)
+    private BigDecimal oldDue = BigDecimal.ZERO;
     private int totalItems;
-    private double paid;
+    @Column(precision = 12, scale = 2)
+    private BigDecimal paid = BigDecimal.ZERO;
 
-    private double totalPayable;
+    @Column(precision = 12, scale = 2)
+    private BigDecimal totalPayable = BigDecimal.ZERO;
 
-    private double totalAmount;
+    @Column(precision = 12, scale = 2)
+    private BigDecimal totalAmount = BigDecimal.ZERO;
 
     private int invoiceNo;
 
@@ -27,8 +34,8 @@ public class Order {
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> items = new ArrayList<>();
 
-    public double getTotalPayable() {
-        return getTotalAmount() + oldDue;
+    public BigDecimal getTotalPayable() {
+        return totalPayable;
     }
 
     // Getters & Setters
@@ -56,20 +63,20 @@ public class Order {
         this.date = date;
     }
 
-    public double getOldDue() {
+    public BigDecimal getOldDue() {
         return oldDue;
     }
 
-    public void setOldDue(double oldDue) {
-        this.oldDue = oldDue;
+    public void setOldDue(BigDecimal oldDue) {
+        this.oldDue = oldDue != null ? oldDue : BigDecimal.ZERO;
     }
 
-    public double getPaid() {
+    public BigDecimal getPaid() {
         return paid;
     }
 
-    public void setPaid(double paid) {
-        this.paid = paid;
+    public void setPaid(BigDecimal paid) {
+        this.paid = paid != null ? paid : BigDecimal.ZERO;
     }
 
     public List<OrderItem> getItems() {
@@ -84,7 +91,7 @@ public class Order {
         return totalItems;
     }
 
-    public void setTotalAmount(double totalAmount) {
+    public void setTotalAmount(BigDecimal totalAmount) {
         this.totalAmount = totalAmount;
     }
 
@@ -92,11 +99,11 @@ public class Order {
         this.totalItems = totalItems;
     }
 
-    public void setTotalPayable(double totalPayable) {
+    public void setTotalPayable(BigDecimal totalPayable) {
         this.totalPayable = totalPayable;
     }
 
-    public double getTotalAmount() {
+    public BigDecimal getTotalAmount() {
         return totalAmount;
     }
 

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Customer Sales Report | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Customer Sales Report</h1>
+  <p class="subtitle">Shows the last year unless you pick dates. Point at or click a total to see the items.</p>
+  <div class="card">
+    <form class="filters" th:action="@{/customer-sales}" method="get">
+      <div><label for="startDate">From</label><input type="date" id="startDate" name="startDate" th:value="${startDate}" required></div>
+      <div><label for="endDate">To</label><input type="date" id="endDate" name="endDate" th:value="${endDate}" required></div>
+      <button type="submit" class="btn">Show report</button>
+      <a class="btn btn-secondary" th:href="@{/download-customer-sales(startDate=${startDate}, endDate=${endDate})}">Download</a>
+      <a class="btn btn-secondary" th:if="${picked}" th:href="@{/customer-sales(clear=true)}">Clear dates</a>
+    </form>
+  </div>
+  <div th:if="${salesList != null}" class="card card-flush">
+    <table>
+      <thead><tr><th>Customer Name</th><th>Total Sales</th><th>Average Sales per Day</th></tr></thead>
+      <tbody>
+      <tr th:if="${salesList.isEmpty()}"><td colspan="3">No Records</td></tr>
+      <tr th:each="sale : ${salesList}">
+        <td th:text="${sale.name()}"></td>
+        <td>
+          <button type="button" class="items-trigger" th:data-title="|${sale.name()} - quantity taken|" th:text="'₹ ' + ${sale.totalSales()}"></button>
+          <ul hidden>
+            <li th:each="line : ${itemsByCustomer.get(sale.name())}"><span th:text="${line.item()}"></span><strong th:text="${line.quantity()}"></strong></li>
+          </ul>
+        </td>
+        <td th:text="'₹ ' + ${sale.averageSales()}"></td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+<th:block th:replace="~{fragments/items-popup :: popup}"></th:block>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

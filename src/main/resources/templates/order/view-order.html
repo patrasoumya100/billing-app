@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>View Customer Order | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>View Customer Order</h1>
+  <p class="subtitle">Choose a customer and date</p>
+  <p th:if="${message}" th:text="${message}" class="success"></p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+  <div class="card">
+    <form class="filters" th:action="@{/fetch-orders}" method="get">
+      <div><label for="name">Customer</label>
+        <select name="name" id="name" required>
+          <option th:each="name : ${names}" th:value="${name}" th:text="${name}" th:selected="${name == param.name?.toString()}">Name</option>
+        </select>
+      </div>
+      <div><label for="orderDate">Date</label><input type="date" name="orderDate" id="orderDate" th:value="${param.orderDate}" required></div>
+    </form>
+  </div>
+  <div th:if="${orders != null}" class="card card-flush">
+    <table>
+      <thead>
+      <tr><th>Order ID</th><th>Name</th><th>Order Date</th><th>Invoice No</th><th>Total Items</th><th>Balance Due</th><th>Total Amount</th><th>Total Payable</th><th>Paid</th><th></th></tr>
+      </thead>
+      <tbody>
+      <tr th:if="${orders.isEmpty()}"><td colspan="10">No Records</td></tr>
+      <tr th:each="order : ${orders}">
+        <td th:text="${order.id}">ID</td>
+        <td th:text="${order.name}">Name</td>
+        <td th:text="${order.date}">Date</td>
+        <td th:text="${order.invoiceNo}">Invoice</td>
+        <td th:text="${order.totalItems}">Items</td>
+        <td th:text="${order.oldDue}">Old Due</td>
+        <td th:text="${order.totalAmount}">Total Amt</td>
+        <td th:text="${order.totalPayable}">Payable</td>
+        <td th:text="${order.paid}">Paid</td>
+        <td><a class="btn btn-secondary" th:href="@{/view-order-details/{id}(id=${order.id})}">Details / Print</a>
+          <a class="btn btn-secondary" th:if="${canCorrectBills and order.totalItems > 0}" th:href="@{/edit-order/{id}(id=${order.id})}">Edit</a>
+          <form th:if="${canCorrectBills and order.totalItems > 0}" th:action="@{/cancel-order/{id}(id=${order.id})}" method="post" style="display: inline;">
+            <button type="submit" class="btn btn-secondary">Cancel bill</button>
+          </form></td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<script>
+  // show the bills as soon as a date is picked, and again when the customer changes
+  const date = document.getElementById('orderDate');
+  function show() {
+    if (date.value >= '2000') date.form.submit(); // ignores an empty or half-typed date
+  }
+  date.addEventListener('change', show);
+  document.getElementById('name').addEventListener('change', show);
+</script>
+</body>
+</html>

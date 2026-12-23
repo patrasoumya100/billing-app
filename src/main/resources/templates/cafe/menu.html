@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Café Menu | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Menu</h1>
+  <p class="subtitle">Café items and prices. Prices include GST. Untick Available when an item is sold out, then save.</p>
+  <p th:if="${message}" th:text="${message}" class="success"></p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+  <form th:action="@{/cafe/menu/save}" method="post">
+    <div class="card card-flush">
+      <table>
+        <thead><tr><th>Item</th><th>Category</th><th>Price (₹)</th><th>GST %</th><th>Available</th><th></th></tr></thead>
+        <tbody id="rows">
+        <tr th:each="item, row : ${items}">
+          <td>
+            <input type="hidden" class="item-id" th:name="items[__${row.index}__].id" th:value="${item.id}">
+            <input type="text" aria-label="Item name" required th:name="items[__${row.index}__].name" th:value="${item.name}">
+          </td>
+          <td><input type="text" aria-label="Category" list="categories" th:name="items[__${row.index}__].category" th:value="${item.category}"></td>
+          <td><input type="number" step="0.01" min="0" aria-label="Price" required th:name="items[__${row.index}__].price" th:value="${item.price}"></td>
+          <td><input type="number" step="0.01" min="0" max="100" aria-label="GST percent" required th:name="items[__${row.index}__].gstRate" th:value="${item.gstRate}"></td>
+          <td><input type="checkbox" aria-label="Available" style="width: auto;" value="true" th:name="items[__${row.index}__].available" th:checked="${item.available}"></td>
+          <td><button type="button" class="btn btn-secondary remove-row">Remove</button></td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+    <datalist id="categories">
+      <option value="Coffee"></option><option value="Tea"></option><option value="Cakes"></option>
+      <option value="Snacks"></option><option value="Cold drinks"></option>
+    </datalist>
+    <div id="removed">
+      <input type="hidden" name="removedIds" th:each="id : ${removedIds}" th:value="${id}">
+    </div>
+    <div class="actions">
+      <button type="button" class="btn btn-secondary" id="addItem">+ Add item</button>
+      <button type="submit" class="btn">Save menu</button>
+    </div>
+  </form>
+
+  <template id="newRow">
+    <tr>
+      <td><input type="text" name="items[__i__].name" aria-label="Item name" placeholder="New item" required></td>
+      <td><input type="text" name="items[__i__].category" aria-label="Category" list="categories"></td>
+      <td><input type="number" step="0.01" min="0" name="items[__i__].price" aria-label="Price" required></td>
+      <td><input type="number" step="0.01" min="0" max="100" name="items[__i__].gstRate" aria-label="GST percent" value="5" required></td>
+      <td><input type="checkbox" name="items[__i__].available" value="true" aria-label="Available" style="width: auto;" checked></td>
+      <td><button type="button" class="btn btn-secondary remove-row">Remove</button></td>
+    </tr>
+  </template>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<script>
+  const rows = document.getElementById('rows');
+  const template = document.getElementById('newRow').innerHTML;
+  let nextIndex = rows.children.length;
+
+  document.getElementById('addItem').addEventListener('click', () => {
+    rows.insertAdjacentHTML('beforeend', template.replaceAll('__i__', nextIndex++));
+    rows.lastElementChild.querySelector('input').focus();
+  });
+
+  // A saved item is removed only when the menu is saved
+  rows.addEventListener('click', event => {
+    if (!event.target.classList.contains('remove-row')) return;
+    const row = event.target.closest('tr');
+    const id = row.querySelector('.item-id')?.value;
+    if (id) {
+      const removed = document.createElement('input');
+      removed.type = 'hidden';
+      removed.name = 'removedIds';
+      removed.value = id;
+      document.getElementById('removed').appendChild(removed);
+    }
+    row.remove();
+  });
+</script>
+</body>
+</html>

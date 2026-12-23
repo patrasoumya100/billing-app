@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+  <th:block th:fragment="series(list, ranking, peak, heading, unit)">
+    <nav class="chips">
+      <a th:href="@{/trends(view=${view})}" th:classappend="${monthIndex < 0} ? 'active'">All 12 months</a>
+      <a th:each="month, stat : ${trends.months()}" th:href="@{/trends(view=${view}, month=${month.toString()})}"
+         th:text="${trends.monthlySales()[stat.index].label()}"
+         th:classappend="${monthIndex == stat.index} ? 'active'">Jan</a>
+    </nav>
+    <div class="card">
+      <h2 th:text="|${heading} comparison, ${monthIndex < 0 ? 'last 12 months' : trends.monthlySales()[monthIndex].label()}|">Comparison</h2>
+      <p class="hint" th:text="${unit}">Unit</p>
+      <p th:if="${ranking.isEmpty()}">No Records</p>
+      <div class="rank" th:each="bar : ${ranking}" th:title="|${bar.label()}: ${bar.value()}|">
+        <span th:text="${bar.label()}">Name</span>
+        <span class="rank-track"><span class="rank-fill" th:style="|width: ${bar.percent()}%|"></span></span>
+        <strong th:text="${bar.value()}">0</strong>
+      </div>
+    </div>
+    <div class="card card-flush">
+      <h2 class="card-title" th:text="|${heading} month by month|">Month by month</h2>
+      <table class="heat">
+        <thead>
+        <tr><th th:text="${heading}">Name</th><th th:each="bar : ${trends.monthlySales()}" th:text="${bar.label()}">Jan</th><th>Total</th></tr>
+        </thead>
+        <tbody>
+        <tr th:each="row : ${list}">
+          <td th:text="${row.name()}">Name</td>
+          <td th:each="cell : ${row.months()}" th:text="${cell.value()}"
+              th:title="|${row.name()}, ${cell.label()}: ${cell.value()}|"
+              th:style="|background: rgba(200, 51, 43, ${peak.signum() > 0 ? cell.value().doubleValue() * 0.45 / peak.doubleValue() : 0})|">0</td>
+          <td><strong th:text="${row.total()}">0</strong></td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </th:block>
+</body>
+</html>

@@ -1,68 +1,28 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
 <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Login | Tribeni Bakery</title>
-  <style>
-        body {
-            font-family: Arial, sans-serif;
-            text-align: center;
-            margin-top: 100px;
-        }
-
-        form {
-            display: inline-block;
-            text-align: left;
-        }
-
-        input[type="text"], input[type="password"] {
-            width: 100%;
-            padding: 8px;
-            margin: 8px 0;
-        }
-
-        button {
-            width: 100%;
-            padding: 10px;
-            background-color: #4CAF50;
-            color: white;
-            border: none;
-            border-radius: 8px;
-        }
-
-        button:hover {
-            background-color: #45a049;
-        }
-
-        .home-button {
-            margin-top: 20px;
-            display: inline-block;
-            background-color: #008CBA;
-            text-decoration: none;
-            color: white;
-            padding: 10px 20px;
-            border-radius: 8px;
-        }
-
-        .home-button:hover {
-            background-color: #007BB5;
-        }
-  </style>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/bakery-bg.css}">
 </head>
-<body>
-<h2>Login to Continue</h2>
-<form th:action="@{/login}" method="post">
-  <label for="username">Username:</label><br/>
-  <input type="text" name="username" id="username" required/><br/>
-
-  <label for="password">Password:</label><br/>
-  <input type="password" name="password" id="password" required/><br/>
-
-  <button type="submit">Login</button>
-</form>
-
-<!-- Home page button -->
-<br/>
-<a th:href="@{/}" class="home-button">Go to Home Page</a>
-
+<body class="bakery">
+<div th:replace="~{fragments/bakery-bg :: icons}"></div>
+<main class="page page-narrow">
+  <div class="hero"><img th:src="@{/images/triveni_logo.jpg}" alt="Tribeni Bakery"></div>
+  <div class="card">
+    <h1>Sign in</h1>
+    <p class="subtitle">Enter your username and password</p>
+    <p th:if="${param.error}" class="error">Wrong username or password.</p>
+    <form th:action="@{/login}" method="post">
+      <div class="field"><label for="username">Username</label><input type="text" name="username" id="username" required></div>
+      <div class="field"><label for="password">Password</label><input type="password" name="password" id="password" required></div>
+      <button type="submit" class="btn btn-block">Login</button>
+    </form>
+  </div>
+  <p class="center"><a th:href="@{/}">Back to home</a></p>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>

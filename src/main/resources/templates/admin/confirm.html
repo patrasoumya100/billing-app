@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Please confirm | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page" style="max-width: 560px;">
+  <div class="card">
+    <h1 th:text="${question}">Are you sure?</h1>
+    <ul>
+      <li th:each="detail : ${details}" th:text="${detail}">What will be deleted</li>
+    </ul>
+    <p class="error">Nothing has been changed yet. Once you confirm, this cannot be undone.</p>
+    <form th:action="${action}" method="post" onsubmit="this.querySelector('button').disabled = true">
+      <input type="hidden" th:each="field : ${fields}" th:name="${field.name()}" th:value="${field.value()}">
+      <input type="hidden" name="confirmed" value="true">
+      <div class="actions">
+        <a class="btn btn-secondary" id="no" th:href="@{${backUrl}}">No, go back</a>
+        <button type="submit" class="btn" th:text="${yes}">Yes</button>
+      </div>
+    </form>
+  </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<script>document.getElementById('no').focus(); // so a stray Enter key does not delete</script>
+</body>
+</html>

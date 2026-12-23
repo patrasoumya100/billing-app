@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!-- Shows the hidden list that follows an .items-trigger button, on hover or click -->
+<th:block th:fragment="popup">
+<div id="itemsPopup" class="items-popup" role="dialog" aria-label="Items taken" hidden></div>
+<script>
+  const popup = document.getElementById('itemsPopup');
+  let pinned = null; // the total that was clicked; its list stays open
+
+  function show(trigger) {
+    const list = trigger.nextElementSibling.cloneNode(true);
+    list.hidden = false;
+    const title = document.createElement('p');
+    title.textContent = trigger.dataset.title;
+    popup.replaceChildren(title, list);
+    popup.hidden = false;
+    const box = trigger.getBoundingClientRect();
+    popup.style.left = Math.min(box.right + 12, window.innerWidth - popup.offsetWidth - 8) + 'px';
+    popup.style.top = Math.max(8, Math.min(box.top, window.innerHeight - popup.offsetHeight - 8)) + 'px';
+  }
+  function close() {
+    pinned = null;
+    popup.hidden = true;
+  }
+
+  document.querySelectorAll('.items-trigger').forEach(trigger => {
+    trigger.addEventListener('mouseenter', () => { if (!pinned) show(trigger); });
+    trigger.addEventListener('mouseleave', () => { if (!pinned) popup.hidden = true; });
+    trigger.addEventListener('click', event => {
+      event.stopPropagation();
+      if (pinned === trigger) {
+        close();
+      } else {
+        pinned = trigger;
+        show(trigger);
+      }
+    });
+  });
+  popup.addEventListener('click', event => event.stopPropagation());
+  document.addEventListener('click', close);
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
+  window.addEventListener('scroll', close);
+</script>
+</th:block>
+</body>
+</html>

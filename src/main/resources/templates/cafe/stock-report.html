@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Café Stock Report | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>
+    .pick { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+    .pick .chips { margin: 0; }
+    .pick .chips a { padding: 9px 16px; font-size: 14px; }
+    .pick form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 0; }
+    .pick input { width: auto; }
+    tfoot td { font-weight: 700; }
+  </style>
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Stock</h1>
+  <nav class="tabs">
+    <a th:href="@{/cafe/stock}">Enter stock</a>
+    <a th:href="@{/cafe/stock/report}" class="active">Stock report</a>
+  </nav>
+  <div class="card pick">
+    <div class="chips">
+      <a th:href="@{/cafe/stock/report}" th:classappend="${from == null and to == today} ? 'active'">All till date</a>
+      <a th:href="@{/cafe/stock/report(from=${today},to=${today})}" th:classappend="${from == today and to == today} ? 'active'">Today</a>
+      <a th:href="@{/cafe/stock/report(from=${today.minusDays(6)},to=${today})}" th:classappend="${from == today.minusDays(6) and to == today} ? 'active'">Last 7 days</a>
+      <a th:href="@{/cafe/stock/report(from=${today.minusDays(29)},to=${today})}" th:classappend="${from == today.minusDays(29) and to == today} ? 'active'">Last 30 days</a>
+    </div>
+    <form th:action="@{/cafe/stock/report}" method="get">
+      <div><label for="from">From</label><input type="date" id="from" name="from" th:value="${from}"></div>
+      <div><label for="to">To</label><input type="date" id="to" name="to" th:value="${to}" required></div>
+      <button type="submit" class="btn">Show</button>
+    </form>
+  </div>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+  <p th:if="${report != null and report.items().isEmpty()}">No stock has been entered for this period.</p>
+
+  <th:block th:if="${report != null and !report.items().isEmpty()}">
+    <h2 class="section-title">Total for the period</h2>
+    <div class="card card-flush">
+      <table>
+        <thead><tr><th>Item</th><th>At start</th><th>Received</th><th>Sold</th><th>Wasted</th><th>In stock at end</th></tr></thead>
+        <tbody>
+        <tr th:each="row : ${report.items()}">
+          <td th:text="${row.item()}">Cake</td><td th:text="${row.opening()}">0</td><td th:text="${row.received()}">0</td>
+          <td th:text="${row.sold()}">0</td><td th:text="${row.wasted()}">0</td><td><strong th:text="${row.closing()}">0</strong></td>
+        </tr>
+        </tbody>
+        <tfoot th:with="row=${report.total()}">
+        <tr>
+          <td>Total</td><td th:text="${row.opening()}">0</td><td th:text="${row.received()}">0</td>
+          <td th:text="${row.sold()}">0</td><td th:text="${row.wasted()}">0</td><td th:text="${row.closing()}">0</td>
+        </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <th:block th:unless="${report.days().isEmpty()}">
+      <h2 class="section-title">Day by day</h2>
+      <div class="card card-flush">
+        <table>
+          <thead><tr><th>Date</th><th>Item</th><th>Received</th><th>Sold</th><th>Wasted</th><th>In stock that evening</th></tr></thead>
+          <tbody>
+          <tr th:each="row : ${report.days()}">
+            <td th:text="${#temporals.format(row.date(), 'dd/MM/yyyy')}">Date</td><td th:text="${row.item()}">Cake</td>
+            <td th:text="${row.received()}">0</td><td th:text="${row.sold()}">0</td><td th:text="${row.wasted()}">0</td>
+            <td th:text="${row.closing()}">0</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </th:block>
+  </th:block>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

@@ -1,5 +1,7 @@
 package com.example.billing.model;
 
+import java.math.BigDecimal;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -11,11 +13,12 @@ public class Particular {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private String name;  // Assuming name is unique
-    private Double amount;
+    @Column(precision = 12, scale = 2)
+    private BigDecimal amount;
     public Particular() {
     }
 
-    public Particular(String name, Double amount) {
+    public Particular(String name, BigDecimal amount) {
         this.name = name;
         this.amount = amount;
     }
@@ -33,6 +36,6 @@ public class Particular {
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
 
-    public Double getAmount() { return amount; }
-    public void setAmount(Double amount) { this.amount = amount; }
+    public BigDecimal getAmount() { return amount; }
+    public void setAmount(BigDecimal amount) { this.amount = amount; }
 }

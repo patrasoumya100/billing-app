@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kitchen Slip | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/receipt.css}">
+  <style>
+    .slip { max-width: 340px; margin: 0 auto; font-family: "Times New Roman", Times, serif; }
+    .slip th, .slip td { text-align: left; border: 0; padding: 2px; }
+    .slip th:first-child, .slip td:first-child { width: 50px; }
+  </style>
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <div class="card slip">
+    <strong>KITCHEN:</strong> <strong th:text="${bill.tableName}">T1</strong><br/>
+    <p><strong>Time: <span th:text="${#temporals.format(#temporals.createNow(), 'dd/MM/yyyy HH:mm')}">10:00</span></strong></p>
+    <table>
+      <thead><tr><th>Qty</th><th>Particular</th></tr></thead>
+      <tbody>
+      <tr th:each="line : ${bill.items}" th:if="${line.lastSlip > 0}">
+        <td th:text="${line.lastSlip}">1</td><td th:text="${line.name}">Item</td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="actions no-print" style="justify-content: center;">
+    <button type="button" class="btn" onclick="window.print()">Print</button>
+    <a class="btn btn-secondary" th:href="@{/cafe/bill/{id}(id=${bill.id})}">Back to order</a>
+    <a class="btn btn-secondary" th:href="@{/cafe/tables}">Tables</a>
+  </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<script>
+  if (new URLSearchParams(location.search).has('print')) {
+    history.replaceState(null, '', location.pathname);
+    window.print();
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Café Bills | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Today's Bills</h1>
+  <p class="subtitle">Reprint or edit a bill, or cancel a wrong one. Cancelled bills stay on record. Pick a date to see an earlier day.</p>
+  <p th:if="${message}" th:text="${message}" class="success"></p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+  <div class="card">
+    <form class="filters" th:action="@{/cafe/bills}" method="get">
+      <div><label for="date">Date</label><input type="date" id="date" name="date" th:value="${date}" onchange="this.form.submit()"></div>
+    </form>
+  </div>
+  <p th:if="${bills.isEmpty()}">No bills on this day.</p>
+  <div class="card card-flush" th:unless="${bills.isEmpty()}">
+    <table>
+      <thead><tr><th>Bill No.</th><th>Time</th><th>Table</th><th>Items</th><th>Total (₹)</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      <tr th:each="bill : ${bills}">
+        <td th:text="${bill.billNo != null ? bill.billNo : '-'}">1</td>
+        <td th:text="${#temporals.format(bill.paidAt != null ? bill.paidAt : bill.openedAt, 'HH:mm')}">10:00</td>
+        <td th:text="${bill.tableName}">T1</td>
+        <td th:text="${#strings.listJoin(bill.items.![quantity + ' × ' + name], ', ')}">Items</td>
+        <td th:text="${bill.total}">0</td>
+        <td>
+          <span th:if="${bill.paid}" th:text="|Paid by ${bill.payment}|">Paid</span>
+          <span th:if="${bill.open}">Not paid</span>
+          <span class="error" th:if="${bill.cancelled}">Cancelled</span>
+        </td>
+        <td>
+          <div class="row-actions">
+            <a class="btn btn-secondary" th:if="${bill.billNo != null}" th:href="@{/cafe/bills/{id}/receipt(id=${bill.id})}">Reprint</a>
+            <a class="btn btn-secondary" th:if="${bill.paid}" th:href="@{/cafe/bills/{id}/edit(id=${bill.id})}">Edit</a>
+            <form th:unless="${bill.cancelled}" th:action="@{/cafe/bills/{id}/cancel(id=${bill.id})}" method="post">
+              <input type="hidden" name="date" th:value="${date}">
+              <button type="submit" class="btn btn-secondary">Cancel</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

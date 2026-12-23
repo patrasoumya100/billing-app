@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Café Bill | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/receipt.css}">
+  <style>
+    /* same order and alignment as the New Order bill */
+    .receipt { max-width: 340px; margin: 0 auto; font-family: "Times New Roman", Times, serif; }
+    .receipt p { margin: 12px 0; }
+    .receipt th, .receipt td { padding: 2px; border: 0; }
+    .receipt th:nth-child(1), .receipt td:nth-child(1) { text-align: left; }
+    .receipt th:nth-child(2), .receipt td:nth-child(2) { text-align: center; }
+    .receipt th:nth-child(3), .receipt td:nth-child(3) { text-align: right; }
+    .receipt .gst th:nth-child(n+2), .receipt .gst td:nth-child(n+2) { text-align: right; }
+    .pair { display: flex; gap: 2rem; }
+  </style>
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <p th:if="${message}" th:text="${message}" class="success no-print center"></p>
+  <div class="card receipt">
+    <strong th:text="${#strings.isEmpty(setting.companyName)} ? 'TRIBENI BAKERY CAFÉ' : ${setting.companyName}">TRIBENI BAKERY CAFÉ</strong><br/>
+    <th:block th:unless="${#strings.isEmpty(setting.address)}"><span th:text="${setting.address}">Address</span><br/></th:block>
+    <th:block th:unless="${#strings.isEmpty(setting.phone)}"><span th:text="|Phone: ${setting.phone}|">Phone</span><br/></th:block>
+    <th:block th:unless="${#strings.isEmpty(setting.gstin)}"><span th:text="|GSTIN: ${setting.gstin}|">GSTIN</span><br/></th:block>
+    <p th:if="${bill.cancelled}"><strong>*** CANCELLED ***</strong></p>
+    <p><strong th:text="${#strings.isEmpty(setting.gstin)} ? 'Bill' : 'Tax Invoice'">Bill</strong> · <strong th:text="${bill.tableName}">T1</strong></p>
+    <p><strong>
+      Date: <span th:text="${#temporals.format(bill.paidAt != null ? bill.paidAt : bill.openedAt, 'dd/MM/yyyy HH:mm')}">Date</span>
+      &nbsp;&nbsp;
+      Sl.No: <span th:text="${bill.billNo}">1</span>
+    </strong></p>
+
+    <table>
+      <thead><tr><th>Particular</th><th>Qty</th><th>Amount</th></tr></thead>
+      <tbody>
+      <tr th:each="line : ${bill.items}">
+        <td th:text="${line.name}">Item</td><td th:text="${line.quantity}">1</td><td th:text="${line.amount}">0</td>
+      </tr>
+      </tbody>
+    </table>
+
+    <div class="pair">
+      <p><strong>Total Items:</strong> <span th:text="${#aggregates.sum(bill.items.![quantity])}">0</span></p>
+      <p><strong>Total Amount:</strong> <span th:text="${bill.total}">0</span></p>
+    </div>
+    <table class="gst" th:if="${!#strings.isEmpty(setting.gstin) and !taxes.isEmpty()}">
+      <thead><tr><th>GST included</th><th>Taxable</th><th>CGST</th><th>SGST</th></tr></thead>
+      <tbody>
+      <tr th:each="tax : ${taxes}">
+        <td th:text="|${tax.halfRate().toPlainString()}% + ${tax.halfRate().toPlainString()}%|">2.5%</td>
+        <td th:text="${tax.taxable()}">0</td><td th:text="${tax.cgst()}">0</td><td th:text="${tax.sgst()}">0</td>
+      </tr>
+      </tbody>
+    </table>
+    <p><strong>Rs:&nbsp;</strong> <span id="amountInWords" th:attr="data-amount=${bill.total}"></span></p>
+    <p th:if="${bill.paid}"><strong>Paid: <span th:text="|${bill.total} (${bill.payment})|">0</span></strong></p>
+
+    <hr/>
+    <div style="margin-top: 1rem; font-size: 10px;">
+      <strong>Terms &amp; Conditions:</strong>
+      <ol style="margin: 4px 0; padding-left: 16px;">
+        <li>Goods once sold will not be taken back or exchanged.</li>
+      </ol>
+    </div>
+    <p style="font-size: 12px; color: darkgreen;">!!! Thanks, Visit Again !!!</p>
+  </div>
+  <div class="actions no-print" style="justify-content: center;">
+    <button type="button" class="btn" onclick="window.print()">Print</button>
+    <a class="btn btn-secondary" th:if="${bill.open and allowed.contains('CAFE_TABLES')}" th:href="@{/cafe/bill/{id}(id=${bill.id})}">Back to order</a>
+    <a class="btn btn-secondary" th:if="${allowed.contains('CAFE_TABLES')}" th:href="@{/cafe/tables}">Tables</a>
+    <a class="btn btn-secondary" th:if="${allowed.contains('CAFE_BILLS')}" th:href="@{/cafe/bills}">Today's Bills</a>
+  </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<script>
+  const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve",
+    "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+  const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+  function words(n) {
+    if (n < 20) return ones[n];
+    if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 ? " " + ones[n % 10] : "");
+    if (n < 1000) return ones[Math.floor(n / 100)] + " Hundred" + (n % 100 ? " " + words(n % 100) : "");
+    if (n < 100000) return words(Math.floor(n / 1000)) + " Thousand" + (n % 1000 ? " " + words(n % 1000) : "");
+    return words(Math.floor(n / 100000)) + " Lakh" + (n % 100000 ? " " + words(n % 100000) : "");
+  }
+  const target = document.getElementById('amountInWords');
+  const total = Math.round(Number(target.dataset.amount) * 100);
+  const rupees = Math.floor(total / 100);
+  const paise = total % 100;
+  target.textContent = (rupees === 0 ? "Zero" : words(rupees)) + " Rupees"
+    + (paise ? " and " + words(paise) + " Paise" : "") + " Only";
+
+  // print once when arriving from taking payment, not again on reload
+  if (new URLSearchParams(location.search).has('print')) {
+    history.replaceState(null, '', location.pathname);
+    window.print();
+  }
+</script>
+</body>
+</html>

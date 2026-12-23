@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!-- Decoration only. Remove this fragment and css/bakery-bg.css to go back to the plain background. -->
+<div class="drift" th:fragment="icons" aria-hidden="true">
+  <svg class="defs" width="0" height="0">
+    <symbol id="loaf" viewBox="0 0 64 64">
+      <path fill="#c98a45" d="M6 34c0-12 12-18 26-18s26 6 26 18c0 4-2 6-4 7v9c0 2-2 3-4 3H14c-2 0-4-1-4-3v-9c-2-1-4-3-4-7z"/>
+      <path stroke="#8a5523" stroke-width="3" stroke-linecap="round" fill="none" d="M21 24l5 9M32 22l5 10M43 24l4 8"/>
+    </symbol>
+    <symbol id="croissant" viewBox="0 0 64 64">
+      <path fill="#d89a4e" d="M4 46c2-18 14-30 28-30s26 12 28 30c-6 1-10-2-12-6-4-6-10-9-16-9s-12 3-16 9c-2 4-6 7-12 6z"/>
+      <path stroke="#8a5523" stroke-width="3" stroke-linecap="round" fill="none" d="M22 20l4 12M42 20l-4 12M11 32l9 7M53 32l-9 7"/>
+    </symbol>
+    <symbol id="cupcake" viewBox="0 0 64 64">
+      <path fill="#c8332b" d="M14 36h36l-5 22H19z"/>
+      <path fill="#e8a6a0" d="M10 36c0-7 5-10 10-10 1-8 6-12 12-12s11 4 12 12c5 0 10 3 10 10z"/>
+      <circle cx="32" cy="11" r="5" fill="#c8332b"/>
+    </symbol>
+    <symbol id="wheat" viewBox="0 0 64 64">
+      <path stroke="#b98a2e" stroke-width="3" stroke-linecap="round" fill="none" d="M32 60V14"/>
+      <g fill="#d9a93f">
+        <ellipse cx="32" cy="10" rx="4" ry="8"/>
+        <ellipse cx="24" cy="20" rx="4" ry="9" transform="rotate(-35 24 20)"/><ellipse cx="40" cy="20" rx="4" ry="9" transform="rotate(35 40 20)"/>
+        <ellipse cx="24" cy="32" rx="4" ry="9" transform="rotate(-35 24 32)"/><ellipse cx="40" cy="32" rx="4" ry="9" transform="rotate(35 40 32)"/>
+        <ellipse cx="24" cy="44" rx="4" ry="9" transform="rotate(-35 24 44)"/><ellipse cx="40" cy="44" rx="4" ry="9" transform="rotate(35 40 44)"/>
+      </g>
+    </symbol>
+  </svg>
+  <svg style="--size: 64px; --x: 4%; --time: 34s; --delay: -3s"><use href="#loaf"/></svg>
+  <svg style="--size: 54px; --x: 11%; --time: 42s; --delay: -25s"><use href="#wheat"/></svg>
+  <svg style="--size: 46px; --x: 19%; --time: 30s; --delay: -14s"><use href="#cupcake"/></svg>
+  <svg style="--size: 60px; --x: 29%; --time: 38s; --delay: -31s"><use href="#croissant"/></svg>
+  <svg style="--size: 40px; --x: 42%; --time: 46s; --delay: -18s"><use href="#loaf"/></svg>
+  <svg style="--size: 46px; --x: 55%; --time: 36s; --delay: -7s"><use href="#wheat"/></svg>
+  <svg style="--size: 44px; --x: 66%; --time: 32s; --delay: -22s"><use href="#croissant"/></svg>
+  <svg style="--size: 56px; --x: 76%; --time: 40s; --delay: -35s"><use href="#cupcake"/></svg>
+  <svg style="--size: 52px; --x: 85%; --time: 30s; --delay: -11s"><use href="#loaf"/></svg>
+  <svg style="--size: 60px; --x: 93%; --time: 44s; --delay: -2s"><use href="#wheat"/></svg>
+</div>
+</body>
+</html>

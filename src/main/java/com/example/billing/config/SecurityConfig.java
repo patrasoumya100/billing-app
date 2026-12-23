@@ -1,81 +1,47 @@
 package com.example.billing.config;
 
+import com.example.billing.model.Screen;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+
+import static org.springframework.security.web.util.matcher.AntPathRequestMatcher.antMatcher;
 
 @Configuration
 public class SecurityConfig {
 
+    private static final String OWNER = "ROLE_OWNER";
+
+    /** Users come from the database, through AccessService. */
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-//        http
-//                .authorizeHttpRequests(auth -> auth
-//                        .requestMatchers("/", "/order-form", "/css/**").permitAll() // public URLs
-//                        .requestMatchers("/customers/new", "/customers/save").authenticated() // protect these
-//                        .anyRequest().authenticated()
-//                )
-//                .formLogin(form -> form
-//                        .loginPage("/login")
-//                        .defaultSuccessUrl("/", false) // fallback default
-//                        .permitAll()
-//                )
-//                .logout(logout -> logout
-//                        .logoutUrl("/logout")
-//                        .logoutSuccessUrl("/")
-//                        .invalidateHttpSession(true)
-//                        .deleteCookies("JSESSIONID")
-//                        .permitAll()
-//                )
-//                .sessionManagement(session -> session
-//                        .invalidSessionUrl("/login?session=expired")
-//                        .maximumSessions(1)
-//                        .expiredUrl("/login?session=expired")
-//                );
-//        http
-//                .authorizeHttpRequests(auth -> auth
-//                        .anyRequest().permitAll()
-//                )
-//                .csrf(c srf -> csrf.disable())
-//                .headers(headers -> headers
-//                        .frameOptions(frame -> frame.disable()) // ✅ New way to disable frame options
-//                );
         http
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/particulars","/customer-sales","/particular-sales","/particulars/update","/items/new","/customers/new","/particulars/update")
-                        .authenticated() // Protect these routes, require authentication
-                        .anyRequest().permitAll() // Allow all other routes without authentication
-                )
+                .authorizeHttpRequests(auth -> {
+                    auth.requestMatchers(antMatcher("/"), antMatcher("/login"), antMatcher("/images/**"),
+                            antMatcher("/css/**"), antMatcher("/error")).permitAll();
+                    // the owner opens everything, a role only the screens ticked for it
+                    for (Screen screen : Screen.values()) {
+                        screen.getPaths().forEach(path ->
+                                auth.requestMatchers(antMatcher(path)).hasAnyAuthority(OWNER, screen.authority()));
+                    }
+                    // a bill opens after ordering as well as from Customer Orders
+                    auth.requestMatchers(antMatcher("/view-order-details/**")).hasAnyAuthority(
+                            OWNER, Screen.NEW_ORDER.authority(), Screen.CUSTOMER_ORDERS.authority());
+                    auth.requestMatchers(antMatcher("/admin")).hasAnyAuthority(OWNER, Screen.CLEAN_UP.authority());
+                    // users, the database console and anything not listed above are the owner's alone
+                    auth.anyRequest().hasAuthority(OWNER);
+                })
                 .formLogin(form -> form
-                        .loginPage("/login")  // Specify the login page
-                        .permitAll()  // Allow anyone to access the login page
-                )
+                        .loginPage("/login")
+                        .defaultSuccessUrl("/", false)
+                        .permitAll())
                 .logout(logout -> logout
                         .logoutUrl("/logout")
                         .logoutSuccessUrl("/"))
-                .csrf(csrf -> csrf.disable()) // If needed, disable CSRF protection for non-browser clients
+                .csrf(csrf -> csrf.disable())
                 .headers(headers -> headers
-                        .frameOptions(frame -> frame.disable()) // Disable frame options if required
-                );
+                        .frameOptions(frame -> frame.disable())); // the H2 console uses frames
         return http.build();
-    }
-
-    @Bean
-    public InMemoryUserDetailsManager userDetailsService(PasswordEncoder passwordEncoder) {
-        UserDetails user = User.withUsername("maneet")
-                .password(passwordEncoder.encode("dubai"))  // password is "password"
-                .roles("USER")
-                .build();
-        return new InMemoryUserDetailsManager(user);
-    }
-    @Bean
-    public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
     }
 }
