@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Café Stock | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>td input[type="number"] { width: 110px; } td input[type="checkbox"] { width: auto; }</style>
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Stock</h1>
+  <nav class="tabs">
+    <a th:href="@{/cafe/stock}" class="active">Enter stock</a>
+    <a th:href="@{/cafe/stock/report}">Stock report</a>
+  </nav>
+  <p class="subtitle">Enter what arrived and what was thrown away. Ordering takes items out, and what is left carries over to the next day.
+    Tick Count stock only for items you keep, such as cakes and cold drinks.</p>
+  <p th:if="${message}" th:text="${message}" class="success"></p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+  <p th:if="${items.isEmpty()}">The menu is empty. Add items on the Menu screen.</p>
+
+  <form th:action="@{/cafe/stock/save}" method="post" th:unless="${items.isEmpty()}"
+        onsubmit="this.querySelector('button').disabled = true">
+    <div class="card card-flush">
+      <table>
+        <thead><tr><th>Item</th><th>Count stock</th><th>In stock</th><th>Add received</th><th>Wasted</th><th>Status</th></tr></thead>
+        <tbody>
+        <tr th:each="item : ${items}">
+          <td><input type="hidden" name="shown" th:value="${item.id}"><span th:text="${item.name}">Cake</span></td>
+          <td><input type="checkbox" name="tracked" th:value="${item.id}" th:checked="${item.trackStock}" th:aria-label="|Count stock of ${item.name}|"></td>
+          <td><strong th:text="${item.trackStock} ? ${item.stockQuantity} : '–'">0</strong></td>
+          <td><input type="number" min="0" step="1" th:name="'received|' + ${item.id}" th:aria-label="|Received ${item.name}|"></td>
+          <td><input type="number" min="0" step="1" th:name="'wasted|' + ${item.id}" th:aria-label="|Wasted ${item.name}|"></td>
+          <td>
+            <span class="hint" th:if="${!item.trackStock}">Not counted</span>
+            <span class="error" th:if="${item.trackStock and item.stockQuantity < 0}">Check: more sold than entered</span>
+            <span class="error" th:if="${item.trackStock and item.stockQuantity == 0}">Out of stock</span>
+            <span class="unsent" th:if="${item.trackStock and item.stockQuantity > 0 and item.stockQuantity <= 5}">Low</span>
+            <span class="success" th:if="${item.trackStock and item.stockQuantity > 5}">OK</span>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="actions"><button type="submit" class="btn">Save stock</button></div>
+  </form>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

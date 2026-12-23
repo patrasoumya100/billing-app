@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Café Sales | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Café Sales</h1>
+  <nav class="tabs">
+    <a th:href="@{/cafe/sales}" class="active">Summary</a>
+    <a th:href="@{/cafe/sales/trends}">Trends</a>
+  </nav>
+  <p class="subtitle">Paid bills between two dates. Cancelled and unpaid bills are not counted.</p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+  <div class="card">
+    <form class="filters" th:action="@{/cafe/sales}" method="get">
+      <div><label for="from">From</label><input type="date" id="from" name="from" th:value="${from}" required></div>
+      <div><label for="to">To</label><input type="date" id="to" name="to" th:value="${to}" required></div>
+      <button type="submit" class="btn">Show</button>
+    </form>
+  </div>
+  <th:block th:if="${sales != null}">
+    <div class="seats figures">
+      <div class="seat"><span>Sales</span><strong th:text="|₹${sales.total()}|">₹0</strong><small th:text="|${sales.bills()} bills|">0 bills</small></div>
+      <div class="seat" th:each="way : ${sales.byPayment()}"><span th:text="${way.key}">Cash</span><strong th:text="|₹${way.value}|">₹0</strong></div>
+    </div>
+    <p th:if="${sales.cancelled() > 0}" th:text="|Cancelled bills: ${sales.cancelled()}|">Cancelled</p>
+
+    <div class="card card-flush" th:unless="${sales.items().isEmpty()}">
+      <table>
+        <thead><tr><th>Item</th><th>Quantity</th><th>Amount (₹)</th></tr></thead>
+        <tbody>
+        <tr th:each="item : ${sales.items()}"><td th:text="${item.name()}">Item</td><td th:text="${item.quantity()}">0</td><td th:text="${item.amount()}">0</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card card-flush" th:unless="${sales.taxes().isEmpty()}">
+      <table>
+        <thead><tr><th>GST rate</th><th>Taxable (₹)</th><th>CGST (₹)</th><th>SGST (₹)</th></tr></thead>
+        <tbody>
+        <tr th:each="tax : ${sales.taxes()}">
+          <td th:text="|${tax.halfRate().toPlainString()}% + ${tax.halfRate().toPlainString()}%|">2.5%</td>
+          <td th:text="${tax.taxable()}">0</td><td th:text="${tax.cgst()}">0</td><td th:text="${tax.sgst()}">0</td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <th:block th:unless="${sales.removals().isEmpty()}">
+      <h2 class="section-title">Removed after the kitchen had it</h2>
+      <div class="card card-flush">
+        <table>
+          <thead><tr><th>When</th><th>Table</th><th>Item</th></tr></thead>
+          <tbody>
+          <tr th:each="removal : ${sales.removals()}">
+            <td th:text="${#temporals.format(removal.removedAt, 'dd-MM HH:mm')}">When</td>
+            <td th:text="${removal.tableName}">T1</td><td th:text="${removal.itemName}">Item</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </th:block>
+  </th:block>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

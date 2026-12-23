@@ -1,126 +1,52 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
 <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Home | Tribeni Bakery</title>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      margin: 0;
-      background-image: url('/images/triveni_logo.jpg');
-      background-size: contain;
-      background-repeat: no-repeat;
-      background-position: center top;
-      background-attachment: fixed;
-      height: 100vh;
-      display: flex;
-      flex-direction: column;
-      color: black;
-    }
-
-    main {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 40px 20px;
-    }
-
-    h1 {
-      font-family: 'Segoe Script', cursive;
-      font-size: 48px;
-      font-weight: bold;
-      color: #2b1b0e;
-      text-shadow: 2px 2px 5px rgba(0,0,0,0.3);
-      margin-top: 0px;         /* Added this line */
-      margin-bottom: 30px;
-      text-align: center;
-    }
-
-    .button-container {
-      display: flex;
-      justify-content: space-between;
-      width: 100%;
-      max-width: 1200px;
-    }
-
-    .left-buttons,
-    .right-buttons {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    form {
-      margin: 0;
-    }
-
-    button {
-      padding: 10px 30px;
-      font-size: 16px;
-      cursor: pointer;
-      background-color: #4CAF50;
-      color: white;
-      border: none;
-      border-radius: 8px;
-      font-weight: bold;
-      white-space: nowrap;
-    }
-
-    button:hover {
-      background-color: #45a049;
-    }
-
-    footer {
-      text-align: center;
-      padding: 20px 10px;
-      font-size: 18px;
-      color: rgba(0, 0, 0, 0.5);
-      font-family: 'Segoe Script', cursive;
-      border-top: 1px solid rgba(255, 255, 255, 0.2);
-    }
-  </style>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/bakery-bg.css}">
 </head>
-
-<body>
-<main>
-  <h1>Welcome to TRIBENI BAKERY</h1>
-
-  <div class="button-container">
-    <div class="left-buttons">
-      <form th:action="@{/order-form}" method="get">
-        <button type="submit">New Order</button>
-      </form>
-      <form th:action="@{/view-order}" method="get">
-        <button type="submit">View Order</button>
-      </form>
-      <form th:action="@{/customers/new}" method="get">
-        <button type="submit">New Customer</button>
-      </form>
-      <form th:action="@{/customer-sales}" method="get">
-        <button type="submit">Customer Sales Report</button>
-      </form>
-    </div>
-
-    <div class="right-buttons">
-      <form th:action="@{/particular-sales}" method="get">
-        <button type="submit">Item Sales Report</button>
-      </form>
-      <form th:action="@{/particulars}" method="get">
-        <button type="submit">View Items</button>
-      </form>
-      <form th:action="@{/items/new}" method="get">
-        <button type="submit">Add Items</button>
-      </form>
-      <form th:action="@{/logout}" method="post">
-        <button type="submit">Logout</button>
-      </form>
-    </div>
+<body class="bakery">
+<div th:replace="~{fragments/bakery-bg :: icons}"></div>
+<main class="page">
+  <div class="hero">
+    <img th:src="@{/images/triveni_logo.jpg}" alt="Tribeni Bakery">
+    <h1>Welcome to TRIBENI BAKERY</h1>
   </div>
+  <th:block th:with="both=${!factoryScreens.isEmpty() and !cafeScreens.isEmpty()}">
+    <h2 class="section-title" th:if="${both}">Factory</h2>
+  <div class="tiles">
+    <a th:if="${allowed.contains('NEW_ORDER')}" class="tile" th:href="@{/order-form}"><strong>New Order</strong><span>Create and print a bill</span></a>
+    <a th:if="${allowed.contains('DAILY_ORDERS')}" class="tile" th:href="@{/daily-orders}"><strong>Daily Orders (D.O)</strong><span>Enter the day's orders</span></a>
+    <a th:if="${allowed.contains('DAILY_TOTALS')}" class="tile" th:href="@{/daily-totals}"><strong>Daily Totals (P.D)</strong><span>Quantity of each item due</span></a>
+    <a th:if="${allowed.contains('CUSTOMER_ORDERS')}" class="tile" th:href="@{/view-order}"><strong>View Customer Order</strong><span>Look up orders by customer and date</span></a>
+    <a th:if="${allowed.contains('CUSTOMERS')}" class="tile" th:href="@{/customers}"><strong>Customer List</strong><span>Add customers and update details</span></a>
+    <a th:if="${allowed.contains('OPENING_BALANCE')}" class="tile" th:href="@{/opening-balance}"><strong>Opening Balance</strong><span>Set what a customer owes</span></a>
+    <a th:if="${allowed.contains('CUSTOMER_SALES')}" class="tile" th:href="@{/customer-sales}"><strong>Customer Sales Report</strong><span>Sales by customer</span></a>
+    <a th:if="${allowed.contains('ITEM_SALES')}" class="tile" th:href="@{/particular-sales}"><strong>Item Sales Report</strong><span>Quantity sold by item</span></a>
+    <a th:if="${allowed.contains('TRENDS')}" class="tile" th:href="@{/trends}"><strong>Sales Trends</strong><span>Top items and customers by month</span></a>
+    <a th:if="${allowed.contains('PRICE_LIST')}" class="tile" th:href="@{/particulars}"><strong>Price List</strong><span>Add items and update prices</span></a>
+    <a th:if="${!both and (isOwner or allowed.contains('CLEAN_UP'))}" class="tile" th:href="@{/admin}"><strong>Admin</strong><span>Users, access and clean up</span></a>
+  </div>
+    <h2 class="section-title" th:if="${both}">Café</h2>
+    <div class="tiles" th:if="${!cafeScreens.isEmpty()}">
+      <a th:if="${allowed.contains('CAFE_TABLES')}" class="tile" th:href="@{/cafe/tables}"><strong>Tables</strong><span>Orders, bills and payment</span></a>
+      <a th:if="${allowed.contains('CAFE_BILLS')}" class="tile" th:href="@{/cafe/bills}"><strong>Today's Bills</strong><span>Reprint or cancel a bill</span></a>
+      <a th:if="${allowed.contains('CAFE_STOCK')}" class="tile" th:href="@{/cafe/stock}"><strong>Stock</strong><span>Received, wasted and left</span></a>
+      <a th:if="${allowed.contains('CAFE_SALES')}" class="tile" th:href="@{/cafe/sales}"><strong>Café Sales</strong><span>Takings, items and GST</span></a>
+      <a th:if="${allowed.contains('CAFE_MENU')}" class="tile" th:href="@{/cafe/menu}"><strong>Menu</strong><span>Café items, prices and GST</span></a>
+      <a th:if="${allowed.contains('CAFE_SETUP')}" class="tile" th:href="@{/cafe/setup}"><strong>Café Setup</strong><span>Tables and bill details</span></a>
+    </div>
+    <div class="tiles admin-row" th:if="${both and (isOwner or allowed.contains('CLEAN_UP'))}">
+      <a class="tile" th:href="@{/admin}"><strong>Admin</strong><span>Users, access and clean up</span></a>
+    </div>
+  </th:block>
+  <p class="center" th:if="${screens.isEmpty()}"><a class="btn" th:href="@{/login}">Login</a></p>
+  <form th:if="${!screens.isEmpty()}" th:action="@{/logout}" method="post" class="center actions" style="justify-content: center;">
+    <button type="submit" class="btn btn-secondary">Logout</button>
+  </form>
 </main>
-
-<footer>
-  Copyright &copy; 2025
-  <strong>Soumya Software Solutions</strong>
-</footer>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>

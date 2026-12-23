@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Admin</h1>
+  <p class="subtitle">Logins and housekeeping</p>
+  <div class="tiles">
+    <a th:if="${isOwner}" class="tile" th:href="@{/users}"><strong>Users &amp; Access</strong><span>Logins, roles and screens</span></a>
+    <a th:if="${allowed.contains('CLEAN_UP')}" class="tile" th:href="@{/clean}"><strong>Clean Up</strong><span>Delete old orders, with a backup</span></a>
+  </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

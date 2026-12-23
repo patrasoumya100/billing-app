@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!-- Keeps the bottom of a .grid-scroll box, and so its totals row, inside the window -->
+<th:block th:fragment="script">
+<script>
+  (() => {
+    const box = document.querySelector('.grid-scroll');
+    function fit() {
+      const top = Math.max(16, box.getBoundingClientRect().top);
+      box.style.maxHeight = Math.max(260, window.innerHeight - top - 16) + 'px';
+    }
+    window.addEventListener('scroll', fit);
+    window.addEventListener('resize', fit);
+    window.addEventListener('beforeprint', () => box.style.maxHeight = 'none');
+    window.addEventListener('afterprint', fit);
+    fit();
+  })();
+</script>
+</th:block>
+</body>
+</html>

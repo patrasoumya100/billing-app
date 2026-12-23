@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Café Setup | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Café Setup</h1>
+  <p class="subtitle">The details printed on café bills, and the tables guests sit at.</p>
+  <p th:if="${message}" th:text="${message}" class="success"></p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+
+  <div class="card">
+    <h2>Bill details</h2>
+    <form th:action="@{/cafe/setup/details}" method="post">
+      <div class="field"><label for="companyName">Company name</label><input type="text" id="companyName" name="companyName" maxlength="100" th:value="${setting.companyName}" placeholder="TRIBENI BAKERY CAFÉ"></div>
+      <div class="field"><label for="gstin">GSTIN</label><input type="text" id="gstin" name="gstin" maxlength="15" th:value="${setting.gstin}"></div>
+      <div class="field"><label for="address">Address</label><input type="text" id="address" name="address" maxlength="200" th:value="${setting.address}"></div>
+      <div class="field"><label for="phone">Phone</label><input type="text" id="phone" name="phone" maxlength="30" th:value="${setting.phone}"></div>
+      <button type="submit" class="btn">Save details</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Tables</h2>
+    <p class="hint" th:if="${tables.isEmpty()}">No tables yet.</p>
+    <table th:unless="${tables.isEmpty()}">
+      <tbody>
+      <tr th:each="table : ${tables}">
+        <td th:text="${table.name}">T1</td>
+        <td>
+          <form th:action="@{/cafe/setup/tables/delete}" method="post">
+            <input type="hidden" name="id" th:value="${table.id}">
+            <button type="submit" class="btn btn-secondary">Remove</button>
+          </form>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+    <form class="filters actions" th:action="@{/cafe/setup/tables/add}" method="post">
+      <div><label for="name">New table</label><input type="text" id="name" name="name" maxlength="20" placeholder="e.g. T11" required></div>
+      <button type="submit" class="btn">Add table</button>
+    </form>
+  </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

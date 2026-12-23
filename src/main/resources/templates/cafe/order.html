@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Order | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <p><a th:href="@{/cafe/tables}">&larr; All tables</a></p>
+  <h1 th:text="${title}">T1</h1>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+
+  <div class="order-layout">
+    <div>
+      <p th:if="${menu.isEmpty()}">The menu is empty. Add items on the Menu screen.</p>
+      <th:block th:each="group : ${menu}">
+        <h2 class="section-title" th:text="${group.key}">Coffee</h2>
+        <div class="dishes">
+          <form th:each="item : ${group.value}" th:action="@{/cafe/tables/add}" method="post">
+            <input type="hidden" name="itemId" th:value="${item.id}">
+            <input type="hidden" name="billId" th:value="${bill != null ? bill.id : null}" th:disabled="${bill == null}">
+            <input type="hidden" name="tableId" th:value="${tableId}" th:disabled="${tableId == null}">
+            <button type="submit" class="dish" th:with="left=${stock.get(item.id)}" th:disabled="${left != null and left <= 0}"><strong th:text="${item.name}">Latte</strong><span th:text="|₹${item.price}|">₹0</span>
+              <small th:if="${left != null}" th:classappend="${left <= 5} ? 'unsent'" th:text="${left > 0} ? |${left} left| : 'No stock'">4 left</small></button>
+          </form>
+        </div>
+      </th:block>
+    </div>
+
+    <aside class="card">
+      <h2>Order</h2>
+      <p class="hint" th:if="${bill == null}">Nothing added yet. Tap an item.</p>
+      <th:block th:if="${bill != null}">
+        <div class="line" th:each="line : ${bill.items}">
+          <span class="line-name"><span th:text="${line.name}">Latte</span>
+            <small class="unsent" th:if="${line.unsent > 0}" th:text="|${line.unsent} new|">1 new</small>
+            <small class="error" th:if="${stock.get(line.menuItemId) != null and stock.get(line.menuItemId) < 0}">check stock</small></span>
+          <form th:action="@{/cafe/bill/{id}/quantity(id=${bill.id})}" method="post">
+            <input type="hidden" name="lineId" th:value="${line.id}">
+            <button type="submit" name="by" value="-1" class="step" aria-label="One less">−</button>
+            <span th:text="${line.quantity}">1</span>
+            <button type="submit" name="by" value="1" class="step" aria-label="One more"
+                    th:disabled="${stock.get(line.menuItemId) != null and stock.get(line.menuItemId) <= 0}">+</button>
+          </form>
+          <span class="line-amount" th:text="${line.amount}">0</span>
+        </div>
+        <div class="line total"><span class="line-name">Total</span><span class="line-amount" th:text="|₹${bill.total}|">₹0</span></div>
+
+        <form th:action="@{/cafe/bill/{id}/kitchen(id=${bill.id})}" method="post">
+          <button type="submit" class="btn btn-block" th:disabled="${bill.unsent == 0}"
+                  th:text="${bill.unsent == 0} ? 'No new items for kitchen slip' : |Print kitchen slip (${bill.unsent})|">Print kitchen slip</button>
+        </form>
+        <p class="center" th:if="${bill.kitchenSlip}"><a th:href="@{/cafe/bill/{id}/kitchen(id=${bill.id})}">Print last kitchen slip again</a></p>
+        <p class="hint paid-by">Paid by</p>
+        <form class="pay" th:action="@{/cafe/bill/{id}/pay(id=${bill.id})}" method="post"
+              th:data-amount="${bill.total}">
+          <button th:each="way : ${payments}" type="submit" name="payment" th:value="${way}" th:text="${way}" class="btn">Cash</button>
+        </form>
+      </th:block>
+    </aside>
+  </div>
+
+  <dialog id="confirm-payment" class="popup" th:if="${bill != null}" aria-labelledby="confirm-title">
+    <h2 id="confirm-title">Payment received?</h2>
+    <p class="popup-amount" th:text="|₹${bill.total}|">₹0</p>
+    <p><span th:text="${title}">T1</span> · by <strong id="confirm-way">Cash</strong></p>
+    <form method="dialog" class="popup-actions">
+      <button class="btn btn-secondary" autofocus>No, go back</button>
+      <button type="button" class="btn" id="confirm-yes">Yes, received</button>
+    </form>
+  </dialog>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<script>
+  // one more tap before the table is closed
+  const dialog = document.getElementById('confirm-payment');
+  let chosen = null;
+  document.querySelector('.pay')?.addEventListener('submit', event => {
+    if (event.target.dataset.confirmed) return;
+    event.preventDefault();
+    chosen = event.submitter;
+    document.getElementById('confirm-way').textContent = chosen.value;
+    dialog.showModal();
+  });
+  document.getElementById('confirm-yes')?.addEventListener('click', () => {
+    dialog.close();
+    chosen.form.dataset.confirmed = 'true';
+    chosen.form.requestSubmit(chosen);
+  });
+</script>
+</body>
+</html>

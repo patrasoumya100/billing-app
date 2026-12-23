@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tables | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <meta http-equiv="refresh" content="60">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Tables</h1>
+  <p class="subtitle">Tap a table to take or add to its order.</p>
+  <p th:if="${message}" th:text="${message}" class="success"></p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+
+  <div class="seats">
+    <a th:each="table : ${tables}" th:with="open=${byTable.get(table.id)}" th:href="@{/cafe/tables/{id}(id=${table.id})}"
+       class="seat" th:classappend="${open == null} ? '' : 'busy'">
+      <strong th:text="${table.name}">T1</strong>
+      <span th:if="${open == null}">Free</span>
+      <span th:if="${open != null}" th:text="|₹${open.total}|">₹0</span>
+      <small th:if="${open != null}" th:text="|${minutes.get(open.id)} min|">0 min</small>
+    </a>
+    <a class="seat takeaway" th:href="@{/cafe/tables/takeaway}"><strong>Takeaway</strong><span>+ New</span></a>
+  </div>
+
+  <th:block th:if="${!takeaways.isEmpty()}">
+    <h2 class="section-title">Unpaid takeaways</h2>
+    <div class="seats">
+      <a th:each="bill : ${takeaways}" class="seat busy" th:href="@{/cafe/bill/{id}(id=${bill.id})}">
+        <strong>Takeaway</strong><span th:text="|₹${bill.total}|">₹0</span>
+        <small th:text="|${minutes.get(bill.id)} min|">0 min</small>
+      </a>
+    </div>
+  </th:block>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

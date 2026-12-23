@@ -1,0 +1,16 @@
+/* Cream background with drifting bakery drawings, for Home and Login only. */
+body.bakery { background: #fdf6ec; }
+body.bakery footer { border-top-color: #efe2cf; }
+/* behind everything; no z-index on the page content, so the logo still blends into the cream */
+.drift { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.drift svg { position: absolute; top: 100%; width: var(--size); height: var(--size); left: var(--x); opacity: .22;
+  animation: drift var(--time) linear var(--delay) infinite; }
+.drift svg.defs { width: 0; height: 0; animation: none; }
+@keyframes drift {
+  from { transform: translate(0, 0) rotate(-12deg); }
+  50% { transform: translate(24px, calc(-50vh - var(--size))) rotate(10deg); }
+  to { transform: translate(0, calc(-100vh - var(--size) * 2)) rotate(-12deg); }
+}
+/* for people who turn motion off, and never on paper */
+@media (prefers-reduced-motion: reduce) { .drift { display: none; } }
+@media print { .drift { display: none; } body.bakery { background: #fff; } }

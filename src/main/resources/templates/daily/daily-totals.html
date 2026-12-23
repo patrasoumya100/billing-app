@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Daily Totals | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/receipt.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page" style="max-width: 720px;">
+  <h1>Daily Totals (P.D)</h1>
+  <p class="subtitle"><span th:text="|What to send to production on ${date}.|">Totals</span>
+    <span class="no-print">Correct the Left figure after checking the shelf.</span></p>
+  <p th:if="${message}" th:text="${message}" class="success"></p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+  <div class="card no-print">
+    <form class="filters" th:action="@{/daily-totals}" method="get">
+      <div><label for="date">Date</label><input type="date" id="date" name="date" th:value="${date}" required></div>
+    </form>
+  </div>
+  <form th:action="@{/daily-totals/save}" method="post">
+    <input type="hidden" name="date" th:value="${date}">
+    <div class="card card-flush grid-scroll">
+      <table>
+        <thead><tr><th>Item</th><th>Left from earlier days</th><th>Today's order</th><th>To make</th></tr></thead>
+        <tbody>
+        <tr th:if="${rows.isEmpty()}"><td colspan="4">No items in the price list</td></tr>
+        <!-- items with nothing to show stay on screen for entering stock, but are not printed -->
+        <tr th:each="row : ${rows}" th:classappend="${row.left() == 0 and row.order() == 0} ? 'no-print'">
+          <td th:text="${row.item()}">Item</td>
+          <td>
+            <input type="number" min="0" th:value="${row.left()}" th:attr="name='l|' + ${row.item()}, aria-label=|Left of ${row.item()}|" required>
+            <input type="hidden" th:value="${row.left()}" th:attr="name='ol|' + ${row.item()}">
+          </td>
+          <td>
+            <th:block th:if="${row.ordered()}">
+              <input type="number" min="0" th:value="${row.order()}" th:attr="name='t|' + ${row.item()}, aria-label=|Order for ${row.item()}|" required>
+              <input type="hidden" th:value="${row.order()}" th:attr="name='ot|' + ${row.item()}">
+            </th:block>
+            <span th:unless="${row.ordered()}" th:text="${row.order()}">0</span>
+          </td>
+          <td><strong th:text="${row.toMake()}">0</strong></td>
+        </tr>
+        </tbody>
+        <!-- screen only, so the printed slip stays as it was -->
+        <tfoot th:if="${!rows.isEmpty()}" class="no-print">
+        <tr>
+          <td>Total</td>
+          <td th:text="${#aggregates.sum(rows.![left()])}">0</td>
+          <td th:text="${#aggregates.sum(rows.![order()])}">0</td>
+          <td th:text="${#aggregates.sum(rows.![toMake()])}">0</td>
+        </tr>
+        </tfoot>
+      </table>
+    </div>
+    <div class="actions no-print" th:if="${!rows.isEmpty()}">
+      <button type="submit" class="btn">Save</button>
+      <button type="button" class="btn btn-secondary" onclick="window.print()">Print</button>
+    </div>
+  </form>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<script>
+  // show the chosen day straight away; a half-typed year such as 0020 is ignored
+  document.getElementById('date').addEventListener('change', event => {
+    if (event.target.value >= '2000') event.target.form.submit();
+  });
+</script>
+<th:block th:replace="~{fragments/fit-grid :: script}"></th:block>
+</body>
+</html>

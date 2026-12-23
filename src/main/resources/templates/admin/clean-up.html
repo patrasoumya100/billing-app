@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clean Up | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>
+    .choice { display: flex; gap: 8px; align-items: baseline; font-weight: 400; color: inherit; font-size: 15px; margin-bottom: 8px; }
+    .choice input { width: auto; }
+    .dues table { margin: 12px 0 16px; }
+    .dues .if-removed, .dues:has(input[value="false"]:checked) .if-kept { display: none; }
+    .dues:has(input[value="false"]:checked) .if-removed { display: revert; }
+    .dues small { margin-left: 8px; color: var(--muted); }
+    .dues small.error { color: var(--brand-dark); }
+    .dues:has(#area-BILLS:not(:checked)) .money { display: none; }
+  </style>
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Clean Up Records</h1>
+  <p class="subtitle">Delete records between two dates, area by area. Preview first; nothing is deleted until you confirm.</p>
+  <p th:if="${message}" th:text="${message}" class="success"></p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+
+  <div class="card">
+    <form class="filters" th:action="@{/clean}" method="get">
+      <div><label for="startDate">From</label><input type="date" id="startDate" name="startDate" th:value="${param.startDate}" required></div>
+      <div><label for="endDate">To</label><input type="date" id="endDate" name="endDate" th:value="${param.endDate}" required></div>
+      <button type="submit" class="btn btn-secondary">Preview</button>
+    </form>
+  </div>
+
+  <div class="card" th:if="${preview != null}">
+    <h2 th:text="|Records from ${preview.startDate()} to ${preview.endDate()}|">Records</h2>
+
+    <form class="dues" th:action="@{/clean}" method="post">
+      <input type="hidden" name="startDate" th:value="${preview.startDate()}">
+      <input type="hidden" name="endDate" th:value="${preview.endDate()}">
+
+      <h3>What should be deleted?</h3>
+      <p class="hint">Tick only what you want to delete. Customer list, price list, café menu, tables and users are never deleted.</p>
+      <th:block th:each="group : ${ {'Factory', 'Café'} }">
+        <h4 th:text="${group}">Section</h4>
+        <th:block th:each="entry : ${preview.records()}">
+          <label class="choice" th:if="${entry.key.group == group}">
+            <input type="checkbox" name="areas" th:value="${entry.key.name()}" th:id="|area-${entry.key.name()}|">
+            <span><strong th:text="${entry.key.label}">Area</strong>:
+              <span th:text="|${entry.value} records|">0 records</span><th:block
+                  th:if="${entry.key.name() == 'BILLS'}" th:text="|, sales ₹ ${preview.totalAmount()}|"></th:block><th:block
+                  th:if="${entry.key.name() == 'CAFE_BILLS'}" th:text="|, sales ₹ ${preview.cafeAmount()}|"></th:block>
+              <small th:text="${entry.key.description}">What it covers</small></span>
+          </label>
+        </th:block>
+      </th:block>
+
+      <div class="money" th:if="${!preview.balanceChanges().isEmpty()}">
+        <h3>Factory: what should happen to the money customers owe?</h3>
+        <label class="choice"><input type="radio" name="keepBalances" value="true" checked>
+          <span><strong>Keep it</strong> (recommended): delete the bills, customers still owe the same</span></label>
+        <label class="choice"><input type="radio" name="keepBalances" value="false">
+          <span><strong>Do not keep it</strong>: only for removing test or wrong bills</span></label>
+        <p class="if-removed error">Each customer gets the balance written on their latest remaining bill.
+          Check these amounts: they can be more or less than what is really owed.</p>
+        <table>
+          <thead><tr><th>Customer</th><th>Owes now (₹)</th><th>Will owe after delete (₹)</th></tr></thead>
+          <tbody>
+          <tr th:each="change : ${preview.balanceChanges()}" th:with="difference=${change.after().subtract(change.before())}">
+            <td th:text="${change.name()}">Name</td>
+            <td th:text="${#numbers.formatDecimal(change.before(), 1, 2)}">0</td>
+            <td>
+              <span class="if-kept"><span th:text="${#numbers.formatDecimal(change.before(), 1, 2)}">0</span>
+                <small>no change</small></span>
+              <span class="if-removed"><span th:text="${#numbers.formatDecimal(change.after(), 1, 2)}">0</span>
+                <small class="error" th:text="|${difference.signum() > 0 ? '+' : '−'}${#numbers.formatDecimal(difference.abs(), 1, 2)}|">0</small></span>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+      <input type="hidden" name="keepBalances" value="true" th:if="${preview.balanceChanges().isEmpty()}">
+
+      <button type="submit" class="btn">Delete ticked areas</button>
+    </form>
+  </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

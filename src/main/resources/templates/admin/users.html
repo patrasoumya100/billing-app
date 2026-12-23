@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Users &amp; Access | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>
+    .ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; margin: 12px 0; }
+    .ticks label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; color: var(--ink); }
+    .ticks input { width: auto; }
+    .group { margin: 12px 0 0; font-weight: 700; }
+  </style>
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Users &amp; Access</h1>
+  <p class="subtitle">Create a role and tick its screens, then give users that role. Changes apply at their next login.</p>
+  <p th:if="${message}" th:text="${message}" class="success"></p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+
+  <h2>Roles</h2>
+  <div class="card" th:each="role : ${roles}">
+    <form th:action="@{/users/roles/save}" method="post">
+      <input type="hidden" name="id" th:value="${role.id}">
+      <div class="field"><label>Role name</label><input type="text" name="name" th:value="${role.name}" required></div>
+      <th:block th:each="cafe : ${ {false, true} }">
+        <p class="group" th:text="${cafe} ? 'Café' : 'Factory'">Section</p>
+        <div class="ticks">
+          <label th:each="s : ${allScreens}" th:if="${s.isCafe() == cafe}"><input type="checkbox" name="screen" th:value="${s.name()}" th:checked="${role.screens.contains(s)}"><span th:text="${s.label}"></span></label>
+        </div>
+      </th:block>
+      <button type="submit" class="btn">Save role</button>
+      <button type="submit" class="btn btn-secondary" th:formaction="@{/users/roles/delete}" formnovalidate>Remove role</button>
+    </form>
+  </div>
+  <div class="card">
+    <form th:action="@{/users/roles/save}" method="post">
+      <div class="field"><label for="newRole">New role</label><input type="text" id="newRole" name="name" placeholder="e.g. Retail counter" required></div>
+      <th:block th:each="cafe : ${ {false, true} }">
+        <p class="group" th:text="${cafe} ? 'Café' : 'Factory'">Section</p>
+        <div class="ticks">
+          <label th:each="s : ${allScreens}" th:if="${s.isCafe() == cafe}"><input type="checkbox" name="screen" th:value="${s.name()}"><span th:text="${s.label}"></span></label>
+        </div>
+      </th:block>
+      <button type="submit" class="btn">Add role</button>
+    </form>
+  </div>
+
+  <h2>Users</h2>
+  <div class="card" th:each="user : ${users}">
+    <form class="filters" th:action="@{/users/update}" method="post">
+      <input type="hidden" name="id" th:value="${user.id}">
+      <div><label>Username</label><strong th:text="${user.username}"></strong></div>
+      <div><label>New password</label><input type="password" name="password" autocomplete="new-password" placeholder="leave blank to keep"></div>
+      <div th:if="${user.owner}"><label>Role</label><span>Owner: every screen</span></div>
+      <div th:unless="${user.owner}"><label>Role</label>
+        <select name="roleId" required>
+          <option th:each="role : ${roles}" th:value="${role.id}" th:text="${role.name}" th:selected="${user.role != null and user.role.id == role.id}"></option>
+        </select>
+      </div>
+      <button type="submit" class="btn">Save</button>
+      <button type="submit" class="btn btn-secondary" th:unless="${user.owner}" th:formaction="@{/users/delete}" formnovalidate>Remove</button>
+    </form>
+  </div>
+  <div class="card">
+    <form class="filters" th:action="@{/users/add}" method="post">
+      <div><label for="username">New username</label><input type="text" id="username" name="username" autocomplete="off" required></div>
+      <div><label for="password">Password</label><input type="password" id="password" name="password" autocomplete="new-password" required></div>
+      <div><label for="roleId">Role</label>
+        <select id="roleId" name="roleId" required>
+          <option value="">Choose a role</option>
+          <option th:each="role : ${roles}" th:value="${role.id}" th:text="${role.name}"></option>
+        </select>
+      </div>
+      <button type="submit" class="btn">Add user</button>
+    </form>
+  </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

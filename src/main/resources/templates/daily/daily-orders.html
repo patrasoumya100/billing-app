@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Daily Orders | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page page-wide">
+  <h1>Daily Orders (D.O)</h1>
+  <p class="subtitle">What each customer has ordered for the day and not been billed for yet</p>
+  <p th:if="${message}" th:text="${message}" class="success"></p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+  <div class="card">
+    <form class="filters" th:action="@{/daily-orders}" method="get">
+      <div><label for="date">Date</label><input type="date" id="date" name="date" th:value="${date}" required></div>
+    </form>
+  </div>
+  <form th:action="@{/daily-orders/save}" method="post">
+    <input type="hidden" name="date" th:value="${date}">
+    <div class="card card-flush grid-scroll">
+      <table class="grid">
+        <thead><tr><th>Customer</th><th th:each="item : ${items}" th:text="${item.name}">Item</th></tr></thead>
+        <tbody>
+        <tr th:each="customer : ${customers}" th:with="row=${quantities.get(customer.name)}">
+          <td th:text="${customer.name}">Name</td>
+          <td th:each="item : ${items}" th:with="qty=${row != null ? row.get(item.name) : null}">
+            <input type="hidden" th:value="${qty}" th:attr="name='o|' + ${customer.id} + '|' + ${item.id}">
+            <input type="number" min="0" th:value="${qty}" th:attr="name='q|' + ${customer.id} + '|' + ${item.id}, aria-label=|${customer.name} ${item.name}|">
+          </td>
+        </tr>
+        </tbody>
+        <tfoot><tr><td>Total</td><td th:each="item : ${items}" class="column-total">0</td></tr></tfoot>
+      </table>
+    </div>
+    <div class="actions"><button type="submit" class="btn">Save</button></div>
+  </form>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<script>
+  // total of each item's column, kept current while typing
+  const grid = document.querySelector('.grid');
+  function addUp() {
+    grid.querySelectorAll('.column-total').forEach((cell, column) => {
+      let sum = 0;
+      grid.querySelectorAll('tbody tr').forEach(row => {
+        sum += Number(row.cells[column + 1].querySelector('input[type="number"]').value) || 0;
+      });
+      cell.textContent = sum;
+    });
+  }
+  grid.addEventListener('input', addUp);
+  addUp();
+
+  // show the chosen day straight away; a half-typed year such as 0020 is ignored
+  document.getElementById('date').addEventListener('change', event => {
+    if (event.target.value >= '2000') event.target.form.submit();
+  });
+</script>
+<th:block th:replace="~{fragments/fit-grid :: script}"></th:block>
+</body>
+</html>

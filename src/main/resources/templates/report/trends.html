@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sales Trends | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Sales Trends</h1>
+  <p class="subtitle">Which items sell most and which customers buy most</p>
+
+  <nav class="tabs">
+    <a th:href="@{/trends}" th:classappend="${view == 'overall'} ? 'active'">Overall trends</a>
+    <a th:href="@{/trends(view='customers')}" th:classappend="${view == 'customers'} ? 'active'">Customer trends</a>
+    <a th:href="@{/trends(view='items')}" th:classappend="${view == 'items'} ? 'active'">Item trends</a>
+  </nav>
+
+  <div class="actions" style="justify-content: flex-end; margin-bottom: 12px;">
+    <a class="btn btn-secondary" style="text-decoration: none;"
+       th:href="@{/download-trends(view=${view}, month=${param.month != null ? param.month[0] : null})}">Download</a>
+  </div>
+
+  <th:block th:if="${view == 'overall'}">
+  <div class="card">
+    <h2>Monthly sales, last 12 months (₹)</h2>
+    <div class="columns">
+      <a class="column" th:each="bar, stat : ${trends.monthlySales()}"
+         th:with="month=${trends.months()[stat.index]}"
+         th:href="@{/trends(month=${month.toString()})}"
+         th:classappend="${month == trends.selected()} ? 'is-selected'"
+         th:title="|${bar.label()}: ₹ ${bar.value()}|">
+        <span class="column-value" th:text="${bar.value().signum() > 0} ? ${#numbers.formatDecimal(bar.value(), 1, 'COMMA', 0, 'POINT')}">0</span>
+        <span class="column-track"><span class="column-fill" th:style="|height: ${bar.percent()}%|"></span></span>
+        <span class="column-label" th:text="${bar.label()}">Jan</span>
+      </a>
+    </div>
+    <p class="hint">Select a month to see its top items and customers.</p>
+  </div>
+
+  <div class="split" th:with="name=${#temporals.format(trends.selected().atDay(1), 'MMMM yyyy')}">
+    <div class="card">
+      <h2 th:text="|Top items, ${name}|">Top items</h2>
+      <p class="hint">Quantity sold</p>
+      <p th:if="${trends.topItems().isEmpty()}">No sales this month</p>
+      <div class="rank" th:each="bar : ${trends.topItems()}" th:title="|${bar.label()}: ${bar.value()}|">
+        <span th:text="${bar.label()}">Item</span>
+        <span class="rank-track"><span class="rank-fill" th:style="|width: ${bar.percent()}%|"></span></span>
+        <strong th:text="${bar.value()}">0</strong>
+      </div>
+    </div>
+    <div class="card">
+      <h2 th:text="|Top customers, ${name}|">Top customers</h2>
+      <p class="hint">Sales amount (₹)</p>
+      <p th:if="${trends.topCustomers().isEmpty()}">No sales this month</p>
+      <div class="rank" th:each="bar : ${trends.topCustomers()}" th:title="|${bar.label()}: ₹ ${bar.value()}|">
+        <span th:text="${bar.label()}">Customer</span>
+        <span class="rank-track"><span class="rank-fill" th:style="|width: ${bar.percent()}%|"></span></span>
+        <strong th:text="${bar.value()}">0</strong>
+      </div>
+    </div>
+  </div>
+
+  <div class="card card-flush">
+    <h2 class="card-title">All items month by month (quantity)</h2>
+    <table class="heat">
+      <thead>
+      <tr><th>Item</th><th th:each="bar : ${trends.monthlySales()}" th:text="${bar.label()}">Jan</th><th>Total</th></tr>
+      </thead>
+      <tbody>
+      <tr th:if="${trends.itemTrends().isEmpty()}"><td colspan="14">No Records</td></tr>
+      <tr th:each="item : ${trends.itemTrends()}">
+        <td th:text="${item.name()}">Item</td>
+        <td th:each="cell : ${item.months()}" th:text="${cell.value()}"
+            th:title="|${item.name()}, ${cell.label()}: ${cell.value()}|"
+            th:style="|background: rgba(200, 51, 43, ${trends.itemPeak().signum() > 0 ? cell.value().doubleValue() * 0.45 / trends.itemPeak().doubleValue() : 0})|">0</td>
+        <td><strong th:text="${item.total()}">0</strong></td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+  </th:block>
+
+  <th:block th:if="${view == 'customers'}">
+    <th:block th:replace="~{fragments/series :: series(${trends.customerTrends()}, ${customerRanking}, ${trends.customerPeak()}, 'Customer', 'Sales amount (₹)')}"></th:block>
+  </th:block>
+
+  <th:block th:if="${view == 'items'}">
+    <th:block th:replace="~{fragments/series :: series(${trends.itemTrends()}, ${itemRanking}, ${trends.itemPeak()}, 'Item', 'Quantity sold')}"></th:block>
+  </th:block>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

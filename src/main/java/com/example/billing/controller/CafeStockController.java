@@ -1,0 +1,65 @@
+package com.example.billing.controller;
+
+import com.example.billing.service.CafeService;
+import com.example.billing.service.CafeStockService;
+import com.example.billing.service.InvalidCafeException;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.time.LocalDate;
+import java.util.*;
+
+/** The café's Stock screen. */
+@Controller
+@RequestMapping("/cafe/stock")
+public class CafeStockController {
+
+    private final CafeStockService stockService;
+    private final CafeService cafeService;
+
+    public CafeStockController(CafeStockService stockService, CafeService cafeService) {
+        this.stockService = stockService;
+        this.cafeService = cafeService;
+    }
+
+    @GetMapping
+    public String stock(Model model) {
+        model.addAttribute("items", cafeService.menu());
+        return "cafe/stock";
+    }
+
+    /** Without dates: everything up to today. */
+    @GetMapping("/report")
+    public String report(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                         Model model) {
+        LocalDate end = to != null ? to : LocalDate.now();
+        LocalDate start = from != null ? from : LocalDate.of(2000, 1, 1);
+        model.addAttribute("today", LocalDate.now());
+        model.addAttribute("from", from);
+        model.addAttribute("to", end);
+        if (end.isBefore(start)) {
+            model.addAttribute("error", "The end date is before the start date.");
+        } else {
+            model.addAttribute("report", stockService.report(start, end));
+        }
+        return "cafe/stock-report";
+    }
+
+    @PostMapping("/save")
+    public String save(@RequestParam(name = "shown", required = false) List<Long> shown,
+                       @RequestParam(name = "tracked", required = false) List<Long> tracked,
+                       @RequestParam Map<String, String> fields, RedirectAttributes redirect) {
+        try {
+            stockService.save(shown != null ? shown : List.of(),
+                    tracked != null ? new HashSet<>(tracked) : Set.of(), fields);
+            redirect.addFlashAttribute("message", "Stock saved.");
+        } catch (InvalidCafeException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/cafe/stock";
+    }
+}

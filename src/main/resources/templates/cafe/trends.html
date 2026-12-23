@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Café Trends | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>
+    .sellers .rank { grid-template-columns: 140px 1fr 150px; }
+    .sellers .rank small { color: var(--muted); font-weight: 400; }
+    .pick { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+    .pick .chips { margin: 0; }
+    .pick .chips a { padding: 9px 16px; font-size: 14px; }
+    .pick form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 0; }
+    .pick input { width: auto; }
+    .columns.dense { gap: 3px; font-size: 11px; }
+    .columns.dense .column { min-width: 24px; font-size: 11px; }
+    .columns.dense .column-fill { width: 75%; }
+  </style>
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Café Sales</h1>
+  <nav class="tabs">
+    <a th:href="@{/cafe/sales}">Summary</a>
+    <a th:href="@{/cafe/sales/trends}" class="active">Trends</a>
+  </nav>
+  <div class="card pick">
+    <div class="chips">
+      <a th:href="@{/cafe/sales/trends(range='7d')}" th:classappend="${range == '7d'} ? 'active'">Last 7 days</a>
+      <a th:href="@{/cafe/sales/trends(range='30d')}" th:classappend="${range == '30d'} ? 'active'">Last 30 days</a>
+      <a th:href="@{/cafe/sales/trends(range='6m')}" th:classappend="${range == '6m'} ? 'active'">Last 6 months</a>
+      <a th:href="@{/cafe/sales/trends(range='1y')}" th:classappend="${range == '1y'} ? 'active'">Last 1 year</a>
+    </div>
+    <form th:action="@{/cafe/sales/trends}" method="get">
+      <div><label for="from">From</label><input type="date" id="from" name="from" th:value="${from}" required></div>
+      <div><label for="to">To</label><input type="date" id="to" name="to" th:value="${to}" required></div>
+      <button type="submit" class="btn">Show</button>
+    </form>
+  </div>
+
+  <h2 class="section-title" th:text="${title}">Period</h2>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+  <p th:if="${trends != null and trends.bills() == 0}">No paid bills in this period.</p>
+
+  <th:block th:if="${trends != null and trends.bills() > 0}">
+    <p class="subtitle" th:text="|₹${trends.total()} from ${trends.bills()} paid bills|">Total</p>
+
+    <div class="card" th:if="${trends.timeline().size() > 1}">
+      <h2 th:text="${trends.byMonth()} ? 'Sales by month (₹)' : 'Sales by day (₹)'">Sales</h2>
+      <p class="hint" th:text="${trends.byMonth()} ? 'Click a month to see its days.' : 'Click a day to see what sold.'">Click</p>
+      <div class="columns" id="timeline" th:classappend="${trends.timeline().size() > 14} ? 'dense'">
+        <a class="column" th:each="bar : ${trends.timeline()}"
+           th:href="${trends.byMonth()} ? @{/cafe/sales/trends(month=${bar.key()})} : @{/cafe/sales/trends(from=${bar.key()},to=${bar.key()})}"
+           th:title="|${bar.label()}: ₹${bar.amount()}, ${bar.count()} bills|">
+          <span class="column-value" th:text="${bar.count() > 0 ? #numbers.formatDecimal(bar.amount(), 1, 0) : ''}">0</span>
+          <span class="column-track"><span class="column-fill" th:style="|height: ${bar.percent()}%|"></span></span>
+          <span class="column-label" th:text="${bar.label()}">1 Jan</span>
+        </a>
+      </div>
+    </div>
+
+    <div class="card sellers">
+      <h2>What sells most</h2>
+      <p class="hint">Number sold, best first.</p>
+      <div class="rank" th:each="item : ${trends.items()}">
+        <span th:text="${item.label()}" th:title="${item.label()}">Item</span>
+        <span><span class="rank-fill" th:style="|width: ${item.percent()}%|"></span></span>
+        <strong><span th:text="${item.count()}">0</span> <small th:text="|· ₹${item.amount()}|">₹0</small></strong>
+      </div>
+    </div>
+
+    <div class="card" th:unless="${trends.notSold().isEmpty()}">
+      <h2>Not sold at all</h2>
+      <p class="hint">On the menu, but nobody bought it in this period.</p>
+      <p th:text="${#strings.listJoin(trends.notSold(), ', ')}">Items</p>
+    </div>
+
+    <div class="card">
+      <h2>Busy hours</h2>
+      <p class="hint">Number of bills by the hour guests started ordering.</p>
+      <div class="columns">
+        <div class="column" th:each="hour : ${trends.hours()}" th:title="|${hour.label()}: ${hour.count()} bills, ₹${hour.amount()}|">
+          <span class="column-value" th:text="${hour.count()}">0</span>
+          <span class="column-track"><span class="column-fill" th:style="|height: ${hour.percent()}%|"></span></span>
+          <span class="column-label" th:text="${hour.label()}">09:00</span>
+        </div>
+      </div>
+    </div>
+  </th:block>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<script>
+  // a long chart opens at its latest end
+  const timeline = document.getElementById('timeline');
+  if (timeline) timeline.scrollLeft = timeline.scrollWidth;
+</script>
+</body>
+</html>
