@@ -33,6 +33,9 @@
       <a th:if="${allowed.contains('CAFE_SALES')}" class="tile" th:href="@{/cafe/sales}"><strong>Sales</strong><span>Bills, takings and trends</span></a>
       <!-- for those allowed the bills without the sales figures -->
       <a th:if="${allowed.contains('CAFE_BILLS') and !allowed.contains('CAFE_SALES')}" class="tile" th:href="@{/cafe/bills}"><strong>Sales</strong><span>Reprint or cancel a bill</span></a>
+      <a th:if="${allowed.contains('CAFE_EXPENSES')}" class="tile" th:href="@{/cafe/expenses}"><strong>Expenses</strong><span>Money spent</span></a>
+      <a th:if="${allowed.contains('CAFE_DAY_CLOSE')}" class="tile" th:href="@{/cafe/day-close}"><strong>Day Closing</strong><span>Count the cash at the end of the day</span></a>
+      <a th:if="${allowed.contains('CAFE_CUSTOMERS')}" class="tile" th:href="@{/cafe/customers}"><strong>Customers</strong><span>History, pay later and reward points</span></a>
       <a th:if="${allowed.contains('CAFE_SETUP')}" class="tile" th:href="@{/cafe/setup}"><strong>Setup</strong><span>Tables and bill details</span></a>
     </div>
     <h2 class="section-title" th:if="${both and sections.containsKey('Snacks')}" th:text="${@brand.section('Snacks')}">Snacks</h2>
@@ -40,6 +43,9 @@
       <a th:if="${allowed.contains('SNACK_BILLING')}" class="tile" th:href="@{/snacks/billing}"><strong>Billing</strong><span>Scan and take payment</span></a>
       <a th:if="${allowed.contains('SNACK_ITEMS')}" class="tile" th:href="@{/snacks/items}"><strong>Items &amp; Stock</strong><span>Barcodes, prices and what arrived</span></a>
       <a th:if="${allowed.contains('SNACK_SALES')}" class="tile" th:href="@{/snacks/sales/summary}"><strong>Sales</strong><span>Bills, takings and trends</span></a>
+      <a th:if="${allowed.contains('SNACK_EXPENSES')}" class="tile" th:href="@{/snacks/expenses}"><strong>Expenses</strong><span>Money spent</span></a>
+      <a th:if="${allowed.contains('SNACK_DAY_CLOSE')}" class="tile" th:href="@{/snacks/day-close}"><strong>Day Closing</strong><span>Count the cash at the end of the day</span></a>
+      <a th:if="${allowed.contains('SNACK_CUSTOMERS')}" class="tile" th:href="@{/snacks/customers}"><strong>Customers</strong><span>History, pay later and reward points</span></a>
       <a th:if="${allowed.contains('SNACK_SETUP')}" class="tile" th:href="@{/snacks/setup}"><strong>Setup</strong><span>Bill details</span></a>
     </div>
     <div class="tiles admin-row" th:if="${both and (isOwner or allowed.contains('CLEAN_UP'))}">

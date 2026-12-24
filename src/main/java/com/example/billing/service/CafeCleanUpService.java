@@ -23,19 +23,21 @@ public class CafeCleanUpService {
     private final CafeBillRepository billRepository;
     private final CafeRemovalRepository removalRepository;
     private final CafeStockEntryRepository entryRepository;
+    private final CustomerAccountService accounts;
 
     public CafeCleanUpService(CafeBillRepository billRepository, CafeRemovalRepository removalRepository,
-                              CafeStockEntryRepository entryRepository) {
+                              CafeStockEntryRepository entryRepository, CustomerAccountService accounts) {
+        this.accounts = accounts;
         this.billRepository = billRepository;
         this.removalRepository = removalRepository;
         this.entryRepository = entryRepository;
     }
 
-    /** Paid and cancelled bills of the range. */
+    /** Paid and cancelled bills of the range. Pay-later bills stay: what the customer owes comes from them. */
     @Transactional(readOnly = true)
     public List<CafeBill> closedBills(LocalDate start, LocalDate end) {
         return billRepository.findBetween(start.atStartOfDay(), end.plusDays(1).atStartOfDay()).stream()
-                .filter(bill -> !bill.isOpen())
+                .filter(bill -> !bill.isOpen() && !CustomerAccountService.onCredit(bill))
                 .toList();
     }
 
@@ -44,7 +46,9 @@ public class CafeCleanUpService {
     }
 
     public void deleteBills(LocalDate start, LocalDate end) {
-        billRepository.deleteAll(closedBills(start, end));
+        List<CafeBill> bills = closedBills(start, end);
+        accounts.carryPoints(bills);
+        billRepository.deleteAll(bills);
         removalRepository.deleteAll(removalRepository.findByRemovedAtBetweenOrderById(
                 start.atStartOfDay(), end.atTime(23, 59, 59, 999_999_000)));
     }

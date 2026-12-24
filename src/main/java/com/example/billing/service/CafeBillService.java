@@ -3,6 +3,7 @@ package com.example.billing.service;
 import com.example.billing.dto.BillCustomer;
 import com.example.billing.dto.Discount;
 import com.example.billing.dto.CafeTax;
+import com.example.billing.dto.MenuOption;
 import com.example.billing.model.*;
 import com.example.billing.repository.*;
 import org.springframework.stereotype.Service;
@@ -25,10 +26,13 @@ public class CafeBillService {
     private final CafeSettingRepository settingRepository;
     private final CafeRemovalRepository removalRepository;
     private final CafeStockService stockService;
+    private final CustomerAccountService accounts;
 
     public CafeBillService(CafeBillRepository billRepository, CafeTableRepository tableRepository,
                            CafeMenuItemRepository menuRepository, CafeSettingRepository settingRepository,
-                           CafeRemovalRepository removalRepository, CafeStockService stockService) {
+                           CafeRemovalRepository removalRepository, CafeStockService stockService,
+                           CustomerAccountService accounts) {
+        this.accounts = accounts;
         this.stockService = stockService;
         this.removalRepository = removalRepository;
         this.billRepository = billRepository;
@@ -59,6 +63,11 @@ public class CafeBillService {
 
     /** Adds one of a menu item. The bill starts with the first item: pass the bill, the table, or neither (takeaway). */
     public CafeBill add(Long billId, Long tableId, Long menuItemId) {
+        return add(billId, tableId, menuItemId, null, List.of());
+    }
+
+    /** With the variation chosen, for an item that has them, and any add-ons. */
+    public CafeBill add(Long billId, Long tableId, Long menuItemId, String variation, List<String> addOns) {
         CafeMenuItem item = menuRepository.findById(menuItemId)
                 .filter(CafeMenuItem::isAvailable)
                 .orElseThrow(() -> new InvalidCafeException("That item is not available."));
@@ -71,13 +80,29 @@ public class CafeBillService {
         } else {
             bill = start(null);
         }
+        String name = item.getName();
+        BigDecimal price = item.getPrice();
+        List<MenuOption> variations = MenuOption.parse(item.getVariations());
+        if (!variations.isEmpty()) {
+            MenuOption chosen = variations.stream().filter(option -> option.name().equals(variation)).findFirst()
+                    .orElseThrow(() -> new InvalidCafeException("Choose which " + item.getName() + "."));
+            name += " (" + chosen.name() + ")";
+            price = chosen.price();
+        }
+        for (MenuOption option : MenuOption.parse(item.getAddOns())) {
+            if (addOns.contains(option.name())) {
+                name += " + " + option.name();
+                price = price.add(option.price());
+            }
+        }
+        String title = name;
+        BigDecimal each = price;
         CafeBillItem line = bill.getItems().stream()
-                .filter(existing -> existing.getName().equals(item.getName())
-                        && existing.getPrice().compareTo(item.getPrice()) == 0
-                        && existing.getGstRate().compareTo(item.getGstRate()) == 0)
+                .filter(existing -> existing.sameAs(title, each, item.getGstRate(), null))
                 .findFirst().orElse(null);
         if (line == null) {
             line = new CafeBillItem(bill, item);
+            line.choose(title, each);
             bill.getItems().add(line);
         }
         line.setQuantity(line.getQuantity() + 1);
@@ -95,8 +120,7 @@ public class CafeBillService {
      */
     public CafeBill change(Long billId, Long lineId, int by) {
         CafeBill bill = openBill(billId);
-        CafeBillItem line = bill.getItems().stream().filter(item -> item.getId().equals(lineId)).findFirst()
-                .orElseThrow(() -> new InvalidCafeException("That item is no longer on the bill."));
+        CafeBillItem line = line(bill, lineId);
         int quantity = line.getQuantity() + Integer.signum(by);
         if (by > 0) {
             stockService.requireStock(line.getMenuItemId());
@@ -128,6 +152,137 @@ public class CafeBillService {
             billRepository.delete(bill);
             return null;
         }
+        return bill;
+    }
+
+    /** A note for the kitchen, while some of the line has not gone there yet. */
+    public void note(Long billId, Long lineId, String note) {
+        CafeBillItem line = line(openBill(billId), lineId);
+        String text = note.trim();
+        if (text.length() > 100) {
+            throw new InvalidCafeException("Keep the note within 100 characters.");
+        }
+        if (line.getUnsent() == 0) {
+            throw new InvalidCafeException(line.getName() + " is already with the kitchen. Tell them directly.");
+        }
+        line.setNote(text.isEmpty() ? null : text);
+    }
+
+    /** Moves an open order to a free table, or to takeaway with no table. */
+    public void move(Long billId, Long tableId) {
+        CafeBill bill = openBill(billId);
+        if (tableId == null) {
+            bill.setTableId(null);
+            bill.setTableName("Takeaway");
+            return;
+        }
+        CafeTable table = table(tableId);
+        if (openBillAt(tableId).isPresent()) {
+            throw new InvalidCafeException(table.getName() + " already has an order. Join the orders instead.");
+        }
+        bill.setTableId(table.getId());
+        bill.setTableName(table.getName());
+    }
+
+    /** Brings everything on another open order onto this one. */
+    public void join(Long billId, Long otherId) {
+        CafeBill bill = openBill(billId);
+        CafeBill other = openBill(otherId);
+        if (bill.getId().equals(other.getId())) {
+            throw new InvalidCafeException("Choose a different order to join.");
+        }
+        for (CafeBillItem from : other.getItems()) {
+            CafeBillItem same = bill.getItems().stream()
+                    .filter(line -> line.sameAs(from.getName(), from.getPrice(), from.getGstRate(), from.getNote()))
+                    .findFirst().orElse(null);
+            if (same == null) {
+                bill.getItems().add(new CafeBillItem(bill, from));
+            } else {
+                same.setQuantity(same.getQuantity() + from.getQuantity());
+                same.setStockTaken(same.getStockTaken() + from.getStockTaken());
+                same.setSentQuantity(same.getSentQuantity() + from.getSentQuantity());
+                same.setLastSlip(same.getLastSlip() + from.getLastSlip());
+            }
+        }
+        bill.join(other);
+        billRepository.delete(other);
+    }
+
+    /** Puts the chosen quantities, by line, on a bill of their own to be paid separately. */
+    public CafeBill split(Long billId, Map<Long, Integer> quantities) {
+        CafeBill bill = openBill(billId);
+        int chosen = 0;
+        for (CafeBillItem line : bill.getItems()) {
+            int quantity = quantities.getOrDefault(line.getId(), 0);
+            if (quantity < 0 || quantity > line.getQuantity()) {
+                throw new InvalidCafeException("There are only " + line.getQuantity() + " " + line.getName() + ".");
+            }
+            chosen += quantity;
+        }
+        if (chosen == 0 || chosen == bill.getItemCount()) {
+            throw new InvalidCafeException("Choose some of the items for the new bill, and leave some on this one.");
+        }
+        CafeBill part = new CafeBill();
+        part.setTableName(bill.getTableName().endsWith(" (split)") ? bill.getTableName() : bill.getTableName() + " (split)");
+        part.setOpenedAt(bill.getOpenedAt());
+        if (bill.isServed()) {
+            part.serve();
+        }
+        for (CafeBillItem line : List.copyOf(bill.getItems())) {
+            int quantity = quantities.getOrDefault(line.getId(), 0);
+            if (quantity == 0) {
+                continue;
+            }
+            CafeBillItem moved = new CafeBillItem(part, line);
+            moved.setQuantity(quantity);
+            moved.setStockTaken(Math.min(line.getStockTaken(), quantity));
+            moved.setSentQuantity(Math.min(line.getSentQuantity(), quantity));
+            moved.setLastSlip(Math.min(line.getLastSlip(), quantity));
+            part.getItems().add(moved);
+            if (quantity == line.getQuantity()) {
+                bill.getItems().remove(line);
+            } else {
+                line.setQuantity(line.getQuantity() - quantity);
+                line.setStockTaken(line.getStockTaken() - moved.getStockTaken());
+                line.setSentQuantity(line.getSentQuantity() - moved.getSentQuantity());
+                line.setLastSlip(line.getLastSlip() - moved.getLastSlip());
+            }
+        }
+        return billRepository.save(part);
+    }
+
+    /** Part in cash and the rest by UPI or card. */
+    public CafeBill payInParts(Long billId, String cash, String otherWay, BillCustomer customer, Discount discount) {
+        return payInParts(billId, cash, otherWay, customer, discount, false);
+    }
+
+    public CafeBill payInParts(Long billId, String cash, String otherWay, BillCustomer customer, Discount discount,
+                               boolean usePoints) {
+        if (!"UPI".equals(otherWay) && !"Card".equals(otherWay)) {
+            throw new InvalidCafeException("Choose UPI or Card for the rest.");
+        }
+        CafeBill open = openBill(billId);
+        if (!discount.fits(open.getSubtotal())) {
+            throw new InvalidCafeException("The discount cannot be more than the bill.");
+        }
+        BigDecimal total = open.getSubtotal().subtract(discount.value().signum() == 0 ? BigDecimal.ZERO : discount.on(open.getSubtotal()));
+        if (usePoints) {
+            int points = accounts.redeemable(Counter.CAFE, customer.phone(), total);
+            if (points > 0) {
+                total = total.subtract(accounts.setting().getPointValue().multiply(BigDecimal.valueOf(points)));
+            }
+        }
+        BigDecimal part;
+        try {
+            part = new BigDecimal(cash.trim()).setScale(2, java.math.RoundingMode.UNNECESSARY);
+        } catch (ArithmeticException | NumberFormatException e) {
+            throw new InvalidCafeException("Enter the cash received.");
+        }
+        if (part.signum() <= 0 || part.compareTo(total) >= 0) {
+            throw new InvalidCafeException("The cash part must be more than 0 and less than ₹" + total + ".");
+        }
+        CafeBill bill = pay(billId, "Cash", null, customer, discount, usePoints);
+        bill.setSecondPayment(otherWay, total.subtract(part));
         return bill;
     }
 
@@ -179,11 +334,21 @@ public class CafeBillService {
     }
 
     public CafeBill pay(Long billId, String payment, String orderNo, BillCustomer customer, Discount discount) {
+        return pay(billId, payment, orderNo, customer, discount, false);
+    }
+
+    /** With the customer's reward points taken off when they want to use them. */
+    public CafeBill pay(Long billId, String payment, String orderNo, BillCustomer customer, Discount discount,
+                        boolean usePoints) {
         if (!customer.phoneIsValid()) {
             throw new InvalidCafeException("Enter a 10 digit phone number, or leave it empty.");
         }
         boolean online = settingRepository.findById(CafeSetting.ID).orElseGet(CafeSetting::new).getAllPartners().contains(payment);
-        if (!online && !PAYMENTS.contains(payment)) {
+        boolean later = CustomerBill.PAY_LATER.equals(payment) && accounts.payLater(Counter.CAFE);
+        if (later && customer.phone().isEmpty()) {
+            throw new InvalidCafeException("Enter the customer's phone number to pay later.");
+        }
+        if (!online && !later && !PAYMENTS.contains(payment)) {
             throw new InvalidCafeException("Choose Cash, UPI or Card.");
         }
         String number = orderNo == null ? "" : orderNo.trim();
@@ -199,6 +364,13 @@ public class CafeBillService {
             throw new InvalidCafeException("The discount cannot be more than the bill.");
         }
         bill.setDiscount(discount);
+        if (usePoints && !online) {
+            int points = accounts.redeemable(Counter.CAFE, customer.phone(), bill.getTotal());
+            if (points > 0) {
+                bill.usePoints(points, accounts.setting().getPointValue().multiply(BigDecimal.valueOf(points)));
+            }
+        }
+        bill.setPointsEarned(online ? 0 : accounts.earned(Counter.CAFE, customer.phone(), bill.getTotal()));
         number(bill);
         bill.setPartnerOrderNo(online ? number : null);
         bill.setPayment(payment);
@@ -274,6 +446,14 @@ public class CafeBillService {
                 line.setTypedAmount(correction.amount());
             }
         }
+        // the part paid by UPI or card stays, and cash takes the difference
+        if (bill.getSecondAmount() != null && bill.getTotal().compareTo(bill.getSecondAmount()) <= 0) {
+            throw new InvalidCafeException("This bill was paid partly by UPI or card, and the new total is not more "
+                    + "than that part. Cancel it and bill again.");
+        }
+        if (bill.getPointsEarned() > 0) {
+            bill.setPointsEarned(accounts.earned(Counter.CAFE, bill.getCustomerPhone(), bill.getTotal()));
+        }
     }
 
     /** The GST already inside the prices, by rate. */
@@ -286,6 +466,11 @@ public class CafeBillService {
             amounts.replaceAll((rate, amount) -> amount.multiply(total).divide(subtotal, 6, java.math.RoundingMode.HALF_UP));
         }
         return CafeTax.inside(amounts);
+    }
+
+    private static CafeBillItem line(CafeBill bill, Long lineId) {
+        return bill.getItems().stream().filter(item -> item.getId().equals(lineId)).findFirst()
+                .orElseThrow(() -> new InvalidCafeException("That item is no longer on the bill."));
     }
 
     private CafeBill paidBill(Long id) {

@@ -1,0 +1,367 @@
+package com.example.billing.service;
+
+import com.example.billing.dto.BillCustomer;
+import com.example.billing.dto.CafeTax;
+import com.example.billing.licence.Features;
+import com.example.billing.model.*;
+import com.example.billing.repository.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/**
+ * Café and snacks customers, known by phone number: their bills, what they owe on pay later, their reward
+ * points, and the WhatsApp message of a bill.
+ */
+@Service
+@Transactional
+public class CustomerAccountService {
+
+    public static final List<String> COLLECT_BY = List.of("Cash", "UPI", "Card");
+
+    private final CustomerSettingRepository settingRepository;
+    private final CreditPaymentRepository paymentRepository;
+    private final CarriedPointsRepository carriedRepository;
+    private final CafeBillRepository cafeBills;
+    private final SnackBillRepository snackBills;
+    private final DayCloseRepository closeRepository;
+    private final Features features;
+
+    public CustomerAccountService(CustomerSettingRepository settingRepository, CreditPaymentRepository paymentRepository,
+                                  CarriedPointsRepository carriedRepository, CafeBillRepository cafeBills,
+                                  SnackBillRepository snackBills, DayCloseRepository closeRepository, Features features) {
+        this.settingRepository = settingRepository;
+        this.paymentRepository = paymentRepository;
+        this.carriedRepository = carriedRepository;
+        this.cafeBills = cafeBills;
+        this.snackBills = snackBills;
+        this.closeRepository = closeRepository;
+        this.features = features;
+    }
+
+    /** A customer in the list. */
+    public record Summary(String phone, String name, int visits, BigDecimal spent, LocalDateTime lastVisit,
+                          BigDecimal owes, int points) {
+    }
+
+    /** One of a customer's bills. */
+    public record Visit(Counter counter, CustomerBill bill) {
+    }
+
+    @Transactional(readOnly = true)
+    public CustomerSetting setting() {
+        return settingRepository.findById(CustomerSetting.ID).orElseGet(CustomerSetting::new);
+    }
+
+    /** Blank rupees per point switches points off. */
+    public void saveSetting(boolean payLater, String rupeesPerPoint, String pointValue, boolean whatsapp) {
+        Integer per = null;
+        BigDecimal value = null;
+        if (!rupeesPerPoint.isBlank()) {
+            try {
+                per = Integer.parseInt(rupeesPerPoint.trim());
+                value = new BigDecimal(pointValue.trim()).setScale(2, RoundingMode.UNNECESSARY);
+            } catch (ArithmeticException | NumberFormatException e) {
+                per = null;
+            }
+            if (per == null || per < 1 || per > 100_000 || value.signum() <= 0 || value.compareTo(new BigDecimal("1000")) > 0) {
+                throw new InvalidCashException("For points, enter the rupees for one point and what a point is worth.");
+            }
+        }
+        CustomerSetting setting = setting();
+        setting.setPayLater(payLater);
+        setting.setRupeesPerPoint(per);
+        setting.setPointValue(value);
+        setting.setWhatsappOff(!whatsapp);
+        settingRepository.save(setting);
+    }
+
+    /** Pay later and points need the counter's Customers screen, where they are managed. */
+    private boolean has(Counter counter) {
+        return features.has(counter == Counter.CAFE ? Screen.CAFE_CUSTOMERS : Screen.SNACK_CUSTOMERS);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean payLater(Counter counter) {
+        return has(counter) && setting().isPayLater();
+    }
+
+    @Transactional(readOnly = true)
+    public boolean pointsOn(Counter counter) {
+        return has(counter) && setting().isPoints();
+    }
+
+    // ---- Points ----
+
+    @Transactional(readOnly = true)
+    public int points(String phone) {
+        int carried = carriedRepository.findByPhone(phone).stream().mapToInt(CarriedPoints::getPoints).sum();
+        return carried + visits(phone).stream().map(Visit::bill).filter(CustomerBill::isPaid)
+                .mapToInt(bill -> bill.getPointsEarned() - bill.getPointsUsed()).sum();
+    }
+
+    /** How many of the customer's points a bill of this much can take. */
+    @Transactional(readOnly = true)
+    public int redeemable(Counter counter, String phone, BigDecimal amount) {
+        if (phone.isEmpty() || !pointsOn(counter)) {
+            return 0;
+        }
+        int most = amount.divide(setting().getPointValue(), 0, RoundingMode.FLOOR).intValue();
+        return Math.max(0, Math.min(points(phone), most));
+    }
+
+    /** The points a paid bill of this much earns. */
+    @Transactional(readOnly = true)
+    public int earned(Counter counter, String phone, BigDecimal total) {
+        return phone == null || phone.isEmpty() || !pointsOn(counter) ? 0
+                : total.divide(BigDecimal.valueOf(setting().getRupeesPerPoint()), 0, RoundingMode.FLOOR).intValue();
+    }
+
+    /** Clean up is about to delete these: what they added to each balance is kept. */
+    public void carryPoints(List<? extends CustomerBill> bills) {
+        Map<String, Integer> net = new LinkedHashMap<>();
+        bills.stream().filter(bill -> bill.isPaid() && bill.getCustomerPhone() != null).forEach(bill ->
+                net.merge(bill.getCustomerPhone(), bill.getPointsEarned() - bill.getPointsUsed(), Integer::sum));
+        net.forEach((phone, points) -> {
+            if (points != 0) {
+                carriedRepository.save(new CarriedPoints(phone, points));
+            }
+        });
+    }
+
+    // ---- Pay later ----
+
+    /** What is still to be received; below zero when more was paid than is owed. */
+    @Transactional(readOnly = true)
+    public BigDecimal owes(String phone) {
+        BigDecimal billed = visits(phone).stream().map(Visit::bill).filter(CustomerAccountService::onCredit)
+                .map(CustomerBill::getTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return billed.subtract(received(payments(phone)));
+    }
+
+    @Transactional(readOnly = true)
+    public List<CreditPayment> payments(String phone) {
+        return paymentRepository.findByPhoneOrderByPaidOnDescIdDesc(phone);
+    }
+
+    /** Cash collected at the counter that day, which belongs in its drawer. */
+    @Transactional(readOnly = true)
+    public BigDecimal cashCollected(Counter counter, LocalDate day) {
+        return received(paymentRepository.findByCounterAndPaidOn(counter.name(), day).stream()
+                .filter(payment -> "Cash".equals(payment.getWay())).toList());
+    }
+
+    public void collect(Counter counter, String phone, String amount, String way) {
+        BigDecimal value = Money.read(amount, "Enter the amount received.");
+        if (value.signum() == 0 || value.compareTo(owes(phone)) > 0) {
+            throw new InvalidCashException("Enter an amount up to what is owed.");
+        }
+        if (!COLLECT_BY.contains(way)) {
+            throw new InvalidCashException("Choose Cash, UPI or Card.");
+        }
+        checkOpen(counter, LocalDate.now());
+        paymentRepository.save(new CreditPayment(phone, counter, value, way, LocalDate.now()));
+    }
+
+    /** The payment, if it is this counter's and may still be cancelled. */
+    @Transactional(readOnly = true)
+    public CreditPayment cancellable(Counter counter, Long id) {
+        CreditPayment payment = paymentRepository.findById(id)
+                .filter(p -> p.getCounter().equals(counter.name()) && !p.isCancelled())
+                .orElseThrow(() -> new InvalidCashException("That payment is not there to cancel."));
+        checkOpen(counter, payment.getPaidOn());
+        return payment;
+    }
+
+    public void cancelPayment(Counter counter, Long id) {
+        cancellable(counter, id).cancel();
+    }
+
+    // ---- Customers ----
+
+    /** The customer's café and snacks bills, newest first. */
+    @Transactional(readOnly = true)
+    public List<Visit> visits(String phone) {
+        return Stream.concat(
+                        cafeBills.findByCustomerPhone(phone).stream().map(bill -> new Visit(Counter.CAFE, bill)),
+                        snackBills.findByCustomerPhone(phone).stream().map(bill -> new Visit(Counter.SNACKS, bill)))
+                .filter(visit -> visit.bill().getPaidAt() != null)
+                .sorted(Comparator.comparing((Visit visit) -> visit.bill().getPaidAt()).reversed())
+                .toList();
+    }
+
+    /** Everyone who gave a phone number, the latest visit first. */
+    @Transactional(readOnly = true)
+    public List<Summary> customers() {
+        Set<String> phones = Stream.<CustomerBill>concat(cafeBills.findByCustomerPhoneNotNull().stream(),
+                        snackBills.findByCustomerPhoneNotNull().stream())
+                .map(CustomerBill::getCustomerPhone).collect(Collectors.toCollection(LinkedHashSet::new));
+        return phones.stream().map(this::summary)
+                .sorted(Comparator.comparing(Summary::lastVisit, Comparator.nullsLast(Comparator.reverseOrder())))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Summary summary(String phone) {
+        List<CustomerBill> paid = visits(phone).stream().map(Visit::bill).filter(CustomerBill::isPaid).toList();
+        return new Summary(phone,
+                paid.stream().map(CustomerBill::getCustomerName).filter(Objects::nonNull).findFirst().orElse(""),
+                paid.size(), paid.stream().map(CustomerBill::getTotal).reduce(BigDecimal.ZERO, BigDecimal::add),
+                paid.isEmpty() ? null : paid.get(0).getPaidAt(), owes(phone), points(phone));
+    }
+
+    /** What the billing screen says under a known phone number. */
+    @Transactional(readOnly = true)
+    public String note(Counter counter, String phone) {
+        if (phone.isEmpty()) {
+            return "";
+        }
+        List<String> parts = new ArrayList<>();
+        int points = pointsOn(counter) ? points(phone) : 0;
+        if (points > 0) {
+            parts.add(points + (points == 1 ? " point (₹" : " points (₹") + setting().getPointValue().multiply(BigDecimal.valueOf(points))
+                    .stripTrailingZeros().toPlainString() + ")");
+        }
+        BigDecimal owed = payLater(counter) ? owes(phone) : BigDecimal.ZERO;
+        if (owed.signum() > 0) {
+            parts.add("owes ₹" + owed.setScale(2, RoundingMode.HALF_UP));
+        }
+        return String.join(", ", parts);
+    }
+
+    /** For the billing screen to show what is to be paid: the points held and what each is worth. */
+    @Transactional(readOnly = true)
+    public Map<String, String> pointsHeld(Counter counter, String phone) {
+        int points = phone.isEmpty() || !pointsOn(counter) ? 0 : points(phone);
+        return points > 0 ? Map.of("points", String.valueOf(points), "pointValue", setting().getPointValue().toPlainString())
+                : Map.of();
+    }
+
+    // ---- WhatsApp ----
+
+    /** What heads a shop's bill, from its Setup. */
+    public record Shop(String name, String address, String phone, String gstin, boolean billOfSupply) {
+    }
+
+    // as wide as a small phone shows without wrapping
+    private static final int WIDTH = 28;
+
+    /** Opens WhatsApp with the bill typed out, or null when there is nobody to send it to or it is off. */
+    @Transactional(readOnly = true)
+    public String whatsappLink(Shop shop, CustomerBill bill, List<CafeTax> taxes) {
+        String phone = bill.getCustomerPhone();
+        if (phone == null || !new BillCustomer("", phone).phoneIsValid() || !bill.isPaid() || setting().isWhatsappOff()) {
+            return null;
+        }
+        return "https://wa.me/91" + phone + "?text="
+                + URLEncoder.encode(message(shop, bill, taxes), StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    /** Laid out like the printed bill: between ``` WhatsApp keeps every letter the same width, so columns line up. */
+    private String message(Shop shop, CustomerBill bill, List<CafeTax> taxes) {
+        boolean gst = shop.gstin() != null && !shop.gstin().isBlank();
+        List<String> text = new ArrayList<>();
+        text.add("*" + shop.name() + "*");
+        add(text, "", shop.address());
+        add(text, "Phone: ", shop.phone());
+        add(text, "GST NO: ", shop.gstin());
+
+        String rule = "-".repeat(WIDTH);
+        text.add("```");
+        text.add(shop.billOfSupply() ? "BILL OF SUPPLY" : gst ? "TAX INVOICE" : "BILL");
+        text.add("Bill No: " + bill.getBillNo());
+        text.add("Date: " + bill.getPaidAt().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
+        add(text, "Customer: ", bill.getCustomerName());
+        text.add("Mobile: " + bill.getCustomerPhone());
+        text.add(rule);
+        text.add(columns("Item", "Qty", "Rate", "Amt"));
+        text.add(rule);
+        for (BillLine line : bill.getItems()) {
+            String quantity = line.getQuantityText(), rate = line.getRateText(), amount = rupees(line.getAmount());
+            if (line.getName().length() <= 11 && quantity.length() <= 4 && rate.length() <= 6 && amount.length() <= 6) {
+                text.add(columns(line.getName(), quantity, rate, amount));
+            } else {
+                // too long for its column: the name gets a line of its own
+                text.add(line.getName());
+                text.add(sides("  " + quantity + " x " + rate, amount));
+            }
+        }
+        text.add(rule);
+        text.add(sides("SUB TOTAL", rupees(bill.getSubtotal())));
+        // without these the items would not add up to the total
+        if (bill.getDiscount().signum() > 0) {
+            text.add(sides("Discount", "-" + rupees(bill.getDiscount())));
+        }
+        if (bill.getPointsAmount().signum() > 0) {
+            text.add(sides("Points used", "-" + rupees(bill.getPointsAmount())));
+        }
+        text.add(sides("G.TOTAL", rupees(bill.getTotal())));
+        if (gst && !shop.billOfSupply() && !taxes.isEmpty()) {
+            text.add(rule);
+            for (CafeTax tax : taxes) {
+                String half = tax.halfRate().toPlainString() + "%";
+                text.add(sides("CGST " + half, rupees(tax.cgst())));
+                text.add(sides("SGST " + half, rupees(tax.sgst())));
+            }
+        }
+        text.add(rule);
+        text.add("```");
+        text.add(onCredit(bill) ? "To be paid later" : bill.getPartnerOrderNo() != null
+                ? bill.getPayment() + " order " + bill.getPartnerOrderNo() : "Paid by: " + bill.getPaymentSummary());
+        if (bill.getPointsEarned() > 0) {
+            text.add("Reward points earned: " + bill.getPointsEarned());
+        }
+        BigDecimal owed = onCredit(bill) ? owes(bill.getCustomerPhone()) : BigDecimal.ZERO;
+        if (owed.signum() > 0) {
+            text.add("Total amount due: ₹" + rupees(owed));
+        }
+        text.add("");
+        text.add("Goods once sold will not be taken back or exchanged.");
+        text.add("_Thanks! Visit again._");
+        return String.join("\n", text);
+    }
+
+    private static String columns(String name, String quantity, String rate, String amount) {
+        return String.format("%-11s %4s %5s %5s", name, quantity, rate, amount);
+    }
+
+    /** A label on the left and a figure at the right edge. */
+    private static String sides(String left, String right) {
+        return left + " ".repeat(Math.max(1, WIDTH - left.length() - right.length())) + right;
+    }
+
+    private static void add(List<String> text, String label, String value) {
+        if (value != null && !value.isBlank()) {
+            text.add(label + value);
+        }
+    }
+
+    private static String rupees(BigDecimal amount) {
+        return amount.setScale(2, RoundingMode.HALF_UP).toPlainString();
+    }
+
+    public static boolean onCredit(CustomerBill bill) {
+        return bill.isPaid() && CustomerBill.PAY_LATER.equals(bill.getPayment());
+    }
+
+    private static BigDecimal received(List<CreditPayment> payments) {
+        return payments.stream().filter(p -> !p.isCancelled()).map(CreditPayment::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private void checkOpen(Counter counter, LocalDate day) {
+        if (closeRepository.findByCounterAndDay(counter.name(), day).isPresent()) {
+            throw new InvalidCashException("That day is closed. The owner can reopen it in Day Closing.");
+        }
+    }
+}

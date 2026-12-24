@@ -12,7 +12,8 @@ public final class BillStatus {
             case "paid" -> paid;
             case "cancelled" -> cancelled;
             case "open" -> !paid && !cancelled;
-            default -> paid && wanted.equals(payment);
+            // cash and another way are written "Cash|UPI"
+            default -> paid && payment != null && java.util.Arrays.asList(payment.split("\\|")).contains(wanted);
         };
     }
 }

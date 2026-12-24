@@ -96,7 +96,7 @@ public class CleanUpExportService {
                 sheets.add(sheet("Cafe Bills", cafeCleanUpService.closedBills(start, end).stream()
                         .map(b -> row(b.isPaid() ? b.getPaidAt() : b.getCancelledAt(), b.getBillNo(), b.getTableName(),
                                 b.getStatus(), b.getPayment() == null || b.getPartnerOrderNo() == null
-                                        ? b.getPayment() : b.getPayment() + " " + b.getPartnerOrderNo(), b.getItems().stream()
+                                        ? b.getPaymentSummary() : b.getPayment() + " " + b.getPartnerOrderNo(), b.getItems().stream()
                                         .map(i -> i.getQuantity() + " x " + i.getName())
                                         .collect(Collectors.joining(", ")), b.getTotal(), b.getCustomerName(), b.getCustomerPhone())),
                         "Date", "Bill No", "Table", "Status", "Paid By", "Items", "Total", "Customer", "Phone"));
@@ -108,7 +108,7 @@ public class CleanUpExportService {
             case CAFE_STOCK -> sheets.add(sheet("Cafe Stock", cafeCleanUpService.stockEntries(start, end).stream()
                             .map(e -> row(e.getRecordedAt(), e.getItemName(), e.getType(), e.getQuantity())),
                     "Date", "Item", "Kind", "Quantity"));
-            case SNACK_BILLS -> sheets.add(sheet("Snacks Bills", snackBillService.billsBetween(start, end).stream()
+            case SNACK_BILLS -> sheets.add(sheet("Snacks Bills", snackBillService.closedBills(start, end).stream()
                             .map(b -> row(b.getPaidAt(), b.getBillNo(), b.getStatus(), b.getPayment() == null || b.getPartnerOrderNo() == null
                                         ? b.getPayment() : b.getPayment() + " " + b.getPartnerOrderNo(), b.getItems()
                                     .stream().map(line -> line.getSummary())

@@ -25,6 +25,7 @@ public class SnackItem {
     private BigDecimal gstRate;
     private boolean available = true;
     private int stockQuantity;
+    private Integer lowAt; // alert level in pieces, g or ml; null for 5 pieces, a kg or a litre
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -46,9 +47,18 @@ public class SnackItem {
         return isLow() ? "Low" : "OK";
     }
 
-    /** Five pieces, or a kilogram or litre, is running low. */
+    public Integer getLowAt() { return lowAt; }
+    public void setLowAt(Integer lowAt) { this.lowAt = lowAt; }
+    public int getLowLevel() { return lowAt != null ? lowAt : getUnit().isMeasured() ? 1000 : 5; }
+    /** The level as it is typed: pieces, kg or litres; empty when the usual one applies. */
+    public String getLowAtText() {
+        return lowAt == null ? "" : java.math.BigDecimal.valueOf(lowAt)
+                .divide(java.math.BigDecimal.valueOf(getUnit().isMeasured() ? 1000 : 1)).stripTrailingZeros().toPlainString();
+    }
+
+    /** At or below its own level; without one, five pieces or a kilogram or litre. */
     public boolean isLow() {
-        return stockQuantity <= (getUnit().isMeasured() ? 1000 : 5);
+        return stockQuantity <= getLowLevel();
     }
 
     public SaleUnit getUnit() { return unit != null ? unit : SaleUnit.PIECE; }

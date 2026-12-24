@@ -134,6 +134,16 @@ public class SnackItemService {
         return saved;
     }
 
+    /** As above, with the alert level as typed: null keeps it, blank goes back to the usual one. */
+    public SnackItem save(Long id, String barcode, String name, String price, String gstRate, boolean available,
+                          String received, String wasted, String category, SaleUnit soldBy, String lowAt) {
+        SnackItem item = save(id, barcode, name, price, gstRate, available, received, wasted, category, soldBy);
+        if (lowAt != null) {
+            item.setLowAt(lowAt.isBlank() ? null : quantity(lowAt, item.getUnit()));
+        }
+        return item;
+    }
+
     /** Takes sold items out of stock, or puts them back when the number is negative. */
     void sell(Long itemId, int quantity) {
         SnackItem item = itemRepository.findById(itemId).orElse(null);

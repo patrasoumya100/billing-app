@@ -10,7 +10,7 @@ import java.util.List;
 /** A paid sale at the snacks counter. */
 @Entity
 @Table(name = "snack_bill")
-public class SnackBill {
+public class SnackBill implements CustomerBill {
     public static final String PAID = "PAID";
     public static final String CANCELLED = "CANCELLED"; // kept, so bill numbers have no gaps
 
@@ -20,6 +20,9 @@ public class SnackBill {
     private Long billNo;
     private String status = PAID;
     private String payment; // Cash, UPI, Card or an online partner
+    private Integer pointsEarned;
+    private Integer pointsUsed;
+    private BigDecimal pointsAmount; // what the used points take off
     private String customerName;
     private String customerPhone;
     private BigDecimal discountValue; // a percentage or rupees; null for no discount
@@ -54,9 +57,11 @@ public class SnackBill {
 
     /** "Paid by Cash", or "Swiggy order 1234". */
     public String getPaymentText() {
-        return partnerOrderNo != null ? payment + " order " + partnerOrderNo : "Paid by " + payment;
+        return PAY_LATER.equals(payment) ? PAY_LATER
+                : partnerOrderNo != null ? payment + " order " + partnerOrderNo : "Paid by " + payment;
     }
     public void setPayment(String payment) { this.payment = payment; }
+    public String getPaymentSummary() { return payment; }
     public LocalDateTime getPaidAt() { return paidAt; }
     public void setPaidAt(LocalDateTime paidAt) { this.paidAt = paidAt; }
     public List<SnackBillItem> getItems() { return items; }
@@ -96,14 +101,25 @@ public class SnackBill {
         return discountValue != null && discountPercent ? discountValue.stripTrailingZeros().toPlainString() + "%" : null;
     }
 
+    public int getPointsEarned() { return pointsEarned != null ? pointsEarned : 0; }
+    public void setPointsEarned(int points) { this.pointsEarned = points; }
+    public int getPointsUsed() { return pointsUsed != null ? pointsUsed : 0; }
+    public void usePoints(int points, BigDecimal amount) {
+        this.pointsUsed = points;
+        this.pointsAmount = amount;
+    }
+    /** What the used points take off in rupees. */
+    public BigDecimal getPointsAmount() { return pointsAmount != null ? pointsAmount : BigDecimal.ZERO; }
+
     /** What would be paid if the items came to this, keeping the bill's discount. */
     public BigDecimal totalFor(BigDecimal subtotal) {
-        return discountValue == null ? subtotal
+        BigDecimal left = discountValue == null ? subtotal
                 : subtotal.subtract(new com.example.billing.dto.Discount(discountValue, discountPercent).on(subtotal));
+        return left.subtract(getPointsAmount().min(left));
     }
 
     /** What the customer pays. */
     public BigDecimal getTotal() {
-        return getSubtotal().subtract(getDiscount());
+        return totalFor(getSubtotal());
     }
 }

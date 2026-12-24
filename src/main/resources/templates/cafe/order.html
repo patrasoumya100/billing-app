@@ -19,12 +19,25 @@
       <th:block th:each="group : ${menu}">
         <h2 class="section-title compact" th:text="${group.key}">Coffee</h2>
         <div class="dishes rows">
-          <form th:each="item : ${group.value}" th:action="@{/cafe/tables/add}" method="post">
+          <form th:each="item : ${group.value}" th:action="@{/cafe/tables/add}" method="post"
+                th:with="kinds=${variations.get(item.id)}, extras=${addOns.get(item.id)}, choice=${!variations.get(item.id).isEmpty() or !addOns.get(item.id).isEmpty()}">
             <input type="hidden" name="itemId" th:value="${item.id}">
             <input type="hidden" name="billId" th:value="${bill != null ? bill.id : null}" th:disabled="${bill == null}">
             <input type="hidden" name="tableId" th:value="${tableId}" th:disabled="${tableId == null}">
-            <button type="submit" class="dish" th:with="left=${stock.get(item.id)}" th:disabled="${left != null and left <= 0}"><strong th:text="${item.name}">Latte</strong><span th:text="|₹${item.price}|">₹0</span>
-              <small th:if="${left != null}" th:classappend="${left <= 5} ? 'unsent'" th:text="${left > 0} ? |${left} left| : 'No stock'">4 left</small></button>
+            <button class="dish" th:type="${choice} ? 'button' : 'submit'" th:attr="data-choose=${choice}"
+                    th:with="left=${stock.get(item.id)}" th:disabled="${left != null and left <= 0}"><strong th:text="${item.name}">Latte</strong><span th:text="${kinds.isEmpty()} ? |₹${item.price}| : 'Choose'">₹0</span>
+              <small th:if="${left != null}" th:classappend="${low.contains(item.id)} ? 'unsent'" th:text="${left > 0} ? |${left} left| : 'No stock'">4 left</small></button>
+            <dialog class="popup" th:if="${choice}">
+              <h2 th:text="${item.name}">Pizza</h2>
+              <label class="choice" th:each="kind, at : ${kinds}"><input type="radio" name="variation" th:value="${kind.name}" th:checked="${at.first}">
+                <span th:text="|${kind.name} ₹${kind.price}|">Full</span></label>
+              <label class="choice" th:each="extra : ${extras}"><input type="checkbox" name="addOn" th:value="${extra.name}">
+                <span th:text="|${extra.name} +₹${extra.price}|">Extra</span></label>
+              <div class="popup-actions">
+                <button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Cancel</button>
+                <button type="submit" class="btn">Add</button>
+              </div>
+            </dialog>
           </form>
         </div>
       </th:block>
@@ -37,7 +50,12 @@
         <div class="line" th:each="line : ${bill.items}">
           <span class="line-name"><span th:text="${line.name}">Latte</span>
             <small class="unsent" th:if="${line.unsent > 0}" th:text="|${line.unsent} new|">1 new</small>
-            <small class="error" th:if="${stock.get(line.menuItemId) != null and stock.get(line.menuItemId) < 0}">check stock</small></span>
+            <small class="error" th:if="${stock.get(line.menuItemId) != null and stock.get(line.menuItemId) < 0}">check stock</small>
+            <small class="hint" th:if="${line.note != null and line.unsent == 0}" th:text="${line.note}">less sugar</small>
+            <form class="note" th:if="${line.unsent > 0}" th:action="@{/cafe/bill/{id}/note(id=${bill.id})}" method="post">
+              <input type="hidden" name="lineId" th:value="${line.id}">
+              <input type="text" name="note" maxlength="100" placeholder="Note for kitchen" th:value="${line.note}" aria-label="Note for kitchen" onchange="this.form.submit()">
+            </form></span>
           <form th:action="@{/cafe/bill/{id}/quantity(id=${bill.id})}" method="post">
             <input type="hidden" name="lineId" th:value="${line.id}">
             <button type="submit" name="by" value="-1" class="step" aria-label="One less">−</button>
@@ -64,10 +82,61 @@
               th:data-amount="${bill.total}">
           <button th:each="way : ${payments}" type="submit" name="payment" th:value="${way}" th:text="${way}" class="btn">Cash</button>
         </form>
+        <p class="center"><button type="button" class="btn btn-secondary" onclick="openParts()">Part cash, part UPI or card</button></p>
+        <p class="center" th:if="${payLater}"><button type="button" class="btn btn-secondary" onclick="document.getElementById('later').showModal()">Pay later</button></p>
         <th:block th:replace="~{fragments/payment :: online(@{/cafe/bill/{id}/pay(id=${bill.id})}, ${partners})}"></th:block>
+        <details class="table-actions">
+          <summary>Move, join or split</summary>
+          <form th:action="@{/cafe/bill/{id}/move(id=${bill.id})}" method="post">
+            <label for="moveTo">Move to</label>
+            <select id="moveTo" name="tableId">
+              <option th:each="table : ${freeTables}" th:value="${table.id}" th:text="${table.name}">T2</option>
+              <option value="" th:if="${bill.tableId != null}">Takeaway</option>
+            </select>
+            <button type="submit" class="btn btn-secondary">Move</button>
+          </form>
+          <form th:unless="${otherBills.isEmpty()}" th:action="@{/cafe/bill/{id}/join(id=${bill.id})}" method="post">
+            <label for="joinWith">Join with</label>
+            <select id="joinWith" name="otherId">
+              <option th:each="other : ${otherBills}" th:value="${other.id}" th:text="|${other.tableName}, ₹${other.total}|">T3</option>
+            </select>
+            <button type="submit" class="btn btn-secondary">Join onto this order</button>
+          </form>
+          <p th:if="${bill.itemCount > 1}"><button type="button" class="btn btn-secondary" onclick="document.getElementById('split').showModal()">Split into a separate bill</button></p>
+        </details>
       </th:block>
     </aside>
   </div>
+
+  <dialog id="split" class="popup" th:if="${bill != null}">
+    <h2>New bill</h2>
+    <p class="hint">How many of each go on the new bill?</p>
+    <form th:action="@{/cafe/bill/{id}/split(id=${bill.id})}" method="post">
+      <label class="choice" th:each="line : ${bill.items}"><span th:text="|${line.name} (of ${line.quantity})|">Latte</span>
+        <input type="number" th:name="'split|' + ${line.id}" min="0" th:max="${line.quantity}" value="0"></label>
+      <div class="popup-actions">
+        <button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Cancel</button>
+        <button type="submit" class="btn">Make the bill</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="parts" class="popup" th:if="${bill != null}">
+    <h2>Part payment</h2>
+    <p>To pay <strong class="parts-total"></strong></p>
+    <form th:action="@{/cafe/bill/{id}/pay-parts(id=${bill.id})}" method="post">
+      <div class="field"><label for="cash">Cash received (₹)</label><input type="number" id="cash" name="cash" min="0.01" step="0.01" required></div>
+      <div class="field"><label for="otherWay">Rest by</label><select id="otherWay" name="otherWay"><option>UPI</option><option>Card</option></select></div>
+      <p class="parts-rest"></p>
+      <div class="popup-actions">
+        <button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Cancel</button>
+        <button type="submit" class="btn">Payment received</button>
+      </div>
+    </form>
+  </dialog>
+
+  <th:block th:if="${bill != null and payLater}">
+    <th:block th:replace="~{fragments/payment :: later(@{/cafe/bill/{id}/pay(id=${bill.id})})}"></th:block>
+  </th:block>
 
   <th:block th:if="${bill != null}">
     <th:block th:replace="~{fragments/payment :: confirm(${bill.total}, ${title})}"></th:block>
@@ -76,5 +145,19 @@
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 <th:block th:replace="~{fragments/payment :: script}"></th:block>
 <th:block th:replace="~{fragments/customer :: script}"></th:block>
+<script>
+  document.querySelectorAll('[data-choose="true"]').forEach(button =>
+    button.addEventListener('click', () => button.parentElement.querySelector('dialog').showModal()));
+  // the amount to pay, discount included, is the one the confirm box shows
+  const toPayNow = () => Number(document.querySelector('#confirm-payment .popup-amount').textContent.replace('₹', ''));
+  function openParts() {
+    document.querySelector('.parts-total').textContent = '₹' + toPayNow().toFixed(2);
+    document.getElementById('parts').showModal();
+  }
+  document.getElementById('cash')?.addEventListener('input', event => {
+    const rest = toPayNow() - Number(event.target.value);
+    document.querySelector('.parts-rest').textContent = rest > 0 ? 'Rest to receive: ₹' + rest.toFixed(2) : '';
+  });
+</script>
 </body>
 </html>
