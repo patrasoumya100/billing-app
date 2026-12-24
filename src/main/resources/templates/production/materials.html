@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Raw Material Stock | Tribeni Bakery</title>
+  <title th:text="'Raw Material Stock | ' + ${@brand.name}">Raw Material Stock | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
     main.page { max-width: 1320px; padding-top: 14px; padding-bottom: 14px; }
@@ -119,7 +119,7 @@
         </div>
         <div class="card">
           <p class="money"><span>Bought</span><span th:text="|₹${stock.bought()}|">₹0</span></p>
-          <p class="money"><span>Used in products</span><span th:text="|₹${stock.usedCost()}|">₹0</span></p>
+          <p class="money"><span>Used in items</span><span th:text="|₹${stock.usedCost()}|">₹0</span></p>
           <p class="money error"><span>Spoiled loss</span><span th:text="|₹${stock.loss()}|">₹0</span></p>
           <p class="money"><span>Stock left worth</span><span th:text="|₹${stock.stockValue()}|">₹0</span></p>
         </div>

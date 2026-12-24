@@ -95,7 +95,7 @@ class CafeTest {
                 .andExpect(content().string(containsString("Sl.No: <span>1</span>")))
                 .andExpect(content().string(not(containsString("CGST")))); // no GSTIN yet
         mvc.perform(get("/cafe/bill/" + bill.getId() + "/receipt"))
-                .andExpect(content().string(containsString("TRIBENI BAKERY CAFÉ"))); // until a name is given
+                .andExpect(content().string(containsString("SHOP BILLING CAFÉ"))); // until a name is given
         cafeService.saveSetting("Campus Brew", "21ABCDE1234F1Z5", "", "");
         mvc.perform(get("/cafe/bill/" + bill.getId() + "/receipt"))
                 .andExpect(content().string(containsString(">Campus Brew</strong>")));

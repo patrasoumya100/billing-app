@@ -15,8 +15,11 @@ Java root: `src/main/java/com/example/billing/`
 - Snacks (separate from factory and café): `SnackController` (`/snacks/billing`, `/snacks/items` = Items & Stock, `/snacks/sales`, `/snacks/setup`, templates `snacks/`), `SnackBillService` (cart in the session, bill and stock on payment), `SnackItemService` (barcodes, stock, bill details), entities `SnackItem`, `SnackBill`, `SnackBillItem`, `SnackStockEntry`, `SnackSetting`
 - Shared by café and snacks: `StockLedger`, `SalesExportService` (Download on their Sales tabs), `SalesTrends`, `CafeTax.inside`, `TrendPeriod`, templates `cafe/trends.html`, `cafe/stock-report.html`, `fragments/payment.html`, `fragments/receipt-script.html`
 - Download for users: `packaging/build-zips.sh` makes `dist/` zips (Windows, Mac) with Java and Start files; those pass `--app.desktop=true`, which runs `launch/DesktopStart` and `launch/DataFolder` (asks for the data folder once, daily backup)
+- Selling to shops: `licence/` (`Features` hides and blocks unbought screens, for the owner too; no licence built in = all; `LicenceTool`; `Brand` = shop name, logo, section names, data folder: use `${@brand...}` in templates, never a shop name); Tribeni is a shop like any other: `licences/tribenibakery.licence` and `.jpg`, in Git. Without a licence the app is the neutral "Shop Billing", `packaging/licence.sh`, `packaging/build-zips.sh licences/<shop>.licence`; a new `Screen` needs adding to `LicenceTool.NEEDS` if it depends on another. Private key stays in `~/.billing-licence/`
+- `packaging/Shop Window.command` (`ShopWindow.java`, not part of the app) makes a shop's licence and zips by clicking
+- First run: no owner login until chosen at `/first-run` (this computer only); tests preset it with `app.owner-password`
 - Java Flyway migrations are in `src/main/java/db/migration/`
-- `config/SecurityConfig.java`: public routes and per-screen access; `model/Screen` lists screens and their routes; logins and roles in `service/AccessService` (`/users`, owner only)
+- `config/SecurityConfig.java`: public routes and per-screen access; `model/Screen` lists screens and their routes; logins and roles in `service/AccessService` (`/users`, owner only); a role is given whole menus (`AccessService.menus`, `dto/MenuChoice`)
 
 Templates in `src/main/resources/templates/`:
 | Route | Template |

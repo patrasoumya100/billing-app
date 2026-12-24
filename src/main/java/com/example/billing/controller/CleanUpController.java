@@ -2,6 +2,8 @@ package com.example.billing.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
 import com.example.billing.dto.CleanUpArea;
+import com.example.billing.licence.Brand;
+import com.example.billing.licence.Features;
 import com.example.billing.dto.CleanUpPreview;
 import java.util.List;
 import com.example.billing.service.BackupService;
@@ -22,6 +24,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.Set;
 
@@ -33,8 +36,13 @@ public class CleanUpController {
 
     private final CleanUpExportService exportService;
 
+    private final Features features;
+    private final Brand brand;
+
     public CleanUpController(CleanUpService cleanUpService, BackupService backupService,
-                             CleanUpExportService exportService) {
+                             CleanUpExportService exportService, Features features, Brand brand) {
+        this.brand = brand;
+        this.features = features;
         this.exportService = exportService;
         this.cleanUpService = cleanUpService;
         this.backupService = backupService;
@@ -46,6 +54,11 @@ public class CleanUpController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             Model model) {
+        model.addAttribute("areaNames", Arrays.stream(CleanUpArea.values()).filter(features::has)
+                .map(CleanUpArea::name).toList());
+        // only the sections the shop has
+        model.addAttribute("groups", Arrays.stream(CleanUpArea.values()).filter(features::has)
+                .map(CleanUpArea::getGroup).distinct().toList());
         if (startDate != null && endDate != null) {
             try {
                 model.addAttribute("preview", cleanUpService.preview(startDate, endDate));
@@ -65,7 +78,7 @@ public class CleanUpController {
             RedirectAttributes redirect) {
         Set<CleanUpArea> chosen = EnumSet.noneOf(CleanUpArea.class);
         if (areas != null) {
-            chosen.addAll(areas);
+            areas.stream().filter(features::has).forEach(chosen::add);
         }
         try {
             byte[] file = exportService.export(startDate, endDate, chosen);
@@ -91,7 +104,7 @@ public class CleanUpController {
             RedirectAttributes redirect) {
         Set<CleanUpArea> chosen = EnumSet.noneOf(CleanUpArea.class);
         if (areas != null) {
-            chosen.addAll(areas);
+            areas.stream().filter(features::has).forEach(chosen::add);
         }
         try {
             if (chosen.isEmpty()) {
@@ -101,7 +114,7 @@ public class CleanUpController {
             if (!confirmed) {
                 List<String> details = new ArrayList<>();
                 details.add("Dates " + startDate + " to " + endDate);
-                chosen.forEach(area -> details.add("Delete: " + area.getLabel()
+                chosen.forEach(area -> details.add("Delete: " + brand.rename(area.getLabel())
                         + " (" + preview.records().get(area) + " records)"));
                 if (chosen.contains(CleanUpArea.BILLS)) {
                     details.add(keepBalances ? "Customers will still owe the same as now"
@@ -114,7 +127,7 @@ public class CleanUpController {
             Path backup = backupService.backup();
             int deleted = cleanUpService.cleanUp(startDate, endDate, chosen, keepBalances);
             redirect.addFlashAttribute("message", "Deleted "
-                    + chosen.stream().map(CleanUpArea::getLabel).collect(java.util.stream.Collectors.joining(", "))
+                    + chosen.stream().map(area -> brand.rename(area.getLabel())).collect(java.util.stream.Collectors.joining(", "))
                     + (chosen.contains(CleanUpArea.BILLS) ? " (" + deleted + " bills)" : "")
                     + ". Backup saved to " + backup);
         } catch (InvalidOrderException e) {

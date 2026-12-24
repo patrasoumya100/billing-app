@@ -3,7 +3,7 @@ package com.example.billing.dto;
 /** A kind of dated record that clean up can delete. */
 public enum CleanUpArea {
     BILLS("Factory", "Factory bills (customer orders)",
-            "Also removes them from Orders, Customer Sales, Item Sales and Trends"),
+            "Also removes them from Orders, Sales and Trends"),
     DAILY("Factory", "Factory Daily Orders and Production Demand records", "What customers ordered for each day, and the production demand"),
     STOCK("Factory", "Factory Production Demand leftover stock", "Stock carried to later days starts again from zero"),
     RAW_MATERIAL("Factory", "Factory raw material and daily production",

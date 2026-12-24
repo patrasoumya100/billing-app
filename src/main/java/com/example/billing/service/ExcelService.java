@@ -56,7 +56,7 @@ public class ExcelService {
             rows.add(new Object[]{sale.name(), sale.quantity(), takenBy});
             total += sale.quantity();
         }
-        return workbook("Item Sales", new String[]{"Particular", "Total Quantity", "Customers (Quantity)"},
+        return workbook("Item Sales", new String[]{"Item", "Total Quantity", "Customers (Quantity)"},
                 rows, new Object[]{"Grand Total", total});
     }
 
@@ -92,7 +92,7 @@ public class ExcelService {
         return workbook(
                 new Table("Raw Material", new String[]{"Material", "Unit", "At Start", "Came", "Used", "Spoiled",
                         "Left", "Bought (Rs)", "Used Cost (Rs)", "Spoiled Loss (Rs)", "Left Value (Rs)"}, materials, null),
-                new Table("Production", new String[]{"Date", "Product", "Pieces", "Raw Material Used"}, production, null));
+                new Table("Production", new String[]{"Date", "Item", "Pieces", "Raw Material Used"}, production, null));
     }
 
     /** The overall tab: the months, the chosen month's rankings and every item month by month. */

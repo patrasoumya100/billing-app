@@ -1,5 +1,8 @@
 package com.example.billing.launch;
 
+import com.example.billing.licence.Brand;
+import com.example.billing.licence.LicenceConfig;
+
 import javax.swing.*;
 import java.io.File;
 import java.io.IOException;
@@ -29,8 +32,11 @@ public final class DesktopStart {
         }
         try {
             String home = System.getProperty("user.home");
-            Path suggested = WINDOWS ? Path.of("C:\\TRIBENI") : Path.of(home, "TRIBENI");
-            Path folder = new DataFolder(Path.of(home, ".tribeni", "data-folder.txt"), suggested).resolve(new Windows());
+            Brand brand = brand();
+            String earlier = brand.getEarlierFolder();
+            Path suggested = DataFolder.suggest(dataPath(brand.getFolder()),
+                    earlier == null ? null : dataPath(earlier));
+            Path folder = new DataFolder(Path.of(home, brand.getMemoryFolder(), "data-folder.txt"), suggested).resolve(new Windows());
             if (folder == null) {
                 return false;
             }
@@ -38,12 +44,30 @@ public final class DesktopStart {
             String path = folder.toString().replace('\\', '/');
             System.setProperty("spring.datasource.url", "jdbc:h2:file:" + path + "/mydb");
             System.setProperty("app.backup-dir", path + "/backups");
+            System.setProperty("app.licence-file", path + "/licence.lic");
             System.out.println("Data folder: " + folder);
             return true;
         } catch (IOException e) {
             JOptionPane.showMessageDialog(front(), "The data folder cannot be used:\n" + e,
-                    "Tribeni Bakery", JOptionPane.ERROR_MESSAGE);
+                    title(), JOptionPane.ERROR_MESSAGE);
             return false;
+        }
+    }
+
+    private static Path dataPath(String name) {
+        return WINDOWS ? Path.of("C:\\" + name) : Path.of(System.getProperty("user.home"), name);
+    }
+
+    private static Brand brand() throws IOException {
+        return new Brand(LicenceConfig.builtIn());
+    }
+
+    /** The heading of the question windows. */
+    private static String title() {
+        try {
+            return brand().getName();
+        } catch (IOException e) {
+            return "Billing";
         }
     }
 
@@ -82,7 +106,7 @@ public final class DesktopStart {
             String[] answers = {"Use this folder", "Choose another...", "Cancel"};
             while (true) {
                 int answer = JOptionPane.showOptionDialog(front(), why + "\n\nSuggested folder:\n" + suggested,
-                        "Tribeni Bakery", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null,
+                        title(), JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null,
                         answers, answers[0]);
                 if (answer == 0) {
                     return suggested;
@@ -104,7 +128,7 @@ public final class DesktopStart {
         public boolean startEmpty(Path folder) {
             return JOptionPane.showConfirmDialog(front(), "There is no data in\n" + folder
                             + "\n\nStart with an empty database there? Earlier bills will not appear.",
-                    "Tribeni Bakery", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
+                    title(), JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
         }
     }
 }

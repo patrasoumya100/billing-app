@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Recipes | Tribeni Bakery</title>
+  <title th:text="'Recipes | ' + ${@brand.name}">Recipes | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
     .row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 120px; gap: 10px; margin-bottom: 10px; }
@@ -24,11 +24,11 @@
   <p th:if="${error}" th:text="${error}" class="error"></p>
   <p th:if="${materials.isEmpty()}">First add your raw materials under <a th:href="@{/production/materials}">Raw material stock</a>.</p>
   <form class="card" th:action="@{/production/recipes/save}" method="post" th:unless="${materials.isEmpty()}">
-    <h2>What a product needs</h2>
+    <h2>What an item needs</h2>
     <div class="filters">
-      <div><label for="product">Product</label>
+      <div><label for="product">Item</label>
         <select id="product" name="product" required>
-          <option value="">Choose product</option>
+          <option value="">Choose item</option>
           <option th:each="product : ${products}" th:value="${product}" th:selected="${product == form.product()}" th:text="${product}">Bread</option>
         </select>
       </div>
@@ -51,7 +51,7 @@
   <p th:if="${recipes.isEmpty()}">No recipes yet.</p>
   <div class="card card-flush" th:unless="${recipes.isEmpty()}">
     <table class="batches">
-      <thead><tr><th>Product</th><th>Units</th><th>Raw material needed</th><th></th></tr></thead>
+      <thead><tr><th>Item</th><th>Units</th><th>Raw material needed</th><th></th></tr></thead>
       <tbody>
       <tr th:each="recipe : ${recipes}">
         <td th:text="${recipe.product}">Bread</td>

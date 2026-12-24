@@ -130,7 +130,7 @@ public class ProductionService {
     /** Saves a product's recipe, replacing the one it had. */
     public void saveRecipe(RecipeForm form) {
         if (blank(form.product())) {
-            throw new InvalidProductionException("Choose the product.");
+            throw new InvalidProductionException("Choose the item.");
         }
         String product = form.product().trim();
         int pieces = count(form.pieces(), product);
@@ -188,7 +188,7 @@ public class ProductionService {
                 continue;
             }
             if (blank(row.product())) {
-                throw new InvalidProductionException("Choose the product for each line.");
+                throw new InvalidProductionException("Choose the item for each line.");
             }
             String product = row.product().trim();
             int units = count(row.pieces(), product);

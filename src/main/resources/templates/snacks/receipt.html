@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Snacks Bill | Tribeni Bakery</title>
+  <title th:text="'Snacks Bill | ' + ${@brand.name}">Snacks Bill | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <link rel="stylesheet" th:href="@{/css/receipt.css}">
   <style>
@@ -23,7 +23,7 @@
 <main class="page">
   <p th:if="${message}" th:text="${message}" class="success no-print center"></p>
   <div class="card receipt">
-    <strong th:text="${#strings.isEmpty(setting.companyName)} ? 'TRIBENI BAKERY SNACKS' : ${setting.companyName}">TRIBENI BAKERY SNACKS</strong><br/>
+    <strong th:text="${#strings.isEmpty(setting.companyName) ? @brand.heading + ' ' + #strings.toUpperCase(@brand.section('Snacks')) : setting.companyName}">SHOP SNACKS</strong><br/>
     <th:block th:unless="${#strings.isEmpty(setting.address)}"><span th:text="${setting.address}">Address</span><br/></th:block>
     <th:block th:unless="${#strings.isEmpty(setting.phone)}"><span th:text="|Phone: ${setting.phone}|">Phone</span><br/></th:block>
     <th:block th:unless="${#strings.isEmpty(setting.gstin)}"><span th:text="|GSTIN: ${setting.gstin}|">GSTIN</span><br/></th:block>
@@ -36,7 +36,7 @@
     </strong></p>
 
     <table>
-      <thead><tr><th>Particular</th><th>Qty</th><th>Amount</th></tr></thead>
+      <thead><tr><th>Item</th><th>Qty</th><th>Amount</th></tr></thead>
       <tbody>
       <tr th:each="line : ${bill.items}">
         <td th:text="${line.name}">Item</td><td th:text="${line.quantity}">1</td><td th:text="${line.amount}">0</td>

@@ -1,6 +1,6 @@
 #!/bin/bash
 cd "$(dirname "$0")" || exit 1
-echo "Starting Tribeni Bakery, please wait..."
+echo "Starting Shop Billing, please wait..."
 if [ "$(uname -m)" = "arm64" ]; then JAVA=java-apple; else JAVA=java-intel; fi
 if ! "$JAVA/Contents/Home/bin/java" -jar app.jar --app.desktop=true; then
   echo

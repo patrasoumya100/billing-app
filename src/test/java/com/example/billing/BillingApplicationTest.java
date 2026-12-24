@@ -187,6 +187,30 @@ class BillingApplicationTest {
 
     @Test
     @WithMockUser(roles = "OWNER")
+    void aTypedAmountIsChargedInsteadOfPriceTimesQuantity() throws Exception {
+        Customer customer = new Customer();
+        customer.setName("Asha");
+        customerRepository.save(customer);
+        particularRepository.save(new Particular("Bread", new BigDecimal("50")));
+
+        mvc.perform(post("/submit").param("name", "Asha").param("items[0].particular", "Bread")
+                .param("items[0].quantity", "2").param("items[0].customAmount", "90"));
+        Long bill = orderRepository.findAll().get(0).getId();
+        assertEquals(0, new BigDecimal("90").compareTo(orderRepository.findOldDueByCustomerName("Asha")));
+        // the edit page keeps it
+        mvc.perform(get("/edit-order/" + bill)).andExpect(content().string(containsString("data-typed=\"yes\"")));
+
+        mvc.perform(post("/edit-order/" + bill).param("q|Bread", "3").param("a|Bread", "120").param("paid", "0"));
+        assertEquals(0, new BigDecimal("120").compareTo(orderRepository.findOldDueByCustomerName("Asha")));
+        // a negative amount changes nothing; none sent means price x quantity
+        mvc.perform(post("/edit-order/" + bill).param("q|Bread", "3").param("a|Bread", "-1").param("paid", "0"));
+        assertEquals(0, new BigDecimal("120").compareTo(orderRepository.findOldDueByCustomerName("Asha")));
+        mvc.perform(post("/edit-order/" + bill).param("q|Bread", "3").param("paid", "0"));
+        assertEquals(0, new BigDecimal("150").compareTo(orderRepository.findOldDueByCustomerName("Asha")));
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER")
     void orderFormKeepsSharedStylesAwayFromThePrinter() throws Exception {
         mvc.perform(get("/order-form"))
                 .andExpect(content().string(containsString("href=\"/css/app.css\" media=\"screen\"")));
@@ -376,6 +400,16 @@ class BillingApplicationTest {
 
     @Test
     @WithMockUser(roles = "OWNER")
+    void aRoleIsGivenWholeMenus() throws Exception {
+        mvc.perform(post("/users/roles/save").param("name", "Counter").param("screen", "FACTORY_SETUP"));
+        assertEquals(java.util.Set.of(Screen.FACTORY_SETUP, Screen.CUSTOMERS, Screen.OPENING_BALANCE, Screen.PRICE_LIST),
+                java.util.Set.copyOf(accessService.roles().get(0).getScreens()));
+        mvc.perform(get("/users"))
+                .andExpect(content().string(containsString("company details, customers, balance due, items")));
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER")
     void theOwnerManagesUsersButCannotBeRemoved() throws Exception {
         mvc.perform(post("/users/roles/save").param("name", "Retail").param("screen", "PRICE_LIST"));
         Long role = accessService.roles().get(0).getId();
@@ -528,7 +562,7 @@ class BillingApplicationTest {
 
         mvc.perform(get("/view-order-details/" + second))
                 .andExpect(content().string(containsString("Bread")))
-                .andExpect(content().string(containsString("<strong>Old Due: <span>23.00</span></strong>")));
+                .andExpect(content().string(containsString("<strong>Previous balance: <span>23.00</span></strong>")));
         mvc.perform(get("/view-order-details/999999")).andExpect(status().isNotFound());
 
         byte[] items = mvc.perform(get("/download-particular-sales").param("startDate", "").param("endDate", ""))

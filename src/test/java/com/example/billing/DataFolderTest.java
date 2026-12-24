@@ -61,6 +61,18 @@ class DataFolderTest {
     }
 
     @Test
+    void theEarlierFolderIsUsedOnlyWhenTheDataIsThere() throws IOException {
+        Path usual = temp.resolve("usual");
+        Path earlier = temp.resolve("earlier");
+        assertEquals(usual, DataFolder.suggest(usual, earlier));
+        assertEquals(usual, DataFolder.suggest(usual, null));
+        withData("earlier");
+        assertEquals(earlier, DataFolder.suggest(usual, earlier));
+        withData("usual");
+        assertEquals(usual, DataFolder.suggest(usual, earlier));
+    }
+
+    @Test
     void theFolderIsAskedOnceAndRemembered() throws IOException {
         Path chosen = temp.resolve("chosen");
         assertEquals(chosen, dataFolder().resolve(new Answers(false, chosen)));

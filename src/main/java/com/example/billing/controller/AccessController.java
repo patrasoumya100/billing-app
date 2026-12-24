@@ -3,6 +3,7 @@ package com.example.billing.controller;
 import jakarta.servlet.http.HttpServletRequest;
 import com.example.billing.model.AppRole;
 import com.example.billing.model.AppUser;
+import com.example.billing.licence.Features;
 import com.example.billing.model.Screen;
 import com.example.billing.service.AccessService;
 import com.example.billing.service.InvalidAccessException;
@@ -21,7 +22,10 @@ public class AccessController {
 
     private final AccessService accessService;
 
-    public AccessController(AccessService accessService) {
+    private final Features features;
+
+    public AccessController(AccessService accessService, Features features) {
+        this.features = features;
         this.accessService = accessService;
     }
 
@@ -29,7 +33,9 @@ public class AccessController {
     public String show(Model model) {
         model.addAttribute("roles", accessService.roles());
         model.addAttribute("users", accessService.users());
-        model.addAttribute("allScreens", Screen.values());
+        model.addAttribute("menus", AccessService.menus(features.screens()));
+        // only the sections the shop has
+        model.addAttribute("parts", features.screens().stream().map(Screen::getSection).distinct().toList());
         return "admin/users";
     }
 
@@ -37,7 +43,8 @@ public class AccessController {
     public String saveRole(@RequestParam(required = false) Long id, @RequestParam String name,
                            @RequestParam(required = false) List<Screen> screen, RedirectAttributes redirect) {
         return change(redirect, "Role saved.",
-                () -> accessService.saveRole(id, name, screen != null ? screen : List.of()));
+                () -> accessService.saveRole(id, name,
+                        AccessService.wholeMenus(screen != null ? screen : List.of(), features.screens())));
     }
 
     @PostMapping("/users/roles/delete")

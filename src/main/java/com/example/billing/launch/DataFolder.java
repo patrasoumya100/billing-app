@@ -36,6 +36,11 @@ public final class DataFolder {
         this.suggested = suggested;
     }
 
+    /** The folder to offer: the usual one, unless the data is only in the folder used earlier (may be null). */
+    public static Path suggest(Path usual, Path earlier) {
+        return earlier != null && !hasData(usual) && hasData(earlier) ? earlier : usual;
+    }
+
     /** The folder to use, or null if the user gave up. */
     public Path resolve(Questions questions) throws IOException {
         Path saved = remembered();

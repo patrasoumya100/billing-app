@@ -13,9 +13,9 @@ public enum Screen {
     ITEM_SALES("Item Sales", "/particular-sales", "/particular-sales", "/download-particular-sales"),
     TRENDS("Trends", "/trends", "/trends", "/download-trends"),
     FACTORY_SETUP("Setup", "/setup", "/setup", "/setup/**"),
-    CUSTOMERS("Customer List", "/customers", "/customers", "/customers/**"),
-    OPENING_BALANCE("Opening Balance", "/opening-balance", "/opening-balance", "/opening-balance/**"),
-    PRICE_LIST("Price List", "/particulars", "/particulars", "/particulars/**"),
+    CUSTOMERS("Customers", "/customers", "/customers", "/customers/**"),
+    OPENING_BALANCE("Balance Due", "/opening-balance", "/opening-balance", "/opening-balance/**"),
+    PRICE_LIST("Items", "/particulars", "/particulars", "/particulars/**"),
     CLEAN_UP("Clean Up", "/clean", "/clean", "/clean/download"),
     CAFE_TABLES("Tables", "/cafe/tables", "/cafe/tables", "/cafe/tables/**", "/cafe/bill/**"),
     CAFE_SALES("Sales", "/cafe/sales", "/cafe/sales", "/cafe/sales/**"),
@@ -49,6 +49,20 @@ public enum Screen {
             default -> label;
         };
     }
+
+    /** What the screen holds, in the few words listed under a menu that has several. */
+    public String getContent() {
+        return switch (this) {
+            case FACTORY_SETUP -> "company details";
+            case CUSTOMERS -> "customers";
+            case PRICE_LIST -> "items";
+            case CUSTOMER_SALES -> "by customer";
+            case ITEM_SALES -> "by item";
+            case CAFE_SALES -> "summary, trends";
+            default -> label.toLowerCase(java.util.Locale.ROOT);
+        };
+    }
+
     public String getPage() { return page; }
     public List<String> getPaths() { return paths; }
 

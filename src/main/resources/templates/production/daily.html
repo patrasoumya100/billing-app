@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Daily Production | Tribeni Bakery</title>
+  <title th:text="'Daily Production | ' + ${@brand.name}">Daily Production | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
     .row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 120px; gap: 10px; margin-bottom: 10px; }
@@ -25,7 +25,7 @@
   <nav th:replace="~{fragments/production-tabs :: tabs('daily')}"></nav>
   <p th:if="${message}" th:text="${message}" class="success"></p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
-  <p th:if="${recipes.isEmpty()}">First save what each product needs under <a th:href="@{/production/recipes}">Recipes</a>.</p>
+  <p th:if="${recipes.isEmpty()}">First save what each item needs under <a th:href="@{/production/recipes}">Recipes</a>.</p>
   <form class="card" th:action="@{/production/save}" method="post" th:unless="${recipes.isEmpty()}"
         onsubmit="this.querySelector('.save').disabled = true">
     <h2 th:text="${form.id() == null} ? 'Units made' : 'Edit production'">Units made</h2>
@@ -35,15 +35,15 @@
     </div>
     <div id="lines">
       <div class="row" th:each="line : ${form.lines()}">
-        <select name="product" aria-label="Product">
-          <option value="">Choose product</option>
+        <select name="product" aria-label="Item">
+          <option value="">Choose item</option>
           <option th:each="recipe : ${recipes}" th:value="${recipe.product}" th:selected="${recipe.product == line.product()}" th:text="${recipe.product}">Bread</option>
         </select>
         <input type="number" name="pieces" min="0" step="1" aria-label="Units made" placeholder="Units made" th:value="${line.pieces()}">
         <button type="button" class="btn btn-secondary drop">Remove</button>
       </div>
     </div>
-    <button type="button" class="btn btn-secondary more">+ Add product</button>
+    <button type="button" class="btn btn-secondary more">+ Add item</button>
 
     <table class="need">
       <thead><tr><th>Raw material</th><th th:text="${form.id() == null} ? 'In stock' : 'In stock now'">In stock</th><th>Needed</th><th>Should be left</th></tr></thead>
@@ -74,7 +74,7 @@
   <p th:if="${days.isEmpty()}">Nothing saved in these dates.</p>
   <div class="card card-flush" style="overflow-x: auto;" th:unless="${days.isEmpty()}">
     <table class="batches">
-      <thead><tr><th>Date</th><th>Product</th><th>Units</th><th th:each="column : ${columns}" th:text="${column.value}">Atta (kg)</th><th></th></tr></thead>
+      <thead><tr><th>Date</th><th>Item</th><th>Units</th><th th:each="column : ${columns}" th:text="${column.value}">Atta (kg)</th><th></th></tr></thead>
       <tbody th:each="day : ${days}">
       <tr th:each="batch : ${day.entries()}">
         <td th:text="${#temporals.format(batch.batchDate, 'dd/MM/yyyy')}">Date</td>

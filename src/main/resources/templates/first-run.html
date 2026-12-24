@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="'First use | ' + ${@brand.name}">First use</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/bakery-bg.css}">
+</head>
+<body class="bakery">
+<div th:replace="~{fragments/bakery-bg :: icons}"></div>
+<main class="page page-narrow">
+  <div class="hero"><img th:if="${@brand.logo != null}" th:src="@{${@brand.logo}}" th:alt="${@brand.name}"><h1 th:if="${@brand.logo == null}" th:text="${@brand.heading}">Shop</h1></div>
+  <div class="card" th:if="${here}">
+    <h1>Choose your password</h1>
+    <p class="subtitle">You sign in as <strong>owner</strong>. Write the password down: it cannot be recovered from this screen.</p>
+    <p th:if="${error}" th:text="${error}" class="error"></p>
+    <form th:action="@{/first-run}" method="post">
+      <div class="field"><label for="password">New password</label><input type="password" name="password" id="password" minlength="6" maxlength="50" autocomplete="new-password" required autofocus></div>
+      <div class="field"><label for="again">Type it again</label><input type="password" name="again" id="again" minlength="6" maxlength="50" autocomplete="new-password" required></div>
+      <button type="submit" class="btn btn-block">Save password</button>
+    </form>
+  </div>
+  <div class="card" th:unless="${here}">
+    <h1>Not set up yet</h1>
+    <p>Open this app on the computer it is installed on, and choose the owner's password there.</p>
+  </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

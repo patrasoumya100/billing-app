@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Item Sales | Tribeni Bakery</title>
+  <title th:text="'Item Sales | ' + ${@brand.name}">Item Sales | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
@@ -23,7 +23,7 @@
   </div>
   <div th:if="${salesList != null}" class="card card-flush">
     <table>
-      <thead><tr><th>Particular</th><th>Total Quantity</th></tr></thead>
+      <thead><tr><th>Item</th><th>Total Quantity</th></tr></thead>
       <tbody>
       <tr th:if="${salesList.isEmpty()}"><td colspan="2">No Records</td></tr>
       <tr th:each="sale : ${salesList}">

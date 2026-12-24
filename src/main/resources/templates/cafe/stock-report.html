@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Stock Report | Tribeni Bakery</title>
+  <title th:text="'Stock Report | ' + ${@brand.name}">Stock Report | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
     .pick { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }

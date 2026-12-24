@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title th:text="'Invoice ' + ${order.invoiceNo} + ' - Tribeni Bakery'">Invoice</title>
+  <title th:text="'Invoice ' + ${order.invoiceNo} + ' - ' + ${@brand.name}">Invoice</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <link rel="stylesheet" th:href="@{/css/receipt.css}">
   <style>
@@ -39,7 +39,7 @@
     </strong></p>
 
     <table>
-      <thead><tr><th>Particular</th><th>Qty</th><th>Amount</th></tr></thead>
+      <thead><tr><th>Item</th><th>Qty</th><th>Amount</th></tr></thead>
       <tbody>
       <tr th:each="item : ${order.items}">
         <td th:text="${item.particular}">Item</td>
@@ -54,12 +54,12 @@
       <p><strong>Total Amount:</strong> <span th:text="${order.totalAmount}">0</span></p>
     </div>
     <div class="pair">
-      <p><strong>Old Due: <span th:text="${previousDue}">0</span></strong></p>
+      <p><strong>Previous balance: <span th:text="${previousDue}">0</span></strong></p>
       <p><strong>Total Payable: <span th:text="${order.totalPayable}">0</span></strong></p>
     </div>
     <p><strong>Rs:&nbsp;</strong> <span id="amountInWords" th:attr="data-amount=${order.totalPayable}"></span></p>
     <p><strong>Paid: <span th:text="${order.paid}">0</span></strong></p>
-    <p class="no-print"><strong>Balance Due: <span th:text="${order.oldDue}">0</span></strong></p>
+    <p class="no-print"><strong>Balance due: <span th:text="${order.oldDue}">0</span></strong></p>
 
     <hr/>
     <div style="margin-top: 1rem; font-size: 10px;">

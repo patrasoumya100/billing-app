@@ -36,7 +36,7 @@ public class ParticularController {
         if (!confirmed && !removedIds.isEmpty()) {
             List<String> removed = particularService.findAll().stream().filter(p -> removedIds.contains(p.getId()))
                     .map(p -> p.getName() + " (₹" + p.getAmount() + ")").toList();
-            return Confirmation.ask(model, request, "Remove from the price list?", removed,
+            return Confirmation.ask(model, request, "Remove these items?", removed,
                     "Yes, remove and save", "/particulars");
         }
         try {

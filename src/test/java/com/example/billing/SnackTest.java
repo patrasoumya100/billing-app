@@ -97,7 +97,7 @@ class SnackTest {
         assertEquals(1L, bill.getBillNo());
         assertEquals(0, chips.getStockQuantity());
         mvc.perform(get("/snacks/billing/receipt/" + bill.getId()))
-                .andExpect(content().string(containsString("TRIBENI BAKERY SNACKS")))
+                .andExpect(content().string(containsString("SHOP BILLING SNACKS")))
                 .andExpect(content().string(containsString("(UPI)")));
         // the bill is not taken twice
         mvc.perform(post("/snacks/billing/pay").session(session).param("payment", "UPI"))
@@ -115,6 +115,9 @@ class SnackTest {
         assertEquals(6, chips.getStockQuantity());
 
         Long line = first.getItems().get(0).getId();
+        // a typed amount is the line's total, whatever the price of one
+        billService.correct(first.getId(), Map.of("quantity|" + line, "3", "price|" + line, "25", "amount|" + line, "70"));
+        assertEquals(0, new BigDecimal("70").compareTo(billService.bill(first.getId()).getTotal()));
         billService.correct(first.getId(), Map.of("quantity|" + line, "3", "price|" + line, "25"));
         assertEquals(5, chips.getStockQuantity());
         mvc.perform(post("/snacks/sales/cancel/" + second.getId()).param("confirmed", "true"));

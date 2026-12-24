@@ -3,3 +3,6 @@ target/
 data/
 .claude/settings.local.json
 dist/
+# shops' files stay on the developer's computer, except Tribeni's, so its copy can always be rebuilt
+licences/*
+!licences/tribenibakery.*

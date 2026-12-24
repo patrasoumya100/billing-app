@@ -20,6 +20,8 @@ public class SnackBillItem {
     @Column(precision = 5, scale = 2)
     private BigDecimal gstRate;
     private int quantity;
+    @Column(precision = 12, scale = 2)
+    private BigDecimal typedAmount; // charged in place of price x quantity, when typed on Edit Bill
 
     public SnackBillItem() {
     }
@@ -43,6 +45,9 @@ public class SnackBillItem {
     public void setQuantity(int quantity) { this.quantity = quantity; }
 
     public BigDecimal getAmount() {
-        return price.multiply(BigDecimal.valueOf(quantity));
+        return typedAmount != null ? typedAmount : price.multiply(BigDecimal.valueOf(quantity));
     }
+
+    public boolean isTyped() { return typedAmount != null; }
+    public void setTypedAmount(BigDecimal typedAmount) { this.typedAmount = typedAmount; }
 }

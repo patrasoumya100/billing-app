@@ -64,7 +64,7 @@ public class CleanUpExportService {
                                     .map(item -> item.getQuantity() + " x " + item.getParticular())
                                     .collect(Collectors.joining(", ")),
                             order.getOldDue(), order.getTotalAmount(), order.getPaid(), order.getTotalPayable())),
-                    "Date", "Invoice No", "Customer", "Items", "Old Due", "Bill Amount", "Paid", "Payable"));
+                    "Date", "Invoice No", "Customer", "Items", "Balance due", "Bill Amount", "Paid", "Payable"));
             case DAILY -> {
                 sheets.add(sheet("Daily Orders", dailyOrderRepository.findByOrderDateBetween(start, end).stream()
                                 .map(o -> row(o.getOrderDate(), o.getCustomerName(), o.getItemName(), o.getQuantity())),
@@ -89,7 +89,7 @@ public class CleanUpExportService {
                         .flatMap(batch -> batch.getOutputs().stream().map(o -> row(batch.getBatchDate(), o.getProduct(),
                                 o.getPieces(), batch.getMaterials().stream().map(BatchMaterial::getText)
                                         .collect(Collectors.joining(", "))))),
-                        "Date", "Product", "Units", "Raw Material Used"));
+                        "Date", "Item", "Units", "Raw Material Used"));
             }
             case CAFE_BILLS -> {
                 sheets.add(sheet("Cafe Bills", cafeCleanUpService.closedBills(start, end).stream()

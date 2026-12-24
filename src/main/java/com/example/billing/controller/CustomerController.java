@@ -70,7 +70,7 @@ public class CustomerController {
         leaving.forEach(c -> details.add("Remove " + c.getName()
                 + (owed.get(c.getId()) == null ? "" : " - still owes ₹" + owed.get(c.getId()))));
         changes.forEach(change -> details.add(change.name() + ": balance ₹" + change.before() + " → ₹" + change.after()));
-        String question = changes.isEmpty() ? "Remove from the customer list?"
+        String question = changes.isEmpty() ? "Remove these customers?"
                 : leaving.isEmpty() ? "Change what is owed?" : "Save these changes?";
         return Confirmation.ask(model, request, question, details, "Yes, save", "/customers");
     }

@@ -165,7 +165,11 @@ public class CafeBillService {
     }
 
     /** A line as it should read after a correction. A quantity of 0 takes it off the bill. */
-    public record Correction(int quantity, BigDecimal price) {
+    public record Correction(int quantity, BigDecimal price, BigDecimal amount) {
+        /** What the line will be charged; amount is the typed one, or null. */
+        public BigDecimal total() {
+            return amount != null ? amount : price.multiply(BigDecimal.valueOf(quantity));
+        }
     }
 
     /** Reads "quantity|lineId" and "price|lineId" for every line of a paid bill. */
@@ -181,9 +185,15 @@ public class CafeBillService {
                         || price.compareTo(new BigDecimal("100000")) > 0) {
                     throw new NumberFormatException();
                 }
-                corrections.put(line.getId(), new Correction(quantity, price));
+                String typed = fields.getOrDefault("amount|" + line.getId(), "").trim();
+                BigDecimal amount = typed.isEmpty() ? null : new BigDecimal(typed);
+                if (amount != null && (amount.signum() < 0 || amount.scale() > 2
+                        || amount.compareTo(new BigDecimal("100000000")) > 0)) {
+                    throw new NumberFormatException();
+                }
+                corrections.put(line.getId(), new Correction(quantity, price, amount));
             } catch (NumberFormatException e) {
-                throw new InvalidCafeException("Enter a whole quantity and a price for " + line.getName() + ".");
+                throw new InvalidCafeException("Enter a whole quantity and an amount for " + line.getName() + ".");
             }
         }
         if (corrections.values().stream().allMatch(correction -> correction.quantity() == 0)) {
@@ -217,6 +227,7 @@ public class CafeBillService {
             } else {
                 line.setQuantity(quantity);
                 line.setPrice(correction.price());
+                line.setTypedAmount(correction.amount());
             }
         }
     }

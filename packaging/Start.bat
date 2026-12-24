@@ -1,7 +1,7 @@
 @echo off
-title Tribeni Bakery - keep this window open
+title Shop Billing - keep this window open
 cd /d "%~dp0"
-echo Starting Tribeni Bakery, please wait...
+echo Starting Shop Billing, please wait...
 "java\bin\java.exe" -jar app.jar --app.desktop=true
 if errorlevel 1 (
   echo.

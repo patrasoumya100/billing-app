@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kitchen Slip | Tribeni Bakery</title>
+  <title th:text="'Kitchen Slip | ' + ${@brand.name}">Kitchen Slip | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <link rel="stylesheet" th:href="@{/css/receipt.css}">
   <style>
@@ -19,7 +19,7 @@
     <strong>KITCHEN:</strong> <strong th:text="${bill.tableName}">T1</strong><br/>
     <p><strong>Time: <span th:text="${#temporals.format(#temporals.createNow(), 'dd/MM/yyyy HH:mm')}">10:00</span></strong></p>
     <table>
-      <thead><tr><th>Qty</th><th>Particular</th></tr></thead>
+      <thead><tr><th>Qty</th><th>Item</th></tr></thead>
       <tbody>
       <tr th:each="line : ${bill.items}" th:if="${line.lastSlip > 0}">
         <td th:text="${line.lastSlip}">1</td><td th:text="${line.name}">Item</td>
