@@ -25,9 +25,10 @@ public class FactorySetupController {
 
     @PostMapping("/setup")
     public String save(@RequestParam String companyName, @RequestParam String gstin,
-                       @RequestParam String address, @RequestParam String phone, RedirectAttributes redirect) {
+                       @RequestParam String address, @RequestParam String phone,
+                       @RequestParam(defaultValue = "false") boolean billOfSupply, RedirectAttributes redirect) {
         try {
-            settingService.save(companyName, gstin, address, phone);
+            settingService.save(companyName, gstin, address, phone, billOfSupply);
             redirect.addFlashAttribute("message", "Bill details saved.");
         } catch (InvalidOrderException e) {
             redirect.addFlashAttribute("error", e.getMessage());

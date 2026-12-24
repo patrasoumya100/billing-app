@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
 <body>
-<!-- the printed bill of café and snacks; needs setting, bill and taxes. The paper size is in receipt.css -->
-<th:block th:fragment="bill(shop, table, when)">
+<!-- the look of every printed bill, factory included -->
+<th:block th:fragment="style">
   <style>
     .receipt { max-width: 340px; margin: 0 auto; font-family: Arial, Helvetica, sans-serif; font-size: 12px; }
     .receipt p { margin: 4px 0; }
@@ -18,6 +18,11 @@
     .receipt .totals { text-align: right; }
     .receipt .thanks { text-align: center; font-family: "Snell Roundhand", "Segoe Script", cursive; font-size: 15px; }
   </style>
+</th:block>
+
+<!-- the printed bill of café and snacks; needs setting, bill and taxes. The paper size is in receipt.css -->
+<th:block th:fragment="bill(shop, table, when)">
+  <th:block th:replace="~{fragments/receipt :: style}"></th:block>
 
   <div class="head">
     <strong th:text="${bill.cancelled} ? '*** CANCELLED ***' : ''"></strong>
