@@ -562,7 +562,9 @@ class BillingApplicationTest {
 
         mvc.perform(get("/view-order-details/" + second))
                 .andExpect(content().string(containsString("Bread")))
-                .andExpect(content().string(containsString("<strong>Previous balance: <span>23.00</span></strong>")));
+                .andExpect(content().string(containsString("<strong>Previous balance: <span>23.00</span></strong>")))
+                .andExpect(content().string(containsString("Customer: Asha<")))
+                .andExpect(content().string(containsString("G.TOTAL")));
         mvc.perform(get("/view-order-details/999999")).andExpect(status().isNotFound());
 
         byte[] items = mvc.perform(get("/download-particular-sales").param("startDate", "").param("endDate", ""))
@@ -661,6 +663,9 @@ class BillingApplicationTest {
                 .andExpect(content().string(containsString("21ABCDE1234F1Z5")))
                 .andExpect(content().string(containsString("href=\"/customers\"")))
                 .andExpect(content().string(containsString("href=\"/particulars\"")));
+        mvc.perform(post("/setup").param("companyName", "Tribeni Foods").param("gstin", "")
+                .param("address", "").param("phone", "").param("billOfSupply", "true"));
+        mvc.perform(get("/setup")).andExpect(content().string(containsString("value=\"true\" style=\"width: auto;\" checked")));
         mvc.perform(post("/setup").param("companyName", "Other").param("gstin", "123")
                 .param("address", "").param("phone", ""))
                 .andExpect(flash().attributeExists("error"));

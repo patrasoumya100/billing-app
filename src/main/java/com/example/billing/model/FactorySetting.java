@@ -14,7 +14,10 @@ public class FactorySetting {
     private String gstin;
     private String address;
     private String phone;
+    private Boolean billOfSupply; // the heading printed on the bill
 
+    public boolean isBillOfSupply() { return Boolean.TRUE.equals(billOfSupply); }
+    public void setBillOfSupply(boolean billOfSupply) { this.billOfSupply = billOfSupply; }
     public String getCompanyName() { return companyName; }
     public void setCompanyName(String companyName) { this.companyName = companyName; }
     public String getGstin() { return gstin; }

@@ -6,69 +6,66 @@
   <title th:text="'Invoice ' + ${order.invoiceNo} + ' - ' + ${@brand.name}">Invoice</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <link rel="stylesheet" th:href="@{/css/receipt.css}">
-  <style>
-    /* same order and alignment as the New Order bill */
-    .receipt { max-width: 340px; margin: 0 auto; font-family: "Times New Roman", Times, serif; }
-    .receipt p { margin: 12px 0; }
-    .receipt th, .receipt td { padding: 2px; border: 0; }
-    /* each column: heading and values share one alignment */
-    .receipt th:nth-child(1), .receipt td:nth-child(1) { text-align: left; }
-    .receipt th:nth-child(2), .receipt td:nth-child(2) { text-align: center; }
-    .receipt th:nth-child(3), .receipt td:nth-child(3) { text-align: right; }
-    .pair { display: flex; gap: 2rem; }
-  </style>
 </head>
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <main class="page">
   <p th:if="${message}" th:text="${message}" class="success no-print center"></p>
   <div class="card receipt">
+    <th:block th:replace="~{fragments/receipt :: style}"></th:block>
     <!-- from Setup, Company details: only what is filled in prints -->
-    <div class="center" th:unless="${#strings.isEmpty(setting.companyName) and #strings.isEmpty(setting.address) and #strings.isEmpty(setting.phone) and #strings.isEmpty(setting.gstin)}">
-      <th:block th:unless="${#strings.isEmpty(setting.companyName)}"><strong th:text="${setting.companyName}">Company</strong><br/></th:block>
+    <div class="head">
+      <p><strong th:text="${setting.billOfSupply} ? 'BILL OF SUPPLY' : 'BILL'">BILL</strong></p>
+      <th:block th:unless="${#strings.isEmpty(setting.companyName)}"><strong class="shop" th:text="${setting.companyName}">Company</strong><br/></th:block>
       <th:block th:unless="${#strings.isEmpty(setting.address)}"><span th:text="${setting.address}">Address</span><br/></th:block>
       <th:block th:unless="${#strings.isEmpty(setting.phone)}"><span th:text="|Phone: ${setting.phone}|">Phone</span><br/></th:block>
-      <th:block th:unless="${#strings.isEmpty(setting.gstin)}"><span th:text="|GSTIN: ${setting.gstin}|">GSTIN</span><br/></th:block>
-      <hr/>
+      <th:block th:unless="${#strings.isEmpty(setting.gstin)}"><span th:text="|GST NO: ${setting.gstin}|">GST NO</span><br/></th:block>
     </div>
-    <strong>Name:</strong> <span th:text="${order.name}">Name</span><br/>
-    <p><strong>
-      Date: <span th:text="${#temporals.format(order.date, 'dd/MM/yyyy')}">Date</span>
-      &nbsp;&nbsp;
-      Sl.No: <span th:text="${order.invoiceNo}">0</span>
-    </strong></p>
 
-    <table>
-      <thead><tr><th>Item</th><th>Qty</th><th>Amount</th></tr></thead>
-      <tbody>
-      <tr th:each="item : ${order.items}">
-        <td th:text="${item.particular}">Item</td>
-        <td th:text="${item.quantity}">0</td>
-        <td th:text="${item.actualAmount}">0</td>
-      </tr>
-      </tbody>
-    </table>
-
-    <div class="pair">
-      <p><strong>Total Items:</strong> <span th:text="${order.totalItems}">0</span></p>
-      <p><strong>Total Amount:</strong> <span th:text="${order.totalAmount}">0</span></p>
+    <div class="rule meta">
+      <div>
+        <div th:text="|Customer: ${order.name}|">Customer:</div>
+        <div th:text="|Mobile: ${customerPhone}|">Mobile:</div>
+      </div>
+      <div>
+        <div th:text="|Bill No: ${order.invoiceNo}|">Bill No:</div>
+        <div th:text="|Date: ${#temporals.format(order.date, 'dd/MM/yyyy')}|">Date:</div>
+      </div>
     </div>
-    <div class="pair">
-      <p><strong>Previous balance: <span th:text="${previousDue}">0</span></strong></p>
-      <p><strong>Total Payable: <span th:text="${order.totalPayable}">0</span></strong></p>
-    </div>
-    <p><strong>Rs:&nbsp;</strong> <span id="amountInWords" th:attr="data-amount=${order.totalPayable}"></span></p>
-    <p><strong>Paid: <span th:text="${order.paid}">0</span></strong></p>
-    <p class="no-print"><strong>Balance due: <span th:text="${order.oldDue}">0</span></strong></p>
 
-    <hr/>
-    <div style="margin-top: 1rem; font-size: 10px;">
+    <div class="rule">
+      <table class="lines">
+        <thead><tr><th>S.</th><th>Description</th><th>Qty</th><th>Rate</th><th>Amt</th></tr></thead>
+        <tbody>
+        <tr th:each="item, row : ${order.items}">
+          <td th:text="${row.count}">1</td><td th:text="${item.particular}">Item</td><td th:text="${item.quantity}">0</td>
+          <td th:text="${#numbers.formatDecimal(item.amount, 1, 2)}">0.00</td>
+          <td th:text="${#numbers.formatDecimal(item.actualAmount, 1, 2)}">0.00</td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="rule meta">
+      <div th:text="|Item Qty: ${order.totalItems}|">Item Qty:</div>
+      <div class="totals">
+        <div><strong>SUB TOTAL:</strong> <span th:text="${#numbers.formatDecimal(order.totalAmount, 1, 2)}">0.00</span></div>
+        <div><strong>Previous balance: <span th:text="${previousDue}">0</span></strong></div>
+        <div class="shop"><strong>G.TOTAL:</strong> <strong th:text="${order.totalPayable}">0</strong></div>
+        <div><strong>Paid:</strong> <span th:text="${order.paid}">0</span></div>
+        <div class="no-print"><strong>Balance due:</strong> <span th:text="${order.oldDue}">0</span></div>
+      </div>
+    </div>
+
+    <div class="rule"><span id="amountInWords" th:attr="data-amount=${order.totalPayable}"></span></div>
+    <div class="rule">
       <strong>Terms &amp; Conditions:</strong>
-      <ol style="margin: 4px 0; padding-left: 16px;">
-        <li>Goods once sold will not be taken back or exchanged.</li>
-      </ol>
+      <p>1. Goods once sold will not be taken back or exchanged.</p>
     </div>
-    <p style="font-size: 12px; color: darkgreen;">!!! Thanks, Visit Again !!!</p>
+    <div class="meta" style="margin-top: 14px;">
+      <span>E &amp; O.E</span><span th:unless="${#strings.isEmpty(setting.companyName)}" th:text="|For &quot;${setting.companyName}&quot;|">For</span>
+    </div>
+    <p class="thanks">!!! Thanks !!! Visit Again !!!</p>
   </div>
   <div class="actions no-print" style="justify-content: center;">
     <button type="button" class="btn" onclick="window.print()">Print Invoice</button>
@@ -80,27 +77,6 @@
     </form>
   </div>
 </main>
-<script>
-  const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve",
-    "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
-  const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
-  function words(n) {
-    if (n < 20) return ones[n];
-    if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 ? " " + ones[n % 10] : "");
-    if (n < 1000) return ones[Math.floor(n / 100)] + " Hundred" + (n % 100 ? " " + words(n % 100) : "");
-    if (n < 100000) return words(Math.floor(n / 1000)) + " Thousand" + (n % 1000 ? " " + words(n % 1000) : "");
-    if (n < 10000000) return words(Math.floor(n / 100000)) + " Lakh" + (n % 100000 ? " " + words(n % 100000) : "");
-    return words(Math.floor(n / 10000000)) + " Crore" + (n % 10000000 ? " " + words(n % 10000000) : "");
-  }
-  const target = document.getElementById('amountInWords');
-  const rupees = Math.floor(Number(target.dataset.amount) || 0);
-  target.textContent = (rupees === 0 ? "Zero" : words(rupees)) + " Rupees Only";
-
-  // straight after Order: open the print window once, not again on refresh
-  if (new URLSearchParams(window.location.search).has('print')) {
-    history.replaceState(null, '', window.location.pathname);
-    window.addEventListener('load', () => window.print());
-  }
-</script>
+<th:block th:replace="~{fragments/receipt-script :: script}"></th:block>
 </body>
 </html>

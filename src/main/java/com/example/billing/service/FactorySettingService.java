@@ -23,7 +23,7 @@ public class FactorySettingService {
     }
 
     @Transactional
-    public void save(String companyName, String gstin, String address, String phone) {
+    public void save(String companyName, String gstin, String address, String phone, boolean billOfSupply) {
         String number = gstin.trim().toUpperCase(Locale.ROOT);
         if (!number.isEmpty() && !CafeService.GSTIN.matcher(number).matches()) {
             throw new InvalidOrderException("That GSTIN does not look right. It has 15 characters, like 21ABCDE1234F1Z5.");
@@ -31,6 +31,7 @@ public class FactorySettingService {
         FactorySetting setting = setting();
         setting.setCompanyName(companyName.trim());
         setting.setGstin(number);
+        setting.setBillOfSupply(billOfSupply);
         setting.setAddress(address.trim());
         setting.setPhone(phone.trim());
         repository.save(setting);

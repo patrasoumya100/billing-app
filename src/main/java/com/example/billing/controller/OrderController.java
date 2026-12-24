@@ -129,6 +129,9 @@ public class OrderController {
         model.addAttribute("order", order);
         model.addAttribute("previousDue", orderService.previousDue(order));
         model.addAttribute("setting", settingService.setting());
+        model.addAttribute("customerPhone", customerRepository.findByName(order.getName()).stream()
+                .map(com.example.billing.model.Customer::getPhone)
+                .filter(phone -> phone != null && !phone.isBlank()).findFirst().orElse(""));
         return "order/order-details";
     }
 
