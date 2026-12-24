@@ -17,6 +17,8 @@ import java.util.*;
 public class ExpenseService {
 
     public static final List<String> PAYMENTS = List.of("Cash", "UPI");
+    /** Goods bought to sell: Profit &amp; Loss counts it as cost of goods, not as a running expense. */
+    public static final String STOCK_PURCHASE = "Stock purchase";
     private static final List<String> COMMON = List.of("Canteen", "Electricity", "Gas", "Milk", "Rent", "Repairs",
             "Supplies", "Transport", "Wages");
 
@@ -50,6 +52,10 @@ public class ExpenseService {
         Set<String> types = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         types.addAll(repository.types(counter.name()));
         types.addAll(COMMON);
+        // the factory's material is counted from the Raw material stock, so it is not offered there
+        if (counter != Counter.FACTORY) {
+            types.add(STOCK_PURCHASE);
+        }
         // the catch-all comes last, not in its alphabetical place
         types.remove("Other");
         List<String> all = new ArrayList<>(types);

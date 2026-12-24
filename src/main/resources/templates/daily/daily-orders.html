@@ -5,6 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title th:text="'Daily Orders | ' + ${@brand.name}">Daily Orders | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>
+    .day .chips { margin: 0 0 12px; }
+    .tools { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; }
+    .tools form, .tools input { margin: 0; }
+    .tools input[type="search"] { width: 220px; }
+    .tools label.check { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+    .tools label.check input { width: auto; }
+    .grid td input.filled { background: #fffbeb; border-color: #f0c36d; font-weight: 700; }
+    .grid .bill { margin-left: 8px; font-size: 12px; font-weight: 600; }
+    .grid .row-total { font-weight: 700; }
+    .save-bar { position: sticky; bottom: 0; display: flex; align-items: center; gap: 14px; padding: 8px 0; background: var(--bg, #f5f6fa); }
+    .save-bar .hint { margin: 0; }
+  </style>
 </head>
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
@@ -13,46 +26,120 @@
   <p class="subtitle">What each customer has ordered for the day and not been billed for yet</p>
   <p th:if="${message}" th:text="${message}" class="success"></p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
-  <div class="card">
-    <form class="filters" th:action="@{/daily-orders}" method="get">
+  <div class="day">
+    <nav class="chips">
+      <a th:href="@{/daily-orders(date=${date.minusDays(1)})}">&larr; Day before</a>
+      <a th:href="@{/daily-orders(date=${today})}" th:classappend="${date == today} ? 'active'">Today</a>
+      <a th:href="@{/daily-orders(date=${today.plusDays(1)})}" th:classappend="${date == today.plusDays(1)} ? 'active'">Tomorrow</a>
+      <a th:href="@{/daily-orders(date=${date.plusDays(1)})}">Day after &rarr;</a>
+    </nav>
+  </div>
+  <div class="card tools">
+    <form th:action="@{/daily-orders}" method="get">
       <div><label for="date">Date</label><input type="date" id="date" name="date" th:value="${date}" required></div>
     </form>
+    <div><label for="find">Customer</label><input type="search" id="find" placeholder="Search…" autocomplete="off"></div>
+    <label class="check"><input type="checkbox" id="onlyOrdered"> Only customers with an order</label>
+    <button type="button" class="btn btn-secondary" data-copy="yesterday">Copy day before</button>
+    <button type="button" class="btn btn-secondary" data-copy="week">Copy same day last week</button>
   </div>
   <form th:action="@{/daily-orders/save}" method="post">
     <input type="hidden" name="date" th:value="${date}">
     <div class="card card-flush grid-scroll">
       <table class="grid">
-        <thead><tr><th>Customer</th><th th:each="item : ${items}" th:text="${item.name}">Item</th></tr></thead>
+        <thead><tr><th>Customer</th><th th:each="item : ${items}" th:text="${item.name}">Item</th><th>Total</th></tr></thead>
         <tbody>
-        <tr th:each="customer : ${customers}" th:with="row=${quantities.get(customer.name)}">
-          <td th:text="${customer.name}">Name</td>
+        <tr th:each="customer : ${customers}" th:with="row=${quantities.get(customer.name)}, before=${yesterday.get(customer.name)}, week=${lastWeek.get(customer.name)}">
+          <td><span class="name" th:text="${customer.name}">Name</span>
+            <a class="bill" th:if="${allowed.contains('NEW_ORDER')}" th:href="@{/order-form(name=${customer.name},date=${date})}">Bill</a></td>
           <td th:each="item : ${items}" th:with="qty=${row != null ? row.get(item.name) : null}">
             <input type="hidden" th:value="${qty}" th:attr="name='o|' + ${customer.id} + '|' + ${item.id}">
-            <input type="number" min="0" th:value="${qty}" th:attr="name='q|' + ${customer.id} + '|' + ${item.id}, aria-label=|${customer.name} ${item.name}|">
+            <input type="number" min="0" th:value="${qty}" th:attr="name='q|' + ${customer.id} + '|' + ${item.id}, aria-label=|${customer.name} ${item.name}|, data-yesterday=${before != null ? before.get(item.name) : null}, data-week=${week != null ? week.get(item.name) : null}">
           </td>
+          <td class="row-total">0</td>
         </tr>
         </tbody>
-        <tfoot><tr><td>Total</td><td th:each="item : ${items}" class="column-total">0</td></tr></tfoot>
+        <tfoot><tr><td>Total</td><td th:each="item : ${items}" class="column-total">0</td><td id="allTotal">0</td></tr></tfoot>
       </table>
     </div>
-    <div class="actions"><button type="submit" class="btn">Save</button></div>
+    <div class="save-bar"><button type="submit" class="btn">Save</button><span class="hint" id="state" aria-live="polite"></span></div>
   </form>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 <script>
-  // total of each item's column, kept current while typing
   const grid = document.querySelector('.grid');
+  const rows = [...grid.tBodies[0].rows];
+  const boxes = row => [...row.querySelectorAll('input[type="number"]')];
+  const state = document.getElementById('state');
+  let typed = false;
+
+  // totals of each item, each customer and the day, kept current while typing
   function addUp() {
     grid.querySelectorAll('.column-total').forEach((cell, column) => {
-      let sum = 0;
-      grid.querySelectorAll('tbody tr').forEach(row => {
-        sum += Number(row.cells[column + 1].querySelector('input[type="number"]').value) || 0;
-      });
-      cell.textContent = sum;
+      cell.textContent = rows.reduce((sum, row) => sum + (Number(boxes(row)[column].value) || 0), 0);
     });
+    let all = 0, ordering = 0;
+    rows.forEach(row => {
+      const sum = boxes(row).reduce((total, box) => total + (Number(box.value) || 0), 0);
+      boxes(row).forEach(box => box.classList.toggle('filled', Number(box.value) > 0));
+      row.querySelector('.row-total').textContent = sum;
+      all += sum;
+      if (sum > 0) ordering++;
+    });
+    document.getElementById('allTotal').textContent = all;
+    state.textContent = ordering + ' customers, ' + all + ' units' + (typed ? ' · not saved yet' : '');
   }
-  grid.addEventListener('input', addUp);
+  function changed() {
+    typed = true;
+    addUp();
+  }
+  grid.addEventListener('input', changed);
   addUp();
+
+  // search, and only those with an order; hidden customers still count in the totals and are still saved
+  const find = document.getElementById('find');
+  const only = document.getElementById('onlyOrdered');
+  function filter() {
+    const word = find.value.trim().toLowerCase();
+    rows.forEach(row => row.hidden = !row.querySelector('.name').textContent.toLowerCase().includes(word)
+        || only.checked && !boxes(row).some(box => Number(box.value) > 0));
+  }
+  find.addEventListener('input', filter);
+  only.addEventListener('change', filter);
+
+  // an earlier day's order goes into the empty boxes only, and is saved only with Save
+  document.querySelectorAll('[data-copy]').forEach(button => button.addEventListener('click', () => {
+    let copied = 0;
+    grid.querySelectorAll('input[type="number"]').forEach(box => {
+      const earlier = box.dataset[button.dataset.copy];
+      if (earlier && !Number(box.value)) {
+        box.value = earlier;
+        copied++;
+      }
+    });
+    if (copied) changed();
+    filter();
+    state.textContent = copied ? copied + ' quantities copied. Check them, then Save.' : 'Nothing to copy from that day.';
+  }));
+
+  // Enter and the up and down arrows move between customers, as in a spreadsheet
+  grid.addEventListener('keydown', event => {
+    const step = {Enter: 1, ArrowDown: 1, ArrowUp: -1}[event.key];
+    if (!step || !event.target.matches('input[type="number"]')) return;
+    event.preventDefault();
+    const shown = rows.filter(row => !row.hidden);
+    const row = event.target.closest('tr');
+    const next = shown[shown.indexOf(row) + step];
+    if (next) {
+      const box = boxes(next)[boxes(row).indexOf(event.target)];
+      box.focus();
+      box.select();
+    }
+  });
+
+  // figures typed and not saved are not lost by accident
+  grid.closest('form').addEventListener('submit', () => typed = false);
+  window.addEventListener('beforeunload', event => { if (typed) event.preventDefault(); });
 
   // show the chosen day straight away; a half-typed year such as 0020 is ignored
   document.getElementById('date').addEventListener('change', event => {

@@ -54,7 +54,8 @@ class LicenceTest {
                 .andExpect(content().string(not(containsString("/cafe/tables"))))
                 .andExpect(content().string(not(containsString("/daily-orders"))));
         mvc.perform(get("/order-form")).andExpect(status().isOk());
-        for (String closed : List.of("/daily-orders", "/view-order", "/cafe/tables", "/snacks/billing", "/production")) {
+        for (String closed : List.of("/daily-orders", "/view-order", "/cafe/tables", "/snacks/billing", "/production",
+                "/profit-loss")) {
             mvc.perform(get(closed)).andExpect(status().isForbidden());
         }
         // the role list offers only the bought features

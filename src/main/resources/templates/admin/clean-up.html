@@ -6,25 +6,46 @@
   <title th:text="'Clean Up | ' + ${@brand.name}">Clean Up | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
-    .choice { display: flex; gap: 8px; align-items: baseline; font-weight: 400; color: inherit; font-size: 15px; margin-bottom: 8px; }
-    .choice input { width: auto; }
+    .clean-step { display: flex; gap: 10px; align-items: center; margin: 0 0 14px; font-size: 17px; }
+    .clean-step b { width: 26px; height: 26px; border-radius: 50%; background: var(--brand); color: #fff; font-size: 13px;
+              display: inline-flex; align-items: center; justify-content: center; flex: none; }
+    .areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .area, .choice { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; color: inherit; font-size: 15px; cursor: pointer; }
+    .area { border: 1px solid var(--line); border-radius: var(--radius-small); padding: 14px; }
+    .area:has(input:checked) { border-color: var(--brand); background: #fff5f5; }
+    .area input, .choice input { width: auto; margin-top: 3px; }
+    .area span { display: block; }
+    .area .count { font-size: 20px; font-weight: 700; margin: 4px 0; }
+    .area small { color: var(--muted); }
+    .area.empty { opacity: .55; }
+    .choice { margin-bottom: 8px; }
     .dues table { margin: 12px 0 16px; }
     .dues .if-removed, .dues:has(input[value="false"]:checked) .if-kept { display: none; }
     .dues:has(input[value="false"]:checked) .if-removed { display: revert; }
-    .dues small { margin-left: 8px; color: var(--muted); }
-    .dues small.error { color: var(--brand-dark); }
+    .dues td small { margin-left: 8px; color: var(--muted); }
+    .dues td small.error { color: var(--brand-dark); }
     .dues:has(#area-BILLS:not(:checked)) .money { display: none; }
+    .profit-note { display: none; }
+    .dues:has(input[value$="BILLS"]:checked) .profit-note { display: block; }
+    .bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+    .bar .actions { margin: 0; }
   </style>
 </head>
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <main class="page">
   <h1>Clean Up Records</h1>
-  <p class="subtitle">Delete records between two dates, area by area. Preview first; nothing is deleted until you confirm.</p>
+  <p class="subtitle">Delete old records you no longer need. Nothing is deleted until you confirm, and a backup is saved first.</p>
   <p th:if="${message}" th:text="${message}" class="success"></p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
 
   <div class="card">
+    <h2 class="clean-step"><b>1</b>Which dates?</h2>
+    <nav class="chips">
+      <a th:each="preset : ${presets}" th:text="${preset.label()}"
+         th:href="@{/clean(startDate=${preset.start()}, endDate=${preset.end()})}"
+         th:classappend="${preview != null and preview.startDate() == preset.start() and preview.endDate() == preset.end()} ? 'active'">Preset</a>
+    </nav>
     <form class="filters" th:action="@{/clean}" method="get">
       <div><label for="startDate">From</label><input type="date" id="startDate" name="startDate" th:value="${param.startDate}" required></div>
       <div><label for="endDate">To</label><input type="date" id="endDate" name="endDate" th:value="${param.endDate}" required></div>
@@ -32,31 +53,40 @@
     </form>
   </div>
 
-  <div class="card" th:if="${preview != null}">
-    <h2 th:text="|Records from ${preview.startDate()} to ${preview.endDate()}|">Records</h2>
+  <form class="dues" th:if="${preview != null}" th:action="@{/clean}" method="post">
+    <input type="hidden" name="startDate" th:value="${preview.startDate()}">
+    <input type="hidden" name="endDate" th:value="${preview.endDate()}">
 
-    <form class="dues" th:action="@{/clean}" method="post">
-      <input type="hidden" name="startDate" th:value="${preview.startDate()}">
-      <input type="hidden" name="endDate" th:value="${preview.endDate()}">
-
-      <h3>What should be deleted?</h3>
-      <p class="hint">Tick only what you want to delete. Customers, items, café menu, tables, snacks items and users are never deleted.</p>
+    <div class="card">
+      <h2 class="clean-step"><b>2</b><span th:text="|What should be deleted, from ${#temporals.format(preview.startDate(), 'dd-MM-yyyy')} to ${#temporals.format(preview.endDate(), 'dd-MM-yyyy')}?|">What?</span></h2>
+      <p class="hint">Customers, items, café menu, tables, snacks items and users are never deleted.</p>
+      <div class="actions">
+        <button type="button" class="btn btn-secondary" data-tick="all">Tick all with records</button>
+        <button type="button" class="btn btn-secondary" data-tick="none">Untick all</button>
+      </div>
       <th:block th:each="group : ${groups}">
-        <h4 th:text="${@brand.section(group)}">Section</h4>
-        <th:block th:each="entry : ${preview.records()}">
-          <label class="choice" th:if="${entry.key.group == group and areaNames.contains(entry.key.name())}">
-            <input type="checkbox" name="areas" th:value="${entry.key.name()}" th:id="|area-${entry.key.name()}|">
-            <span><strong th:text="${@brand.rename(entry.key.label)}">Area</strong>:
-              <span th:text="|${entry.value} records|">0 records</span><th:block
-                  th:if="${entry.key.name() == 'BILLS'}" th:text="|, sales ₹ ${preview.totalAmount()}|"></th:block><th:block
-                  th:if="${entry.key.name() == 'CAFE_BILLS'}" th:text="|, sales ₹ ${preview.cafeAmount()}|"></th:block><th:block
-                  th:if="${entry.key.name() == 'SNACK_BILLS'}" th:text="|, sales ₹ ${preview.snackAmount()}|"></th:block>
-              <small th:text="${@brand.rename(entry.key.description)}">What it covers</small></span>
-          </label>
-        </th:block>
+        <h3 th:text="${@brand.section(group)}">Section</h3>
+        <div class="areas">
+          <th:block th:each="entry : ${preview.records()}">
+            <label class="area" th:if="${entry.key.group == group and areaNames.contains(entry.key.name())}"
+                   th:classappend="${entry.value == 0} ? 'empty'">
+              <input type="checkbox" name="areas" th:value="${entry.key.name()}" th:id="|area-${entry.key.name()}|" th:data-records="${entry.value}">
+              <span>
+                <strong th:text="${@brand.rename(entry.key.label)}">Area</strong>
+                <span class="count" th:text="|${entry.value} ${entry.value == 1 ? 'record' : 'records'}|">0 records</span>
+                <span th:if="${entry.key.name() == 'BILLS'}" th:text="|Sales ₹ ${preview.totalAmount()}|"></span>
+                <span th:if="${entry.key.name() == 'CAFE_BILLS'}" th:text="|Sales ₹ ${preview.cafeAmount()}|"></span>
+                <span th:if="${entry.key.name() == 'SNACK_BILLS'}" th:text="|Sales ₹ ${preview.snackAmount()}|"></span>
+                <small th:text="${@brand.rename(entry.key.description)}">What it covers</small>
+              </span>
+            </label>
+          </th:block>
+        </div>
       </th:block>
+      <p class="profit-note error">Deleted bills also leave Profit &amp; Loss. Expenses are kept, so those months will look like a loss. Note the figures first if you need them.</p>
+    </div>
 
-      <div class="money" th:if="${!preview.balanceChanges().isEmpty()}">
+      <div class="card money" th:if="${!preview.balanceChanges().isEmpty()}">
         <h3>Factory: what should happen to the money customers owe?</h3>
         <label class="choice"><input type="radio" name="keepBalances" value="true" checked>
           <span><strong>Keep it</strong> (recommended): delete the bills, customers still owe the same</span></label>
@@ -82,14 +112,43 @@
       </div>
       <input type="hidden" name="keepBalances" value="true" th:if="${preview.balanceChanges().isEmpty()}">
 
-      <p class="hint">Download keeps a copy in Excel and deletes nothing. The file cannot be loaded back.</p>
+    <div class="card bar">
+      <div>
+        <h2 class="clean-step"><b>3</b><span id="summary">Delete</span></h2>
+        <p class="hint">Download keeps a copy in Excel and deletes nothing. The file cannot be loaded back.</p>
+      </div>
       <div class="actions">
         <button type="submit" class="btn btn-secondary" th:formaction="@{/clean/download}">Download ticked areas</button>
         <button type="submit" class="btn">Delete ticked areas</button>
       </div>
-    </form>
-  </div>
+    </div>
+  </form>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
+<script>
+  (function () {
+    var form = document.querySelector('.dues');
+    if (!form) return;
+    var boxes = form.querySelectorAll('input[name="areas"]');
+    var buttons = form.querySelectorAll('.bar button');
+    function update() {
+      var areas = 0, records = 0;
+      boxes.forEach(function (box) {
+        if (box.checked) { areas++; records += Number(box.dataset.records); }
+      });
+      document.getElementById('summary').textContent = areas === 0 ? 'Tick what to delete'
+          : areas + (areas === 1 ? ' area, ' : ' areas, ') + records + (records === 1 ? ' record' : ' records');
+      buttons.forEach(function (button) { button.disabled = areas === 0; });
+    }
+    form.querySelectorAll('[data-tick]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        boxes.forEach(function (box) { box.checked = button.dataset.tick === 'all' && Number(box.dataset.records) > 0; });
+        update();
+      });
+    });
+    form.addEventListener('change', update);
+    update();
+  })();
+</script>
 </body>
 </html>

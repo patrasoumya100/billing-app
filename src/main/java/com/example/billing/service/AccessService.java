@@ -95,6 +95,7 @@ public class AccessService implements UserDetailsService, ApplicationRunner {
     /** The shop's screens as its menus show them; a role is given whole menus. */
     public static List<MenuChoice> menus(Collection<Screen> available) {
         return available.stream()
+                .filter(screen -> !screen.isOwnerOnly())
                 .collect(Collectors.groupingBy(s -> List.of(s.getSection(), s.getMenuLabel()),
                         LinkedHashMap::new, Collectors.toList()))
                 .entrySet().stream()

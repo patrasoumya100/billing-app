@@ -77,7 +77,7 @@ class BillingApplicationTest {
     @WithMockUser(roles = "OWNER")
     void everyPageRenders() throws Exception {
         for (String url : new String[]{"/order-form", "/view-order", "/success", "/customers", "/opening-balance", "/daily-orders", "/daily-totals", "/clean", "/clean?startDate=2026-01-01&endDate=2026-12-31",
-                "/particulars", "/customer-sales", "/particular-sales", "/trends", "/trends?month=2026-01",
+                "/particulars", "/sales-summary", "/receive-payment", "/customer-sales", "/particular-sales", "/trends", "/trends?month=2026-01",
                 "/trends?view=customers", "/trends?view=items",
                 "/trends?view=items&month=2026-01"}) {
             mvc.perform(get(url)).andExpect(status().isOk());
@@ -243,8 +243,8 @@ class BillingApplicationTest {
                 .andExpect(content().string(containsString("value=\"2026-05-01\"")));
         mvc.perform(get("/customer-sales").session(session).param("clear", "true"))
                 .andExpect(content().string(not(containsString("value=\"2026-05-01\""))))
-                // with nothing picked, the boxes show the last year
-                .andExpect(content().string(containsString("value=\"" + LocalDate.now().minusYears(1) + "\"")))
+                // with nothing picked, the boxes show this month
+                .andExpect(content().string(containsString("value=\"" + LocalDate.now().withDayOfMonth(1) + "\"")))
                 .andExpect(content().string(containsString("value=\"" + LocalDate.now() + "\"")))
                 .andExpect(content().string(not(containsString("Clear dates"))));
     }
@@ -603,7 +603,7 @@ class BillingApplicationTest {
                 .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("SCREEN_ITEM_SALES"),
                         new org.springframework.security.core.authority.SimpleGrantedAuthority("SCREEN_TRENDS"));
         mvc.perform(get("/trends").with(reports))
-                .andExpect(content().string(containsString("href=\"/particular-sales\">Sales</a>")))
+                .andExpect(content().string(menuLink("/particular-sales", "Sales")))
                 .andExpect(content().string(containsString(">Items</a>")))
                 .andExpect(content().string(org.hamcrest.Matchers.not(containsString("href=\"/customer-sales\""))));
         mvc.perform(get("/customer-sales").with(reports)).andExpect(status().isForbidden());
@@ -639,7 +639,7 @@ class BillingApplicationTest {
 
     @Test
     @WithMockUser(roles = "OWNER")
-    void customerOrdersShowsAllTheirBills() throws Exception {
+    void ordersOpenOnTodayAndCanShowAllOfACustomersBills() throws Exception {
         Customer customer = new Customer();
         customer.setName("Asha");
         customerRepository.save(customer);
@@ -649,6 +649,9 @@ class BillingApplicationTest {
         order("Asha", LocalDate.now().toString(), "2");
 
         mvc.perform(get("/view-order"))
+                .andExpect(content().string(containsString("<td>" + LocalDate.now() + "</td>")))
+                .andExpect(content().string(not(containsString("<td>" + old + "</td>"))));
+        mvc.perform(get("/fetch-orders").param("name", "Asha").param("all", "true"))
                 .andExpect(content().string(containsString("<td>" + old + "</td>")))
                 .andExpect(content().string(containsString("<td>" + LocalDate.now() + "</td>")))
                 .andExpect(content().string(not(containsString("id=\"orderDate\""))));
@@ -670,5 +673,157 @@ class BillingApplicationTest {
                 .param("address", "").param("phone", ""))
                 .andExpect(flash().attributeExists("error"));
         mvc.perform(get("/setup")).andExpect(content().string(containsString("Tribeni Foods")));
+    }
+
+    @Test
+    @org.springframework.security.test.context.support.WithMockUser(roles = "OWNER")
+    void aPaymentLowersTheBalanceAndSurvivesCorrectingAnOlderBill() throws Exception {
+        particularRepository.save(new Particular("Bread", new BigDecimal("50")));
+        String today = LocalDate.now().toString();
+        order("Asha", today, "4"); // 200
+        Long first = orderRepository.findAll().get(0).getId();
+
+        mvc.perform(post("/receive-payment").param("name", "Asha").param("amount", "150").param("date", today))
+                .andExpect(status().is3xxRedirection());
+        assertEquals(0, new BigDecimal("50").compareTo(orderRepository.findOldDueByCustomerName("Asha")));
+        Long payment = orderRepository.findAll().stream().filter(com.example.billing.model.Order::isPayment).findFirst().orElseThrow().getId();
+        mvc.perform(get("/view-order-details/" + payment))
+                .andExpect(content().string(containsString("PAYMENT RECEIPT")));
+        mvc.perform(get("/sales-summary"))
+                .andExpect(content().string(containsString("Average sales per day")))
+                .andExpect(content().string(containsString("Receive payment")));
+
+        // listed as a payment, and not counted as a bill
+        mvc.perform(get("/view-order"))
+                .andExpect(content().string(containsString("<td>Payment</td>")))
+                .andExpect(content().string(containsString("Total (1 bills)")));
+
+        // cancelling the older bill carries on past the payment, which leaves an advance
+        mvc.perform(post("/cancel-order/" + first).param("confirmed", "true"));
+        assertEquals(0, new BigDecimal("-150").compareTo(orderRepository.findOldDueByCustomerName("Asha")));
+        mvc.perform(post("/cancel-order/" + payment).param("confirmed", "true"));
+        assertEquals(0, orderRepository.count());
+    }
+
+    @Test
+    @org.springframework.security.test.context.support.WithMockUser(roles = "OWNER")
+    void aPaymentNeedsACustomerAndWholeRupees() throws Exception {
+        particularRepository.save(new Particular("Bread", new BigDecimal("50")));
+        order("Asha", LocalDate.now().toString(), "1");
+        for (String[] bad : new String[][]{{"Asha", "0"}, {"Asha", "10.5"}, {"Nobody", "10"}}) {
+            mvc.perform(post("/receive-payment").param("name", bad[0]).param("amount", bad[1])
+                    .param("date", LocalDate.now().toString()));
+        }
+        assertEquals(1, orderRepository.count());
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER")
+    void productionDemandShowsWhoIsStillWaitingForAnItem() throws Exception {
+        Customer asha = new Customer();
+        asha.setName("Asha");
+        asha = customerRepository.save(asha);
+        Long bread = particularRepository.save(new Particular("Bread", new BigDecimal("50"))).getId();
+        mvc.perform(post("/daily-orders/save").param("date", LocalDate.now().toString())
+                .param("q|" + asha.getId() + "|" + bread, "6"));
+        mvc.perform(get("/daily-totals"))
+                .andExpect(content().string(containsString("Bread - still to deliver")))
+                .andExpect(content().string(containsString("<span>Asha</span><strong>6</strong>")));
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER")
+    void anEarlierDaysOrderCanBeCopiedEvenAfterItWasBilled() throws Exception {
+        Customer asha = new Customer();
+        asha.setName("Asha");
+        asha = customerRepository.save(asha);
+        Long bread = particularRepository.save(new Particular("Bread", new BigDecimal("50"))).getId();
+        LocalDate yesterday = LocalDate.now().minusDays(1);
+        mvc.perform(post("/daily-orders/save").param("date", yesterday.toString())
+                .param("q|" + asha.getId() + "|" + bread, "6"));
+        order("Asha", yesterday.toString(), "4"); // 2 still to deliver
+
+        assertEquals(6, dailyOrderService.ordered(yesterday).get("Asha").get("Bread"));
+        mvc.perform(get("/daily-orders")).andExpect(content().string(containsString("data-yesterday=\"6\"")));
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER")
+    void billingOffersTheLastBillAndTheDailyOrder() throws Exception {
+        Customer asha = new Customer();
+        asha.setName("Asha");
+        asha = customerRepository.save(asha);
+        Long bread = particularRepository.save(new Particular("Bread", new BigDecimal("50"))).getId();
+        mvc.perform(get("/order-form")).andExpect(content().string(not(containsString("Same as last bill ("))));
+
+        order("Asha", LocalDate.now().minusDays(1).toString(), "7");
+        mvc.perform(post("/daily-orders/save").param("date", LocalDate.now().toString())
+                .param("q|" + asha.getId() + "|" + bread, "3"));
+        mvc.perform(get("/order-form"))
+                .andExpect(content().string(containsString("data-last=\"7\"")))
+                .andExpect(content().string(containsString("data-pending=\"3\"")))
+                .andExpect(content().string(containsString("Fill from daily order")));
+    }
+
+    @Autowired
+    private com.example.billing.service.ExpenseService expenseService;
+    @Autowired
+    private com.example.billing.service.ProfitService profitService;
+    @Autowired
+    private com.example.billing.service.ProductionService productionService;
+
+    @Test
+    @WithMockUser(roles = "OWNER")
+    void profitIsSalesLessStockPurchasesAndExpenses() throws Exception {
+        particularRepository.save(new Particular("Bread", new BigDecimal("50")));
+        LocalDate today = LocalDate.now();
+        order("Asha", today.toString(), "10"); // 500
+        expenseService.add(com.example.billing.model.Counter.FACTORY, today, "Rent", "120", "Cash", "");
+        // 10 kg bought at ₹30, of which 2 kg is used and 1 kg wasted: ₹90 of cost
+        productionService.addMaterial("Atta", "kg");
+        String atta = productionService.materials().get(0).getId().toString();
+        productionService.saveStock(today.toString(), java.util.Map.of("received|" + atta, "10", "price|" + atta, "30"));
+        productionService.saveStock(today.toString(), java.util.Map.of("issued|" + atta, "2", "wasted|" + atta, "1"));
+        expenseService.add(com.example.billing.model.Counter.CAFE, today, "Stock purchase", "80", "UPI", "");
+
+        var report = profitService.report(today, today, today.minusDays(1), today.minusDays(1));
+        var factory = report.columns().get(0);
+        assertEquals(0, new BigDecimal("90").compareTo(factory.cost()));
+        assertEquals(0, new BigDecimal("290").compareTo(factory.profit()));
+        var cafe = report.columns().get(1);
+        assertEquals(0, new BigDecimal("80").compareTo(cafe.cost()));
+        assertEquals(0, BigDecimal.ZERO.compareTo(cafe.spent()));
+        assertEquals(0, new BigDecimal("210").compareTo(report.total().profit()));
+        assertEquals(null, report.change());
+
+        mvc.perform(get("/profit-loss")).andExpect(content().string(containsString("Net profit")));
+        int start = today.getMonthValue() >= 4 ? today.getYear() : today.getYear() - 1;
+        mvc.perform(get("/profit-loss").param("view", "year"))
+                .andExpect(content().string(containsString("April " + start + " - March " + (start + 1))))
+                .andExpect(content().string(containsString("210.00")));
+        // dates given the wrong way round are put right
+        mvc.perform(get("/profit-loss").param("view", "range").param("from", today.toString())
+                        .param("to", today.minusDays(2).toString()))
+                .andExpect(content().string(containsString("210.00")));
+        mvc.perform(get("/expenses")).andExpect(content().string(containsString("Rent")))
+                .andExpect(content().string(not(containsString("value=\"Stock purchase\""))));
+    }
+
+    @Test
+    void onlyTheOwnerSeesProfitAndLoss() throws Exception {
+        var clerk = user("c").authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("SCREEN_FACTORY_EXPENSES"));
+        mvc.perform(get("/expenses").with(clerk)).andExpect(status().isOk());
+        mvc.perform(get("/profit-loss").with(clerk)).andExpect(status().isForbidden());
+    }
+
+    /** A link in the top menu: its address and name, ignoring the icon and highlight. */
+    private static org.hamcrest.Matcher<String> menuLink(String path, String label) {
+        return new org.hamcrest.FeatureMatcher<>(org.hamcrest.Matchers.containsString("href=\"" + path + "\">" + label + "</a>"),
+                "menu link", "page") {
+            @Override
+            protected String featureValueOf(String page) {
+                return page.replace(" class=\"active\"", "").replaceAll("<svg[^>]*><use[^>]*></use></svg><span>([^<]*)</span>", "$1");
+            }
+        };
     }
 }

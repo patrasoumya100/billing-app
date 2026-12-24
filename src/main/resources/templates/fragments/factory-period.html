@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!-- the ready periods and date boxes of a factory sales report -->
+<div class="card" th:fragment="period(page, download)">
+  <nav class="chips periods">
+    <a th:each="period : ${periods}" th:href="@{__${page}__(startDate=${period.from()},endDate=${period.to()})}"
+       th:classappend="${period.from() == startDate and period.to() == endDate} ? 'active'"
+       th:text="${period.label()}">Today</a>
+  </nav>
+  <form class="filters" th:action="@{__${page}__}" method="get">
+    <div><label for="startDate">From</label><input type="date" id="startDate" name="startDate" th:value="${startDate}" required></div>
+    <div><label for="endDate">To</label><input type="date" id="endDate" name="endDate" th:value="${endDate}" required></div>
+    <button type="submit" class="btn">Show report</button>
+    <a class="btn btn-secondary" th:href="${download}">Download</a>
+    <a class="btn btn-secondary" th:if="${picked}" th:href="@{__${page}__(clear=true)}">Clear dates</a>
+  </form>
+</div>
+</body>
+</html>

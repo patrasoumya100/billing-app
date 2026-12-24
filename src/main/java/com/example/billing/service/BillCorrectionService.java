@@ -51,6 +51,14 @@ public class BillCorrectionService {
         return order;
     }
 
+    /** A bill or a payment, which can be cancelled. An entry that only set a balance cannot. */
+    @Transactional(readOnly = true)
+    public Order cancellable(Long id) {
+        Order order = orderRepository.findById(id)
+                .orElseThrow(() -> new InvalidOrderException("That bill no longer exists."));
+        return order.isPayment() ? order : bill(id);
+    }
+
     @Transactional(readOnly = true)
     public List<Line> lines(Long id) {
         Order order = bill(id);
@@ -116,10 +124,10 @@ public class BillCorrectionService {
         adjustLaterBills(order, order.getOldDue().subtract(balanceBefore));
     }
 
-    /** Removes the bill as if it had not been made. */
+    /** Removes the bill or payment as if it had not been made. */
     @Transactional
     public Order cancel(Long id) {
-        Order order = bill(id);
+        Order order = cancellable(id);
         BigDecimal added = order.getOldDue().subtract(orderService.previousDue(order));
         returnToPending(order);
         adjustLaterBills(order, added.negate());
@@ -139,7 +147,7 @@ public class BillCorrectionService {
     /** Later bills carried this one's balance. A balance entry after it was set as a figure, so it stops there. */
     private void adjustLaterBills(Order order, BigDecimal difference) {
         for (Order later : orderRepository.findByNameAndIdGreaterThanOrderById(order.getName(), order.getId())) {
-            if (later.getTotalItems() == 0) {
+            if (later.getTotalItems() == 0 && !later.isPayment()) {
                 return;
             }
             later.setTotalPayable(later.getTotalPayable().add(difference));

@@ -4,19 +4,22 @@ import java.util.List;
 
 /** A screen the owner can give to a role: its menu entry and the addresses that belong to it. */
 public enum Screen {
-    NEW_ORDER("Billing", "/order-form", "/order-form", "/submit", "/get-old-due", "/success"),
+    NEW_ORDER("Billing", "/order-form", "/order-form", "/submit", "/get-old-due", "/success", "/receive-payment"),
     DAILY_ORDERS("Daily Orders", "/daily-orders", "/daily-orders", "/daily-orders/**"),
     DAILY_TOTALS("Production Demand", "/daily-totals", "/daily-totals", "/daily-totals/**"),
     PRODUCTION("Raw Material", "/production", "/production", "/production/**"),
     CUSTOMER_ORDERS("Orders", "/view-order", "/view-order", "/fetch-orders", "/edit-order/**", "/cancel-order/**"),
-    CUSTOMER_SALES("Customer Sales", "/customer-sales", "/customer-sales", "/download-customer-sales"),
+    CUSTOMER_SALES("Customer Sales", "/sales-summary", "/sales-summary", "/sales-summary/**", "/customer-sales",
+            "/download-customer-sales"),
     ITEM_SALES("Item Sales", "/particular-sales", "/particular-sales", "/download-particular-sales"),
     TRENDS("Trending", "/trends", "/trends", "/download-trends"),
+    FACTORY_EXPENSES("Expenses", "/expenses", "/expenses", "/expenses/**"),
     FACTORY_SETUP("Setup", "/setup", "/setup", "/setup/**"),
     CUSTOMERS("Customers", "/customers", "/customers", "/customers/**"),
     OPENING_BALANCE("Balance Due", "/opening-balance", "/opening-balance", "/opening-balance/**"),
     PRICE_LIST("Items", "/particulars", "/particulars", "/particulars/**"),
     CLEAN_UP("Clean Up", "/clean", "/clean", "/clean/download"),
+    PROFIT_LOSS("Profit & Loss", "/profit-loss", "/profit-loss"),
     CAFE_TABLES("Tables", "/cafe/tables", "/cafe/tables", "/cafe/tables/**", "/cafe/bill/**"),
     CAFE_SALES("Sales", "/cafe/sales", "/cafe/sales", "/cafe/sales/**"),
     CAFE_BILLS("Bills", "/cafe/bills", "/cafe/bills", "/cafe/bills/**"),
@@ -62,18 +65,44 @@ public enum Screen {
             case FACTORY_SETUP -> "company details";
             case CUSTOMERS -> "customers";
             case PRICE_LIST -> "items";
-            case CUSTOMER_SALES -> "by customer";
+            case CUSTOMER_SALES -> "summary, by customer";
             case ITEM_SALES -> "by item";
             case CAFE_SALES -> "summary, trending";
             default -> label.toLowerCase(java.util.Locale.ROOT);
         };
     }
 
+    /** The picture beside the menu link; the drawings are in fragments/icons.html. */
+    public String getIcon() {
+        return switch (this) {
+            case NEW_ORDER, SNACK_BILLING -> "receipt";
+            case DAILY_ORDERS -> "clipboard";
+            case DAILY_TOTALS -> "layers";
+            case PRODUCTION -> "flask";
+            case CUSTOMER_ORDERS -> "list";
+            case CUSTOMER_SALES, ITEM_SALES, TRENDS, CAFE_SALES, CAFE_BILLS, SNACK_SALES -> "chart";
+            case CAFE_TABLES -> "grid";
+            case CAFE_MENU, CAFE_STOCK, SNACK_ITEMS -> "box";
+            case FACTORY_EXPENSES, CAFE_EXPENSES, SNACK_EXPENSES -> "wallet";
+            case CAFE_DAY_CLOSE, SNACK_DAY_CLOSE -> "lock";
+            case CAFE_CUSTOMERS, SNACK_CUSTOMERS -> "users";
+            default -> "gear";
+        };
+    }
+
     public String getPage() { return page; }
     public List<String> getPaths() { return paths; }
 
+    /** Sold like any screen, but never given to a role and not in the menu: it opens from Admin. */
+    public boolean isOwnerOnly() {
+        return this == PROFIT_LOSS;
+    }
+
     /** The part of the business a screen belongs to, told by its address. */
     public String getSection() {
+        if (this == PROFIT_LOSS) {
+            return "Business"; // it covers every part
+        }
         return page.startsWith("/cafe") ? "Café" : page.startsWith("/snacks") ? "Snacks" : "Factory";
     }
 

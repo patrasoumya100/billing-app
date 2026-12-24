@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="'Receive payment | ' + ${@brand.name}">Receive payment</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page" style="max-width: 720px;">
+  <div class="page-head"><a class="btn btn-secondary" th:href="@{/order-form(name=${name})}">&larr; Billing</a><h1>Receive payment</h1></div>
+  <p class="subtitle">Money a customer pays without a bill.</p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+  <p th:if="${message}" th:text="${message}" class="success"></p>
+  <div class="card">
+    <form id="customer" th:action="@{/receive-payment}" method="get">
+      <label for="name">Customer</label>
+      <select id="name" name="name" onchange="this.form.submit()">
+        <option th:each="one : ${names}" th:value="${one}" th:text="${one}" th:selected="${one == name}">Name</option>
+      </select>
+    </form>
+    <p>Balance due: <strong th:text="|₹${due}|">₹0</strong></p>
+    <form class="stack" th:action="@{/receive-payment}" method="post" onsubmit="this.querySelector('button').disabled = true">
+      <input type="hidden" name="name" th:value="${name}">
+      <label for="amount">Amount received (₹)</label>
+      <input type="number" id="amount" name="amount" min="1" step="1" required autofocus>
+      <label for="date">Date</label>
+      <input type="date" id="date" name="date" th:value="${today}" th:max="${today}" required>
+      <button type="submit" class="btn" th:disabled="${name == null}">Save payment</button>
+    </form>
+  </div>
+
+  <th:block th:unless="${payments.isEmpty()}">
+    <h2 class="section-title">Latest payments</h2>
+    <div class="card card-flush">
+      <table>
+        <thead><tr><th>Date</th><th>Customer</th><th>Received (₹)</th><th>Balance due (₹)</th><th></th></tr></thead>
+        <tbody>
+        <tr th:each="payment : ${payments}">
+          <td th:text="${#temporals.format(payment.date, 'dd-MM-yyyy')}">01-01-2026</td>
+          <td th:text="${payment.name}">Name</td>
+          <td th:text="${payment.paid}">0</td>
+          <td th:text="${payment.oldDue}">0</td>
+          <td><a class="btn btn-secondary" th:href="@{/view-order-details/{id}(id=${payment.id})}">Details / Print</a></td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </th:block>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

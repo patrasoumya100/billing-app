@@ -20,7 +20,7 @@ public class SecurityConfig {
         http
                 .authorizeHttpRequests(auth -> {
                     auth.requestMatchers(antMatcher("/"), antMatcher("/login"), antMatcher("/first-run"), antMatcher("/images/**"),
-                            antMatcher("/css/**"), antMatcher("/error")).permitAll();
+                            antMatcher("/css/**"), antMatcher("/js/**"), antMatcher("/error")).permitAll();
                     // reopening a closed day is the owner's alone, so it comes before the screens
                     auth.requestMatchers(antMatcher("/cafe/day-close/reopen"), antMatcher("/snacks/day-close/reopen"))
                             .hasAuthority(OWNER);
@@ -30,7 +30,9 @@ public class SecurityConfig {
                     for (Screen screen : Screen.values()) {
                         screen.getPaths().forEach(path -> {
                             // a feature the shop did not buy is closed to everyone, the owner too
-                            if (features.has(screen)) {
+                            if (features.has(screen) && screen.isOwnerOnly()) {
+                                auth.requestMatchers(antMatcher(path)).hasAuthority(OWNER);
+                            } else if (features.has(screen)) {
                                 auth.requestMatchers(antMatcher(path)).hasAnyAuthority(OWNER, screen.authority());
                             } else {
                                 auth.requestMatchers(antMatcher(path)).denyAll();

@@ -35,7 +35,7 @@ public class AccessController {
         model.addAttribute("users", accessService.users());
         model.addAttribute("menus", AccessService.menus(features.screens()));
         // only the sections the shop has
-        model.addAttribute("parts", features.screens().stream().map(Screen::getSection).distinct().toList());
+        model.addAttribute("parts", features.screens().stream().filter(screen -> !screen.isOwnerOnly()).map(Screen::getSection).distinct().toList());
         return "admin/users";
     }
 

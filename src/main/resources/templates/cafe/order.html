@@ -9,17 +9,19 @@
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <main class="page">
-  <p><a th:href="@{/cafe/tables}">&larr; All tables</a></p>
-  <h1 th:text="${title}">T1</h1>
+  <div class="page-head"><a class="btn btn-secondary" th:href="@{/cafe/tables}">&larr; All tables</a><h1 th:text="${title}">T1</h1></div>
   <p th:if="${error}" th:text="${error}" class="error"></p>
 
   <div class="order-layout">
     <div>
       <p th:if="${menu.isEmpty()}">The menu is empty. Add them under Items &amp; Stock.</p>
-      <th:block th:each="group : ${menu}">
-        <h2 class="section-title compact" th:text="${group.key}">Coffee</h2>
-        <div class="dishes rows">
-          <form th:each="item : ${group.value}" th:action="@{/cafe/tables/add}" method="post"
+      <div class="chips" id="categories" th:if="${menu.size() > 1}">
+        <a href="#" class="active" data-category="">All</a>
+        <a href="#" th:each="group : ${menu}" th:attr="data-category=${group.key}" th:text="${group.key}">Coffee</a>
+      </div>
+      <div class="dishes rows">
+        <th:block th:each="group : ${menu}">
+          <form th:each="item : ${group.value}" th:action="@{/cafe/tables/add}" method="post" th:attr="data-category=${group.key}"
                 th:with="kinds=${variations.get(item.id)}, extras=${addOns.get(item.id)}, choice=${!variations.get(item.id).isEmpty() or !addOns.get(item.id).isEmpty()}">
             <input type="hidden" name="itemId" th:value="${item.id}">
             <input type="hidden" name="billId" th:value="${bill != null ? bill.id : null}" th:disabled="${bill == null}">
@@ -39,8 +41,8 @@
               </div>
             </dialog>
           </form>
-        </div>
-      </th:block>
+        </th:block>
+      </div>
     </div>
 
     <aside class="card">
@@ -67,6 +69,7 @@
         </div>
         <div class="line total"><span class="line-name">Total</span><span class="line-amount" th:text="|₹${bill.total}|">₹0</span></div>
 
+        <div class="order-actions">
         <form th:unless="${bill.served}" th:action="@{/cafe/bill/{id}/served(id=${bill.id})}" method="post">
           <button type="submit" class="btn btn-secondary btn-block">Mark as served</button>
         </form>
@@ -75,6 +78,7 @@
           <button type="submit" class="btn btn-block" th:disabled="${bill.unsent == 0}"
                   th:text="${bill.unsent == 0} ? 'No new items for kitchen slip' : |Print kitchen slip (${bill.unsent})|">Print kitchen slip</button>
         </form>
+        </div>
         <p class="center" th:if="${bill.kitchenSlip}"><a th:href="@{/cafe/bill/{id}/kitchen(id=${bill.id})}">Print last kitchen slip again</a></p>
         <th:block th:replace="~{fragments/customer :: fields(${'cafeCustomer' + bill.id}, ${bill.subtotal}, @{/cafe/bill/customer})}"></th:block>
         <p class="hint paid-by">Paid by</p>
@@ -146,6 +150,22 @@
 <th:block th:replace="~{fragments/payment :: script}"></th:block>
 <th:block th:replace="~{fragments/customer :: script}"></th:block>
 <script>
+  // one category at a time, or all; the choice stays while items are added
+  function choose() {
+    const chips = [...document.querySelectorAll('#categories a')];
+    const saved = sessionStorage.getItem('cafeCategory') || '';
+    const category = chips.some(a => a.dataset.category === saved) ? saved : '';
+    chips.forEach(a => a.classList.toggle('active', a.dataset.category === category));
+    document.querySelectorAll('.dishes > form').forEach(form => form.hidden = category !== '' && form.dataset.category !== category);
+  }
+  document.getElementById('categories')?.addEventListener('click', event => {
+    const chip = event.target.closest('a');
+    if (!chip) return;
+    event.preventDefault();
+    sessionStorage.setItem('cafeCategory', chip.dataset.category);
+    choose();
+  });
+  choose();
   document.querySelectorAll('[data-choose="true"]').forEach(button =>
     button.addEventListener('click', () => button.parentElement.querySelector('dialog').showModal()));
   // the amount to pay, discount included, is the one the confirm box shows

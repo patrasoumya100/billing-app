@@ -8,9 +8,9 @@
     <select name="discountType" form="payForm" aria-label="Discount in"><option value="percent">%</option><option value="rupees">₹</option></select>
   </div>
   <div class="line total to-pay" hidden><span class="line-name">To pay <small></small></span><span class="line-amount"></span></div>
-  <input type="tel" name="customerPhone" form="payForm" maxlength="17" autocomplete="off" placeholder="Phone number (optional)" aria-label="Phone number"
+  <input type="tel" name="customerPhone" form="payForm" maxlength="17" autocomplete="off" placeholder="Phone (optional)" aria-label="Phone number"
          pattern="(\+91[ \-]?)?[0-9]{5}[ \-]?[0-9]{5}" title="A 10 digit phone number">
-  <input type="text" name="customerName" form="payForm" maxlength="60" autocomplete="off" placeholder="Customer name (optional)" aria-label="Customer name">
+  <input type="text" name="customerName" form="payForm" maxlength="60" autocomplete="off" placeholder="Name (optional)" aria-label="Customer name">
   <p class="hint customer-note" aria-live="polite"></p>
   <select name="usePoints" form="payForm" aria-label="Reward points" th:if="${pointsOn}"><option value="">Keep reward points</option><option value="yes">Use reward points</option></select>
 </div>
