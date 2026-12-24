@@ -14,6 +14,7 @@ Java root: `src/main/java/com/example/billing/`
 - Factory Setup: `FactorySetupController` (`/setup`, `admin/factory-setup.html`), `FactorySettingService` (company details and GSTIN on factory bills); its menu also holds the Customers and Items tabs
 - Snacks (separate from factory and café): `SnackController` (`/snacks/billing`, `/snacks/items` = Items & Stock, `/snacks/sales`, `/snacks/setup`, templates `snacks/`), `SnackBillService` (cart in the session, bill and stock on payment), `SnackItemService` (barcodes, stock, bill details), entities `SnackItem`, `SnackBill`, `SnackBillItem`, `SnackStockEntry`, `SnackSetting`
 - Shared by café and snacks: `StockLedger`, `SalesExportService` (Download on their Sales tabs), `SalesTrends`, `CafeTax.inside`, `TrendPeriod`, templates `cafe/trends.html`, `cafe/stock-report.html`, `fragments/payment.html`, `fragments/receipt-script.html`
+- Download for users: `packaging/build-zips.sh` makes `dist/` zips (Windows, Mac) with Java and Start files; those pass `--app.desktop=true`, which runs `launch/DesktopStart` and `launch/DataFolder` (asks for the data folder once, daily backup)
 - Java Flyway migrations are in `src/main/java/db/migration/`
 - `config/SecurityConfig.java`: public routes and per-screen access; `model/Screen` lists screens and their routes; logins and roles in `service/AccessService` (`/users`, owner only)
 
