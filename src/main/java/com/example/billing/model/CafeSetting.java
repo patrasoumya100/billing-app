@@ -14,8 +14,14 @@ public class CafeSetting {
     private String gstin;
     private String address;
     private String phone;
+    private Boolean billOfSupply; // no GST is charged on the printed bill
+    private String partners; // the online partners used, comma separated; null means all
+    @Column(length = 500)
+    private String addedPartners; // the shop's own, besides the built-in ones
     private Long lastBillNo; // bill numbers run in sequence
 
+    public boolean isBillOfSupply() { return Boolean.TRUE.equals(billOfSupply); }
+    public void setBillOfSupply(boolean billOfSupply) { this.billOfSupply = billOfSupply; }
     public String getCompanyName() { return companyName; }
     public void setCompanyName(String companyName) { this.companyName = companyName; }
     public String getGstin() { return gstin; }
@@ -26,4 +32,15 @@ public class CafeSetting {
     public void setLastBillNo(Long lastBillNo) { this.lastBillNo = lastBillNo; }
     public String getPhone() { return phone; }
     public void setPhone(String phone) { this.phone = phone; }
+    public java.util.List<String> getPartners() { return Partners.chosen(partners, addedPartners); }
+    public java.util.List<String> getAllPartners() { return Partners.all(addedPartners); }
+    /** A new partner starts ticked. */
+    public void addPartner(String name) {
+        java.util.List<String> used = new java.util.ArrayList<>(getPartners());
+        addedPartners = Partners.add(addedPartners, name);
+        java.util.List<String> all = getAllPartners();
+        used.add(all.get(all.size() - 1));
+        setPartners(used);
+    }
+    public void setPartners(java.util.List<String> chosen) { this.partners = String.join(",", chosen); }
 }

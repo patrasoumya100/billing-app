@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Order | Tribeni Bakery</title>
+  <title th:text="'Order | ' + ${@brand.name}">Order | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
@@ -49,16 +49,22 @@
         </div>
         <div class="line total"><span class="line-name">Total</span><span class="line-amount" th:text="|₹${bill.total}|">₹0</span></div>
 
+        <form th:unless="${bill.served}" th:action="@{/cafe/bill/{id}/served(id=${bill.id})}" method="post">
+          <button type="submit" class="btn btn-secondary btn-block">Mark as served</button>
+        </form>
+        <p class="center success" th:if="${bill.served}">Served</p>
         <form th:action="@{/cafe/bill/{id}/kitchen(id=${bill.id})}" method="post">
           <button type="submit" class="btn btn-block" th:disabled="${bill.unsent == 0}"
                   th:text="${bill.unsent == 0} ? 'No new items for kitchen slip' : |Print kitchen slip (${bill.unsent})|">Print kitchen slip</button>
         </form>
         <p class="center" th:if="${bill.kitchenSlip}"><a th:href="@{/cafe/bill/{id}/kitchen(id=${bill.id})}">Print last kitchen slip again</a></p>
+        <th:block th:replace="~{fragments/customer :: fields(${'cafeCustomer' + bill.id}, ${bill.subtotal}, @{/cafe/bill/customer})}"></th:block>
         <p class="hint paid-by">Paid by</p>
-        <form class="pay" th:action="@{/cafe/bill/{id}/pay(id=${bill.id})}" method="post"
+        <form id="payForm" class="pay" th:action="@{/cafe/bill/{id}/pay(id=${bill.id})}" method="post"
               th:data-amount="${bill.total}">
           <button th:each="way : ${payments}" type="submit" name="payment" th:value="${way}" th:text="${way}" class="btn">Cash</button>
         </form>
+        <th:block th:replace="~{fragments/payment :: online(@{/cafe/bill/{id}/pay(id=${bill.id})}, ${partners})}"></th:block>
       </th:block>
     </aside>
   </div>
@@ -69,5 +75,6 @@
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 <th:block th:replace="~{fragments/payment :: script}"></th:block>
+<th:block th:replace="~{fragments/customer :: script}"></th:block>
 </body>
 </html>

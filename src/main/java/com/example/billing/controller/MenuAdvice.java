@@ -1,5 +1,6 @@
 package com.example.billing.controller;
 
+import com.example.billing.licence.Features;
 import com.example.billing.model.Screen;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.Authentication;
@@ -7,7 +8,6 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,10 +18,16 @@ import java.util.stream.Collectors;
 @ControllerAdvice
 public class MenuAdvice {
 
+    private final Features features;
+
+    public MenuAdvice(Features features) {
+        this.features = features;
+    }
+
     @ModelAttribute("screens")
     public List<Screen> screens(Authentication authentication) {
         Set<String> granted = granted(authentication);
-        return Arrays.stream(Screen.values())
+        return features.screens().stream()
                 .filter(screen -> granted.contains("ROLE_OWNER") || granted.contains(screen.authority()))
                 .toList();
     }

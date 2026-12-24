@@ -1,7 +1,5 @@
 package com.example.billing.controller;
 
-import com.example.billing.dto.BatchForm;
-import com.example.billing.dto.ProductionDay;
 import com.example.billing.dto.ProductionReport;
 import com.example.billing.dto.RecipeForm;
 import com.example.billing.dto.StockDay;
@@ -29,7 +27,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-/** The factory's Production screen: Daily production, Recipes and Raw material stock. */
+/** The factory's Raw Material screen: the calculator, Recipes and Raw material stock. */
 @Controller
 @RequestMapping("/production")
 public class ProductionController {
@@ -45,55 +43,18 @@ public class ProductionController {
         this.excelService = excelService;
     }
 
-    /** The production of the chosen dates (the last week unless chosen), with a form for new figures or the entry being edited. */
+    /** A calculator: the material the units typed would need. Nothing is saved and no stock moves. */
     @GetMapping
-    public String daily(@RequestParam(required = false) Long edit,
-                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-                        Model model, RedirectAttributes redirect) {
-        BatchForm form = new BatchForm(null, LocalDate.now().toString(), List.of(new BatchForm.Line("", "")));
-        if (edit != null) {
-            try {
-                ProductionBatch batch = productionService.batches(LocalDate.of(2000, 1, 1), LocalDate.now()).stream()
-                        .filter(one -> one.getId().equals(edit)).findFirst()
-                        .orElseThrow(() -> new InvalidProductionException("That entry is no longer there."));
-                form = new BatchForm(batch.getId(), batch.getBatchDate().toString(), batch.getOutputs().stream()
-                        .map(line -> new BatchForm.Line(line.getProduct(), String.valueOf(line.getPieces()))).toList());
-            } catch (InvalidProductionException e) {
-                redirect.addFlashAttribute("error", e.getMessage());
-                return "redirect:/production";
-            }
-        }
-        if (from != null) {
-            model.addAttribute("from", from);
-        }
-        if (to != null) {
-            model.addAttribute("to", to);
-        }
-        return page(form, model);
-    }
-
-    @PostMapping("/save")
-    public String save(@RequestParam(required = false) Long id, @RequestParam String date,
-                       HttpServletRequest request, Model model, RedirectAttributes redirect) {
-        // read as arrays: a name with a comma in it must stay one value
-        String[] products = values(request, "product");
-        String[] pieces = values(request, "pieces");
-        BatchForm form = new BatchForm(id, date, IntStream.range(0, products.length)
-                .mapToObj(i -> new BatchForm.Line(products[i], at(pieces, i))).toList());
-        try {
-            Map<String, BigDecimal> taken = new LinkedHashMap<>();
-            productionService.save(form).forEach(entry -> entry.getMaterials().forEach(line ->
-                    taken.merge(line.getUnit() + " " + line.getName(), line.getQuantity(), BigDecimal::add)));
-            redirect.addFlashAttribute("message", "Saved. Raw material taken from stock: " + taken.entrySet().stream()
-                    .map(one -> one.getValue().stripTrailingZeros().toPlainString() + " " + one.getKey())
-                    .collect(Collectors.joining(", ")) + ".");
-        } catch (InvalidProductionException e) {
-            // the page again with what was typed
-            model.addAttribute("error", e.getMessage());
-            return page(form, model);
-        }
-        return "redirect:/production";
+    public String calculator(Model model) {
+        List<Recipe> recipes = productionService.recipes();
+        model.addAttribute("materials", productionService.materials());
+        model.addAttribute("recipes", recipes);
+        // for working out the material on the page while the figures are typed
+        model.addAttribute("needs", recipes.stream().collect(Collectors.toMap(Recipe::getProduct,
+                recipe -> Map.of("pieces", recipe.getPieces(), "materials", recipe.getMaterials().stream()
+                        .map(line -> Map.of("id", line.getMaterialId(), "quantity", line.getQuantity())).toList()),
+                (a, b) -> a)));
+        return "production/daily";
     }
 
     @GetMapping("/recipes")
@@ -129,28 +90,11 @@ public class ProductionController {
                                HttpServletRequest request, Model model, RedirectAttributes redirect) {
         if (!confirmed) {
             return Confirmation.ask(model, request, "Delete this recipe?",
-                    List.of("Production already saved stays as it is"), "Yes, delete", "/production/recipes");
+                    List.of("Stock records stay as they are"), "Yes, delete", "/production/recipes");
         }
         productionService.deleteRecipe(id);
         redirect.addFlashAttribute("message", "Recipe deleted.");
         return "redirect:/production/recipes";
-    }
-
-    @PostMapping("/delete")
-    public String delete(@RequestParam Long id, @RequestParam(defaultValue = "false") boolean confirmed,
-                         HttpServletRequest request, Model model, RedirectAttributes redirect) {
-        try {
-            if (!confirmed) {
-                ProductionBatch batch = productionService.batch(id);
-                return Confirmation.ask(model, request, "Delete this production?", List.of("Date " + batch.getBatchDate(),
-                        "Its raw material goes back into stock"), "Yes, delete", "/production");
-            }
-            productionService.delete(id);
-            redirect.addFlashAttribute("message", "Production deleted.");
-        } catch (InvalidProductionException e) {
-            redirect.addFlashAttribute("error", e.getMessage());
-        }
-        return "redirect:/production";
     }
 
     @GetMapping("/download")
@@ -196,14 +140,18 @@ public class ProductionController {
         return change(redirect, "Material removed.", () -> productionService.removeMaterial(id));
     }
 
-    /** One purchase, or spoiled quantity, of one material. */
+    /** One entry of one material: received, issued or wasted. Only what is received has a price. */
     @PostMapping("/materials/stock")
-    public String saveStock(@RequestParam String date, @RequestParam Long materialId,
-                            @RequestParam(defaultValue = "") String price,
-                            @RequestParam(defaultValue = "") String received,
-                            @RequestParam(defaultValue = "") String wasted, RedirectAttributes redirect) {
-        return change(redirect, "Stock saved.", () -> productionService.saveStock(date, Map.of(
-                "price|" + materialId, price, "received|" + materialId, received, "wasted|" + materialId, wasted)));
+    public String saveStock(@RequestParam String date, @RequestParam Long materialId, @RequestParam String type,
+                            @RequestParam String quantity, @RequestParam(defaultValue = "") String price,
+                            RedirectAttributes redirect) {
+        return change(redirect, "Stock saved.", () -> {
+            if (!List.of("received", "issued", "wasted").contains(type) || quantity.isBlank()) {
+                throw new InvalidProductionException("Choose the type and enter a quantity.");
+            }
+            productionService.saveStock(date, Map.of(type + "|" + materialId, quantity,
+                    "price|" + materialId, type.equals("received") ? price : ""));
+        });
     }
 
     @PostMapping("/materials/day/delete")
@@ -216,10 +164,13 @@ public class ProductionController {
                 StockDay day = productionService.day(materialId, date);
                 List<String> lines = new ArrayList<>(List.of(day.material() + " on " + date));
                 if (day.came().signum() > 0) {
-                    lines.add("Came " + day.came().stripTrailingZeros().toPlainString() + " " + day.unit());
+                    lines.add("Received " + day.came().stripTrailingZeros().toPlainString() + " " + day.unit());
+                }
+                if (day.issued().signum() > 0) {
+                    lines.add("Issued " + day.issued().stripTrailingZeros().toPlainString() + " " + day.unit());
                 }
                 if (day.spoiled().signum() > 0) {
-                    lines.add("Spoiled " + day.spoiled().stripTrailingZeros().toPlainString() + " " + day.unit());
+                    lines.add("Wastage " + day.spoiled().stripTrailingZeros().toPlainString() + " " + day.unit());
                 }
                 return Confirmation.ask(model, request, "Delete this entry?", lines, "Yes, delete",
                         "/production/materials");
@@ -230,31 +181,6 @@ public class ProductionController {
         }
         change(redirect, "Entry deleted.", () -> productionService.deleteDay(materialId, date));
         return "redirect:/production/materials";
-    }
-
-    private String page(BatchForm form, Model model) {
-        List<Recipe> recipes = productionService.recipes();
-        model.addAttribute("form", form);
-        model.addAttribute("materials", productionService.materials());
-        model.addAttribute("recipes", recipes);
-        // for working out the material on the page while the figures are typed
-        model.addAttribute("needs", recipes.stream().collect(Collectors.toMap(Recipe::getProduct,
-                recipe -> Map.of("pieces", recipe.getPieces(), "materials", recipe.getMaterials().stream()
-                        .map(line -> Map.of("id", line.getMaterialId(), "quantity", line.getQuantity())).toList()),
-                (a, b) -> a)));
-        LocalDate to = model.getAttribute("to") instanceof LocalDate date ? date : LocalDate.now();
-        LocalDate from = model.getAttribute("from") instanceof LocalDate date ? date : to.minusDays(6);
-        model.addAttribute("from", from);
-        model.addAttribute("to", to);
-        List<ProductionDay> days = productionService.productionDays(from, to);
-        model.addAttribute("days", days);
-        // a column for each material those days took
-        Map<Long, String> columns = new LinkedHashMap<>();
-        days.forEach(day -> day.entries().forEach(entry -> entry.getMaterials().forEach(line ->
-                columns.put(line.getMaterialId(), line.getName() + " (" + line.getUnit() + ")"))));
-        model.addAttribute("columns", columns);
-        model.addAttribute("today", LocalDate.now());
-        return "production/daily";
     }
 
     private String recipePage(RecipeForm form, Model model) {

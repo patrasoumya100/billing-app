@@ -37,6 +37,21 @@ public class CafeMenuItem {
     public int getStockQuantity() { return stockQuantity != null ? stockQuantity : 0; }
     public void setStockQuantity(int stockQuantity) { this.stockQuantity = stockQuantity; }
     /** How the Stock screen describes what is left. */
+    // what is typed beside the item on the Items & stock screen; not kept
+    @Transient
+    private boolean counted;
+    @Transient
+    private String received;
+    @Transient
+    private String wasted;
+
+    public boolean isCounted() { return counted; }
+    public void setCounted(boolean counted) { this.counted = counted; }
+    public String getReceived() { return received; }
+    public void setReceived(String received) { this.received = received; }
+    public String getWasted() { return wasted; }
+    public void setWasted(String wasted) { this.wasted = wasted; }
+
     public String getStockStatus() {
         if (!isTrackStock()) {
             return "Not counted";

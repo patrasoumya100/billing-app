@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title th:text="|${heading} Trends : Tribeni Bakery|">Trends</title>
+  <title th:text="|${heading} Trending : ${@brand.name}|">Trending</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
     .sellers .rank { grid-template-columns: 140px 1fr 150px; }
@@ -64,13 +64,31 @@
       </div>
     </div>
 
+    <div class="card">
+      <h2>Customers</h2>
+      <p class="hint">Those who gave a phone number on a paid bill, the biggest spender first.</p>
+      <p th:if="${trends.buyers().isEmpty()}">No phone numbers were taken in this period.</p>
+      <table th:unless="${trends.buyers().isEmpty()}">
+        <thead><tr><th>Customer</th><th>Phone</th><th>Visits</th><th>Spent (₹)</th><th>Last visit</th></tr></thead>
+        <tbody>
+        <tr th:each="buyer : ${trends.buyers()}">
+          <td th:text="${buyer.name() != null} ? ${buyer.name()} : '-'">Asha</td>
+          <td th:text="${buyer.phone()}">9876543210</td>
+          <td th:text="${buyer.visits()}">1</td>
+          <td th:text="${buyer.amount()}">0</td>
+          <td th:text="${#temporals.format(buyer.lastVisit(), 'dd-MM-yyyy')}">01-01-2026</td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+
     <div class="card sellers">
       <h2>What sells most</h2>
-      <p class="hint">Number sold, best first.</p>
+      <p class="hint" th:text="${byValue == true} ? 'By money taken, best first.' : 'Number sold, best first.'">Number sold, best first.</p>
       <div class="rank" th:each="item : ${trends.items()}">
         <span th:text="${item.label()}" th:title="${item.label()}">Item</span>
         <span><span class="rank-fill" th:style="|width: ${item.percent()}%|"></span></span>
-        <strong><span th:text="${item.count()}">0</span> <small th:text="|· ₹${item.amount()}|">₹0</small></strong>
+        <strong><span th:text="${units != null and units[item.label()] != null ? units[item.label()].show(item.count()) : item.count()}">0</span> <small th:text="|· ₹${item.amount()}|">₹0</small></strong>
       </div>
     </div>
 

@@ -37,7 +37,7 @@ public class BillController {
         }
     }
 
-    /** Quantity fields are "q|item name". */
+    /** Quantity fields are "q|item name"; a typed amount is "a|item name". */
     @PostMapping("/edit-order/{id}")
     public String edit(@PathVariable Long id, @RequestParam Map<String, String> fields, RedirectAttributes redirect) {
         try {
@@ -47,12 +47,18 @@ public class BillController {
                     quantities.put(key.substring(2), Integer.parseInt(value.trim()));
                 }
             });
+            Map<String, BigDecimal> amounts = new HashMap<>();
+            fields.forEach((key, value) -> {
+                if (key.startsWith("a|") && !value.isBlank()) {
+                    amounts.put(key.substring(2), new BigDecimal(value.trim()));
+                }
+            });
             String paid = fields.getOrDefault("paid", "").trim();
-            billCorrectionService.edit(id, quantities, paid.isEmpty() ? BigDecimal.ZERO : new BigDecimal(paid));
+            billCorrectionService.edit(id, quantities, amounts, paid.isEmpty() ? BigDecimal.ZERO : new BigDecimal(paid));
             redirect.addFlashAttribute("message", "Bill updated.");
             return "redirect:/view-order-details/" + id;
         } catch (NumberFormatException e) {
-            redirect.addFlashAttribute("error", "Quantities must be whole numbers.");
+            redirect.addFlashAttribute("error", "Enter whole numbers for quantities, and numbers for amounts.");
         } catch (InvalidOrderException e) {
             redirect.addFlashAttribute("error", e.getMessage());
         }

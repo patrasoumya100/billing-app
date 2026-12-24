@@ -33,6 +33,13 @@ public class OrderItem {
         this.pendingQty = pendingQty;
     }
 
+    /** An amount typed on the bill in place of price x quantity; null when it was not typed. Only carries the form. */
+    @Transient
+    private BigDecimal customAmount;
+
+    public BigDecimal getCustomAmount() { return customAmount; }
+    public void setCustomAmount(BigDecimal customAmount) { this.customAmount = customAmount; }
+
     public BigDecimal getTotal() {
         return amount.multiply(BigDecimal.valueOf(quantity));
     }

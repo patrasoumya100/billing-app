@@ -6,7 +6,7 @@
   <a th:if="${allowed.contains('FACTORY_SETUP')}" th:href="@{/setup}" th:classappend="${active == 'company'} ? 'active'">Company details</a>
   <a th:if="${allowed.contains('CUSTOMERS')}" th:href="@{/customers}" th:classappend="${active == 'customers'} ? 'active'">Customers</a>
   <!-- balances are edited on the customer list; this is for those allowed them without it -->
-  <a th:if="${allowed.contains('OPENING_BALANCE') and !allowed.contains('CUSTOMERS')}" th:href="@{/opening-balance}" th:classappend="${active == 'balance'} ? 'active'">Opening balance</a>
+  <a th:if="${allowed.contains('OPENING_BALANCE') and !allowed.contains('CUSTOMERS')}" th:href="@{/opening-balance}" th:classappend="${active == 'balance'} ? 'active'">Balance due</a>
   <a th:if="${allowed.contains('PRICE_LIST')}" th:href="@{/particulars}" th:classappend="${active == 'prices'} ? 'active'">Items</a>
 </nav>
 </body>

@@ -3,17 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Login | Tribeni Bakery</title>
+  <title th:text="'Login | ' + ${@brand.name}">Login | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <link rel="stylesheet" th:href="@{/css/bakery-bg.css}">
 </head>
 <body class="bakery">
 <div th:replace="~{fragments/bakery-bg :: icons}"></div>
 <main class="page page-narrow">
-  <div class="hero"><img th:src="@{/images/triveni_logo.jpg}" alt="Tribeni Bakery"></div>
+  <div class="hero"><img th:if="${@brand.logo != null}" th:src="@{${@brand.logo}}" th:alt="${@brand.name}"><h1 th:if="${@brand.logo == null}" th:text="${@brand.heading}">Shop</h1></div>
   <div class="card">
     <h1>Sign in</h1>
     <p class="subtitle">Enter your username and password</p>
+    <p th:if="${message}" th:text="${message}" class="success"></p>
     <p th:if="${param.error}" class="error">Wrong username or password.</p>
     <form th:action="@{/login}" method="post">
       <div class="field"><label for="username">Username</label><input type="text" name="username" id="username" required></div>

@@ -1,8 +1,6 @@
 package com.example.billing;
 
-import com.example.billing.dto.BatchForm;
 import com.example.billing.dto.RecipeForm;
-import com.example.billing.model.ProductionBatch;
 import com.example.billing.model.RawMaterial;
 import com.example.billing.model.Screen;
 import com.example.billing.service.InvalidProductionException;
@@ -54,50 +52,40 @@ class ProductionTest {
                 List.of(new RecipeForm.Line("" + material.getId(), "30"))));
     }
 
-    private BatchForm form(Long id, String pieces) {
-        return new BatchForm(id, today, List.of(new BatchForm.Line("Bread, large", pieces)));
+    @Test
+    @WithMockUser(roles = "OWNER")
+    void theCalculatorTakesNothingFromStock() throws Exception {
+        RawMaterial maida = maida();
+        recipe(maida);
+        mvc.perform(get("/production")).andExpect(content().string(containsString("Units made")))
+                .andExpect(content().string(containsString("Bread, large")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Save production"))));
+        assertEquals(0, new BigDecimal("200").compareTo(maida.getStock()));
+        assertThrows(InvalidProductionException.class, () -> production.removeMaterial(maida.getId()));
     }
 
     @Test
     @WithMockUser(roles = "OWNER")
-    void unitsMadeTakeTheirRecipeFromStockDayByDay() throws Exception {
+    void issuedLeavesStockAndHasNoPrice() throws Exception {
         RawMaterial maida = maida();
-        assertThrows(InvalidProductionException.class, () -> production.save(form(null, "10"))); // no recipe yet
-        recipe(maida);
-        assertThrows(InvalidProductionException.class, () -> production.save(form(null, "1000"))); // needs 300 kg
-        assertEquals(0, new BigDecimal("200").compareTo(maida.getStock()));
-
-        mvc.perform(post("/production/save").param("date", today).param("product", "Bread, large").param("pieces", "200"))
-                .andExpect(redirectedUrl("/production"))
-                .andExpect(flash().attribute("message", containsString("60 kg Maida")));
-        ProductionBatch batch = production.batches(LocalDate.now(), LocalDate.now()).get(0);
-        production.save(form(batch.getId(), "150")); // corrected figure
-        assertEquals(0, new BigDecimal("155").compareTo(maida.getStock()));
-        production.save(form(null, "50")); // a second entry the same day
-        var day = production.productionDays(LocalDate.now(), LocalDate.now()).get(0);
-        assertEquals(2, day.entries().size());
-        assertEquals(0, new BigDecimal("60").compareTo(day.totals().get(maida.getId())));
-        assertThrows(InvalidProductionException.class, () -> production.removeMaterial(maida.getId()));
-
-        for (String url : new String[]{"/production", "/production?edit=" + batch.getId(), "/production/recipes",
-                "/production/materials", "/"}) {
+        mvc.perform(post("/production/materials/stock").param("date", today).param("materialId", "" + maida.getId())
+                .param("type", "issued").param("quantity", "60").param("price", "99"))
+                .andExpect(flash().attribute("message", "Stock saved."));
+        assertEquals(0, new BigDecimal("140").compareTo(maida.getStock()));
+        org.junit.jupiter.api.Assertions.assertNull(maida.getPrice());
+        var day = production.days(LocalDate.now(), LocalDate.now()).get(0);
+        assertEquals(0, new BigDecimal("60").compareTo(day.issued()));
+        mvc.perform(post("/production/materials/stock").param("date", today).param("materialId", "" + maida.getId())
+                .param("type", "issued").param("quantity", "500"))
+                .andExpect(flash().attribute("error", "There is not that much Maida in stock."));
+        for (String url : new String[]{"/production/recipes", "/production/materials", "/"}) {
             mvc.perform(get(url)).andExpect(status().isOk());
         }
         byte[] file = mvc.perform(get("/production/download").param("from", today).param("to", today))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
         try (var book = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(file))) {
-            assertEquals(2, book.getNumberOfSheets());
+            assertEquals(1, book.getNumberOfSheets());
         }
-
-        String old = LocalDate.now().minusDays(30).toString();
-        production.save(new BatchForm(null, old, List.of(new BatchForm.Line("Bread, large", "10"))));
-        String shown = LocalDate.parse(old).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-        mvc.perform(get("/production")).andExpect(content().string(org.hamcrest.Matchers.not(containsString(shown))));
-        mvc.perform(get("/production").param("from", old).param("to", old))
-                .andExpect(content().string(containsString("Total for " + shown)));
-
-        production.delete(batch.getId());
-        assertEquals(0, new BigDecimal("182").compareTo(maida.getStock()));
     }
 
     @Test
@@ -106,7 +94,7 @@ class ProductionTest {
         production.addMaterial("Atta", "kg");
         Long atta = production.materials().get(0).getId();
         mvc.perform(post("/production/materials/stock").param("date", today).param("materialId", "" + atta)
-                .param("received", "50").param("price", "40")).andExpect(redirectedUrl("/production/materials"));
+                .param("type", "received").param("quantity", "50").param("price", "40")).andExpect(redirectedUrl("/production/materials"));
         production.saveStock(today, Map.of("received|" + atta, "30", "price|" + atta, "44", "wasted|" + atta, "2"));
 
         var report = production.report(LocalDate.now(), LocalDate.now());
@@ -127,17 +115,9 @@ class ProductionTest {
 
     @Test
     @WithMockUser(roles = "OWNER")
-    void aDaysEntryCanBeDeletedUnlessTheMaterialIsUsed() throws Exception {
+    void aDaysEntryCanBeDeleted() throws Exception {
         RawMaterial maida = maida(); // 200 came today
         production.saveStock(today, Map.of("wasted|" + maida.getId(), "5"));
-        recipe(maida);
-        ProductionBatch batch = production.save(form(null, "170")).get(0); // takes 51 kg
-        var refused = assertThrows(InvalidProductionException.class,
-                () -> production.deleteDay(maida.getId(), LocalDate.now()));
-        assertEquals(true, refused.getMessage().contains("First delete this entry on the Daily production tab"));
-        assertEquals(true, refused.getMessage().contains("(Bread, large)"));
-        assertEquals(0, new BigDecimal("144").compareTo(maida.getStock()));
-        production.delete(batch.getId());
 
         mvc.perform(post("/production/materials/day/delete").param("materialId", "" + maida.getId()).param("date", today))
                 .andExpect(content().string(containsString("Delete this entry?")));

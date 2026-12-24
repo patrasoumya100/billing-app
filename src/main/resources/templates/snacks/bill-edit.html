@@ -3,23 +3,24 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Edit Snack Bill | Tribeni Bakery</title>
+  <title th:text="'Edit Snack Bill | ' + ${@brand.name}">Edit Snack Bill | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <main class="page">
   <h1 th:text="|Edit Bill No. ${bill.billNo}|">Edit Bill</h1>
-  <p class="subtitle" th:text="|Paid by ${bill.payment}. Change the quantity or price; 0 removes an item.|">Bill</p>
+  <p class="subtitle" th:text="|Paid by ${bill.payment}. Change the quantity or amount; 0 removes an item.|">Bill</p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
   <form class="card" th:action="@{/snacks/sales/edit/{id}(id=${bill.id})}" method="post">
     <table>
-      <thead><tr><th>Item</th><th>Quantity</th><th>Price (₹)</th></tr></thead>
+      <thead><tr><th>Item</th><th>Price (₹)</th><th>Quantity</th><th>Amount (₹)</th></tr></thead>
       <tbody>
-      <tr th:each="line : ${bill.items}">
+      <tr th:each="line : ${bill.items}" th:attr="data-rate=${line.price.doubleValue() / line.unit.per}">
         <td th:text="${line.name}">Item</td>
-        <td><input type="number" th:name="'quantity|' + ${line.id}" th:value="${line.quantity}" min="0" max="1000" required th:aria-label="|Quantity of ${line.name}|"></td>
-        <td><input type="number" th:name="'price|' + ${line.id}" th:value="${line.price}" min="0" max="100000" step="0.01" required th:aria-label="|Price of ${line.name}|"></td>
+        <td><span th:text="|${line.price}${line.unit.priceSuffix}|">0</span><input type="hidden" th:name="'price|' + ${line.id}" th:value="${line.price}"></td>
+        <td><input type="number" th:name="'quantity|' + ${line.id}" th:value="${line.quantity}" min="0" th:max="${line.unit.measured} ? 1000000 : 1000" required th:aria-label="|Quantity of ${line.name}|"> <small class="hint" th:text="${line.unit.small}"></small></td>
+        <td><input type="number" class="actual-amount" th:name="'amount|' + ${line.id}" th:value="${line.amount}" min="0" max="100000000" step="0.01" th:attr="data-typed=${line.typed} ? 'yes'" th:aria-label="|Amount of ${line.name}|"></td>
       </tr>
       </tbody>
     </table>
@@ -30,5 +31,7 @@
   </form>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/line-amount :: script}"></th:block>
+<th:block th:replace="~{fragments/line-amount :: rows}"></th:block>
 </body>
 </html>

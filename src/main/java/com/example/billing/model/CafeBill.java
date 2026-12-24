@@ -22,9 +22,17 @@ public class CafeBill {
     private String tableName;
     // plain text, so new statuses and payment types need no database change
     private String status = OPEN;
-    private String payment;
+    private String payment; // Cash, UPI, Card or an online partner
+    private String customerName;
+    private String customerPhone;
+    private BigDecimal discountValue; // a percentage or rupees; null for no discount
+    private Boolean discountPercent;
+    @Column(length = 40)
+    private String partnerOrderNo; // the partner's number for an online order
     private Long billNo; // given when the bill is paid
     private LocalDateTime openedAt;
+    private Boolean served; // true once everything ordered has reached the table
+    private LocalDateTime waitingSince; // set when more is ordered after serving
     private LocalDateTime paidAt;
     private LocalDateTime cancelledAt;
 
@@ -40,7 +48,24 @@ public class CafeBill {
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
     public String getPayment() { return payment; }
+    public String getPartnerOrderNo() { return partnerOrderNo; }
+    public void setPartnerOrderNo(String partnerOrderNo) { this.partnerOrderNo = partnerOrderNo; }
+    /** "Paid by Cash", or "Swiggy order 1234". */
+    public String getPaymentText() {
+        return partnerOrderNo != null ? payment + " order " + partnerOrderNo : "Paid by " + payment;
+    }
     public void setPayment(String payment) { this.payment = payment; }
+    public String getCustomerName() { return customerName; }
+    public String getCustomerPhone() { return customerPhone; }
+    public void setCustomer(com.example.billing.dto.BillCustomer customer) {
+        this.customerName = customer.name().isEmpty() ? null : customer.name();
+        this.customerPhone = customer.phone().isEmpty() ? null : customer.phone();
+    }
+    /** Name and phone as far as they were given, or nothing. */
+    public String getCustomerText() {
+        return java.util.stream.Stream.of(customerName, customerPhone).filter(java.util.Objects::nonNull)
+                .collect(java.util.stream.Collectors.joining(", "));
+    }
     public Long getBillNo() { return billNo; }
     public void setBillNo(Long billNo) { this.billNo = billNo; }
     public LocalDateTime getOpenedAt() { return openedAt; }
@@ -64,6 +89,22 @@ public class CafeBill {
     }
 
     /** How many have not gone to the kitchen yet. */
+    /** A table still waiting this many minutes after ordering is shown in red. */
+    public static final int LATE_MINUTES = 20;
+
+    public boolean isServed() { return Boolean.TRUE.equals(served); }
+    public void serve() { served = true; }
+
+    /** More has been ordered: after serving, the wait starts again. */
+    public void ordered(LocalDateTime now) {
+        if (isServed()) {
+            served = false;
+            waitingSince = now;
+        }
+    }
+
+    public LocalDateTime getWaitingFrom() { return waitingSince != null ? waitingSince : openedAt; }
+
     public int getUnsent() {
         return items.stream().mapToInt(CafeBillItem::getUnsent).sum();
     }
@@ -72,7 +113,40 @@ public class CafeBill {
         return items.stream().anyMatch(item -> item.getLastSlip() > 0);
     }
 
-    public BigDecimal getTotal() {
+    public int getItemCount() {
+        return items.stream().mapToInt(CafeBillItem::getQuantity).sum();
+    }
+
+    /** What the items come to, before any discount. */
+    public BigDecimal getSubtotal() {
         return items.stream().map(CafeBillItem::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    public void setDiscount(com.example.billing.dto.Discount discount) {
+        boolean none = discount.value().signum() == 0;
+        this.discountValue = none ? null : discount.value();
+        this.discountPercent = none ? null : discount.percent();
+    }
+
+    /** The discount in rupees. */
+    public BigDecimal getDiscount() {
+        return discountValue == null ? BigDecimal.ZERO
+                : new com.example.billing.dto.Discount(discountValue, discountPercent).on(getSubtotal());
+    }
+
+    /** "10%", when the discount was given as a percentage. */
+    public String getDiscountRate() {
+        return discountValue != null && discountPercent ? discountValue.stripTrailingZeros().toPlainString() + "%" : null;
+    }
+
+    /** What would be paid if the items came to this, keeping the bill's discount. */
+    public BigDecimal totalFor(BigDecimal subtotal) {
+        return discountValue == null ? subtotal
+                : subtotal.subtract(new com.example.billing.dto.Discount(discountValue, discountPercent).on(subtotal));
+    }
+
+    /** What the customer pays. */
+    public BigDecimal getTotal() {
+        return getSubtotal().subtract(getDiscount());
     }
 }

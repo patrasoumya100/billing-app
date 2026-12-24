@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Edit Bill | Tribeni Bakery</title>
+  <title th:text="'Edit Bill | ' + ${@brand.name}">Edit Bill | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
@@ -15,12 +15,13 @@
   <form th:action="@{/edit-order/{id}(id=${order.id})}" method="post">
     <div class="card card-flush">
       <table>
-        <thead><tr><th>Item</th><th>Rate</th><th>Qty</th></tr></thead>
+        <thead><tr><th>Item</th><th>Rate</th><th>Qty</th><th>Amount</th></tr></thead>
         <tbody>
-        <tr th:each="line : ${lines}">
+        <tr th:each="line : ${lines}" th:attr="data-rate=${line.rate()}">
           <td th:text="${line.item()}"></td>
           <td th:text="${line.rate()}"></td>
           <td><input type="number" min="0" step="1" th:value="${line.quantity()}" th:attr="name='q|' + ${line.item()}, aria-label=|Quantity of ${line.item()}|"></td>
+          <td><input type="number" min="0" step="0.01" class="actual-amount" th:value="${line.amount()}" th:attr="name='a|' + ${line.item()}, aria-label=|Amount of ${line.item()}|, data-typed=${line.typed()} ? 'yes'"></td>
         </tr>
         </tbody>
       </table>
@@ -36,5 +37,7 @@
   </form>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/line-amount :: script}"></th:block>
+<th:block th:replace="~{fragments/line-amount :: rows}"></th:block>
 </body>
 </html>

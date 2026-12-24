@@ -33,7 +33,11 @@ public class BillCorrectionService {
     }
 
     /** A line of the edit page: every item in the price list, with what the bill has of it. */
-    public record Line(String item, BigDecimal rate, int quantity) {
+    public record Line(String item, BigDecimal rate, int quantity, BigDecimal amount) {
+        /** Whether the bill charged something other than price x quantity. */
+        public boolean typed() {
+            return quantity > 0 && amount.compareTo(rate.multiply(BigDecimal.valueOf(quantity))) != 0;
+        }
     }
 
     @Transactional(readOnly = true)
@@ -41,7 +45,7 @@ public class BillCorrectionService {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new InvalidOrderException("That bill no longer exists."));
         if (order.getTotalItems() == 0) {
-            throw new InvalidOrderException("A balance entry cannot be changed here. Use Opening Balance.");
+            throw new InvalidOrderException("A balance entry cannot be changed here. Change it under Setup, Customers.");
         }
         order.getItems().size(); // load the items while the session is open
         return order;
@@ -53,23 +57,30 @@ public class BillCorrectionService {
         Map<String, BigDecimal> rates = new LinkedHashMap<>();
         particularRepository.findAll().forEach(p -> rates.put(p.getName(), p.getAmount()));
         Map<String, Integer> quantities = new HashMap<>();
+        Map<String, BigDecimal> amounts = new HashMap<>();
         for (OrderItem item : order.getItems()) {
+            amounts.merge(item.getParticular(), item.getActualAmount(), BigDecimal::add);
             rates.put(item.getParticular(), item.getAmount()); // the price it was billed at
             quantities.merge(item.getParticular(), item.getQuantity(), Integer::sum);
         }
         return rates.entrySet().stream()
-                .map(e -> new Line(e.getKey(), e.getValue(), quantities.getOrDefault(e.getKey(), 0)))
+                .map(e -> new Line(e.getKey(), e.getValue(), quantities.getOrDefault(e.getKey(), 0),
+                        amounts.getOrDefault(e.getKey(), BigDecimal.ZERO)))
                 .toList();
     }
 
-    /** Replaces the quantities and the amount paid. Invoice number, date and customer stay. */
+    /**
+     * Replaces the quantities and the amount paid. Invoice number, date and customer stay. An item in
+     * {@code amounts} is charged that; the others price x quantity.
+     */
     @Transactional
-    public void edit(Long id, Map<String, Integer> quantities, BigDecimal paid) {
+    public void edit(Long id, Map<String, Integer> quantities, Map<String, BigDecimal> amounts, BigDecimal paid) {
         if (paid == null || paid.signum() < 0) {
             throw new InvalidOrderException("Paid amount cannot be negative.");
         }
         List<Line> lines = lines(id).stream()
-                .map(line -> new Line(line.item(), line.rate(), quantities.getOrDefault(line.item(), 0)))
+                .map(line -> new Line(line.item(), line.rate(), quantities.getOrDefault(line.item(), 0),
+                        amounts.get(line.item())))
                 .filter(line -> line.quantity() > 0)
                 .toList();
         if (lines.isEmpty()) {
@@ -90,7 +101,7 @@ public class BillCorrectionService {
             item.setParticular(line.item());
             item.setQuantity(line.quantity());
             item.setAmount(line.rate());
-            item.setActualAmount(item.getTotal());
+            item.setActualAmount(OrderService.lineAmount(line.amount(), item.getTotal()));
             item.setPendingQty(pending.getOrDefault(line.item(), 0));
             order.getItems().add(item);
             dailyOrderService.deductBilled(order.getName(), line.item(), order.getDate(), line.quantity());

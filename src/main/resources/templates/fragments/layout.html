@@ -2,9 +2,9 @@
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
 <body>
 <header class="topbar" th:fragment="topbar">
-  <a class="brand" th:href="@{/}"><img th:src="@{/images/triveni_logo.jpg}" alt=""><span th:text="${section == 'Café' or section == 'Snacks'} ? 'TRIBENI SNACKS' : 'TRIBENI BAKERY'">TRIBENI BAKERY</span></a>
+  <a class="brand" th:href="@{/}"><img th:if="${@brand.logo != null}" th:src="@{${@brand.logo}}" alt=""><span th:text="${@brand.header(section)}">SHOP BILLING</span></a>
   <nav class="sections" th:if="${sections != null and sections.size() > 1}">
-    <a th:each="part : ${sections}" th:href="@{${part.value[0].page}}" th:text="${part.key}" th:classappend="${part.key == section} ? 'active'">Factory</a>
+    <a th:each="part : ${sections}" th:href="@{${part.value[0].page}}" th:text="${@brand.section(part.key)}" th:classappend="${part.key == section} ? 'active'">Factory</a>
   </nav>
   <nav class="nav">
     <th:block th:if="${sections != null}">
@@ -14,6 +14,6 @@
     <form th:action="@{/logout}" method="post"><button type="submit" class="btn btn-secondary">Logout</button></form>
   </nav>
 </header>
-<footer th:fragment="footer">Copyright &copy; 2026 <a href="mailto:patrasoumya100@gmail.com?subject=Tribeni%20Bakery%20software" title="Email support"><strong>Soumya Software Solutions</strong></a></footer>
+<footer th:fragment="footer">Copyright &copy; 2026 <a th:href="|mailto:patrasoumya100@gmail.com?subject=${@brand.mailSubject}|" title="Email support"><strong>Soumya Software Solutions</strong></a></footer>
 </body>
 </html>

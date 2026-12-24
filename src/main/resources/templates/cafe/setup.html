@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Setup | Tribeni Bakery</title>
+  <title th:text="'Setup | ' + ${@brand.name}">Setup | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
@@ -17,10 +17,15 @@
   <div class="card">
     <h2>Bill details</h2>
     <form th:action="@{/cafe/setup/details}" method="post">
-      <div class="field"><label for="companyName">Company name</label><input type="text" id="companyName" name="companyName" maxlength="100" th:value="${setting.companyName}" placeholder="TRIBENI BAKERY CAFÉ"></div>
+      <div class="field"><label for="companyName">Company name</label><input type="text" id="companyName" name="companyName" maxlength="100" th:value="${setting.companyName}" th:placeholder="${@brand.heading + ' ' + #strings.toUpperCase(@brand.section('Café'))}"></div>
       <div class="field"><label for="gstin">GSTIN</label><input type="text" id="gstin" name="gstin" maxlength="15" th:value="${setting.gstin}"></div>
       <div class="field"><label for="address">Address</label><input type="text" id="address" name="address" maxlength="200" th:value="${setting.address}"></div>
       <div class="field"><label for="phone">Phone</label><input type="text" id="phone" name="phone" maxlength="30" th:value="${setting.phone}"></div>
+      <fieldset class="field" style="border: 0; padding: 0; margin-left: 0; margin-right: 0;">
+        <legend>Bill heading</legend>
+        <label style="display: flex; gap: 8px; align-items: center;"><input type="radio" name="billOfSupply" value="false" th:checked="${!setting.billOfSupply}" style="width: auto;"> <span>Tax Invoice (shows the GST split)</span></label>
+        <label style="display: flex; gap: 8px; align-items: center;"><input type="radio" name="billOfSupply" value="true" th:checked="${setting.billOfSupply}" style="width: auto;"> <span>Bill of Supply (no GST lines, for example under the composition scheme)</span></label>
+      </fieldset>
       <button type="submit" class="btn">Save details</button>
     </form>
   </div>
@@ -45,6 +50,22 @@
       <div><label for="name">New table</label><input type="text" id="name" name="name" maxlength="20" placeholder="e.g. T11" required></div>
       <button type="submit" class="btn">Add table</button>
     </form>
+  </div>
+
+  <div class="card">
+    <h2>Online partners</h2>
+    <p class="hint">Tick those you take orders from. They appear on billing, under the payment buttons.</p>
+    <form th:action="@{/cafe/setup/partners}" method="post">
+      <label th:each="name : ${setting.allPartners}" style="display: flex; gap: 8px; align-items: center;">
+        <input type="checkbox" name="partner" th:value="${name}" th:checked="${setting.partners.contains(name)}" style="width: auto;">
+        <span th:text="${name}">Swiggy</span></label>
+      <div class="add-partner">
+        <input type="text" name="name" form="addPartner" maxlength="30" placeholder="New partner name" aria-label="New partner name" autocomplete="off" required>
+        <button type="submit" class="btn btn-secondary" form="addPartner">Add</button>
+      </div>
+      <button type="submit" class="btn">Save partners</button>
+    </form>
+    <form id="addPartner" th:action="@{/cafe/setup/partners/add}" method="post"></form>
   </div>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>

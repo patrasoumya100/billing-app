@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Clean Up | Tribeni Bakery</title>
+  <title th:text="'Clean Up | ' + ${@brand.name}">Clean Up | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
     .choice { display: flex; gap: 8px; align-items: baseline; font-weight: 400; color: inherit; font-size: 15px; margin-bottom: 8px; }
@@ -40,18 +40,18 @@
       <input type="hidden" name="endDate" th:value="${preview.endDate()}">
 
       <h3>What should be deleted?</h3>
-      <p class="hint">Tick only what you want to delete. Customer list, price list, café menu, tables, snacks items and users are never deleted.</p>
-      <th:block th:each="group : ${ {'Factory', 'Café', 'Snacks'} }">
-        <h4 th:text="${group}">Section</h4>
+      <p class="hint">Tick only what you want to delete. Customers, items, café menu, tables, snacks items and users are never deleted.</p>
+      <th:block th:each="group : ${groups}">
+        <h4 th:text="${@brand.section(group)}">Section</h4>
         <th:block th:each="entry : ${preview.records()}">
-          <label class="choice" th:if="${entry.key.group == group}">
+          <label class="choice" th:if="${entry.key.group == group and areaNames.contains(entry.key.name())}">
             <input type="checkbox" name="areas" th:value="${entry.key.name()}" th:id="|area-${entry.key.name()}|">
-            <span><strong th:text="${entry.key.label}">Area</strong>:
+            <span><strong th:text="${@brand.rename(entry.key.label)}">Area</strong>:
               <span th:text="|${entry.value} records|">0 records</span><th:block
                   th:if="${entry.key.name() == 'BILLS'}" th:text="|, sales ₹ ${preview.totalAmount()}|"></th:block><th:block
                   th:if="${entry.key.name() == 'CAFE_BILLS'}" th:text="|, sales ₹ ${preview.cafeAmount()}|"></th:block><th:block
                   th:if="${entry.key.name() == 'SNACK_BILLS'}" th:text="|, sales ₹ ${preview.snackAmount()}|"></th:block>
-              <small th:text="${entry.key.description}">What it covers</small></span>
+              <small th:text="${@brand.rename(entry.key.description)}">What it covers</small></span>
           </label>
         </th:block>
       </th:block>

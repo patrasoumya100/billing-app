@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Stock Report | Tribeni Bakery</title>
+  <title th:text="'Stock Report | ' + ${@brand.name}">Stock Report | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
     .pick { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
@@ -51,14 +51,14 @@
         <thead><tr><th>Item</th><th>At start</th><th>Received</th><th>Sold</th><th>Wasted</th><th>In stock at end</th></tr></thead>
         <tbody>
         <tr th:each="row : ${report.items()}">
-          <td th:text="${row.item()}">Cake</td><td th:text="${row.opening()}">0</td><td th:text="${row.received()}">0</td>
-          <td th:text="${row.sold()}">0</td><td th:text="${row.wasted()}">0</td><td><strong th:text="${row.closing()}">0</strong></td>
+          <td th:text="${row.item()}">Cake</td><td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.opening()) : row.opening()}">0</td><td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.received()) : row.received()}">0</td>
+          <td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.sold()) : row.sold()}">0</td><td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.wasted()) : row.wasted()}">0</td><td><strong th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.closing()) : row.closing()}">0</strong></td>
         </tr>
         </tbody>
-        <tfoot th:with="row=${report.total()}">
+        <tfoot th:with="row=${report.total()}" th:unless="${units != null and !units.values().?[measured].isEmpty()}">
         <tr>
-          <td>Total</td><td th:text="${row.opening()}">0</td><td th:text="${row.received()}">0</td>
-          <td th:text="${row.sold()}">0</td><td th:text="${row.wasted()}">0</td><td th:text="${row.closing()}">0</td>
+          <td>Total</td><td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.opening()) : row.opening()}">0</td><td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.received()) : row.received()}">0</td>
+          <td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.sold()) : row.sold()}">0</td><td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.wasted()) : row.wasted()}">0</td><td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.closing()) : row.closing()}">0</td>
         </tr>
         </tfoot>
       </table>
@@ -72,8 +72,8 @@
           <tbody>
           <tr th:each="row : ${report.days()}">
             <td th:text="${#temporals.format(row.date(), 'dd/MM/yyyy')}">Date</td><td th:text="${row.item()}">Cake</td>
-            <td th:text="${row.received()}">0</td><td th:text="${row.sold()}">0</td><td th:text="${row.wasted()}">0</td>
-            <td th:text="${row.closing()}">0</td>
+            <td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.received()) : row.received()}">0</td><td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.sold()) : row.sold()}">0</td><td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.wasted()) : row.wasted()}">0</td>
+            <td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.closing()) : row.closing()}">0</td>
           </tr>
           </tbody>
         </table>

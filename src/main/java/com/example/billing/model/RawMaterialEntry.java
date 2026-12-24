@@ -5,7 +5,7 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/** Raw material that arrived, was used in production, was spoiled, or was missing at a count. */
+/** Raw material that was received, issued (USED) or wasted. */
 @Entity
 @Table(name = "raw_material_entry")
 public class RawMaterialEntry {
@@ -43,6 +43,7 @@ public class RawMaterialEntry {
     }
 
     public BigDecimal getPrice() { return price; }
+    public Long getBatchId() { return batchId; }
     public Long getMaterialId() { return materialId; }
     public String getType() { return type; }
     public BigDecimal getQuantity() { return quantity; }

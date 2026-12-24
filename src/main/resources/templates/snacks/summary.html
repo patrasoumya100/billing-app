@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sales | Tribeni Bakery</title>
+  <title th:text="'Sales | ' + ${@brand.name}">Sales | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
@@ -24,14 +24,15 @@
   <th:block th:if="${sales != null}">
     <div class="seats figures">
       <div class="seat"><span>Sales</span><strong th:text="|₹${sales.total()}|">₹0</strong><small th:text="|${sales.bills()} bills|">0 bills</small></div>
-      <div class="seat" th:each="way : ${sales.byPayment()}"><span th:text="${way.key}">Cash</span><strong th:text="|₹${way.value}|">₹0</strong></div>
+      <div class="seat" th:each="way : ${sales.byPayment()}"><span th:text="${way.key}">Cash</span><strong th:text="|₹${way.value}|">₹0</strong><small th:unless="${way.key == 'Cash' or way.key == 'UPI' or way.key == 'Card'}">to be received</small></div>
     </div>
+    <p th:if="${sales.discounts().signum() > 0}" th:text="|Discounts given: ₹${sales.discounts()}. Item amounts below are before discount.|">Discounts</p>
     <p th:if="${sales.cancelled() > 0}" th:text="|Cancelled bills: ${sales.cancelled()}|">Cancelled</p>
     <div class="card card-flush" th:unless="${sales.items().isEmpty()}">
       <table>
         <thead><tr><th>Item</th><th>Quantity</th><th>Amount (₹)</th></tr></thead>
         <tbody>
-        <tr th:each="item : ${sales.items()}"><td th:text="${item.name()}">Item</td><td th:text="${item.quantity()}">0</td><td th:text="${item.amount()}">0</td></tr>
+        <tr th:each="item : ${sales.items()}"><td th:text="${item.name()}">Item</td><td th:text="${units[item.name()] != null ? units[item.name()].show(item.quantity()) : item.quantity()}">0</td><td th:text="${item.amount()}">0</td></tr>
         </tbody>
       </table>
     </div>

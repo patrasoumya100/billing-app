@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
-    <title>Billing - Tribeni Bakery</title>
+    <title th:text="'Billing - ' + ${@brand.name}">Billing - Shop Billing</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <!-- Screen only: the printer must never receive the shared styles -->
     <link rel="stylesheet" th:href="@{/css/app.css}" media="screen">
@@ -107,7 +107,7 @@
 
     <table>
         <tr>
-            <th>Particular</th>
+            <th>Item</th>
             <th>Qty</th>
             <th>Amount</th>
             <th class="no-print">Pending</th>
@@ -125,9 +125,9 @@
                        style="width: 60px; text-align: right;" />
             </td>
             <td>
-                <input th:name="'items[' + ${iterStat.index} + '].actualAmount'"
-                       class="actual-amount" type="text" readonly
-                       style="width: 80px; background-color: #f0f0f0; text-align: right;" />
+                <input th:name="'items[' + ${iterStat.index} + '].customAmount'"
+                       class="actual-amount" type="number" min="0" step="0.01" aria-label="Amount"
+                       style="width: 80px; text-align: right;" />
             </td>
             <td class="no-print" style="text-align: right;" th:text="${pending.getOrDefault(particular.name, 0)}">0</td>
         </tr>
@@ -139,7 +139,7 @@
     </div>
     <div style="display: flex; gap: 2rem; align-items: center;">
         <p style="margin: 0;"><strong>
-            Old Due: <span id="oldDueDisplay" th:text="*{oldDue}">0.0</span>
+            Balance due: <span id="oldDueDisplay" th:text="*{oldDue}">0.0</span>
             <input type="hidden" th:field="*{oldDue}"/>
         </strong></p>
 
@@ -172,6 +172,7 @@
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 
+<th:block th:replace="~{fragments/line-amount :: script}"></th:block>
 <script>
 window.addEventListener('DOMContentLoaded', () => {
 
@@ -207,9 +208,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
             const qty = parseInt(qtyInput.value) || 0;
             const rate = parseFloat(rateInput.value) || 0;
-            const actualAmt = qty * rate;
-
-            actualAmtInput.value = actualAmt.toFixed(2);
+            const actualAmt = lineAmount(actualAmtInput, qty, rate);
 
             totalItems += qty;
             totalAmount += actualAmt;
@@ -235,6 +234,14 @@ window.addEventListener('DOMContentLoaded', () => {
         document.getElementById('amountInWords').textContent = inWords;
     }
 
+    // the amount follows the quantity until someone types their own
+    document.querySelectorAll('input.quantity-input').forEach((qtyInput, index) => {
+        const amount = document.querySelectorAll('.actual-amount')[index];
+        qtyInput.addEventListener('input', () => { delete amount.dataset.typed; updateTotals(); });
+        amount.addEventListener('input', () => { markTyped(amount); updateTotals(); });
+        amount.addEventListener('blur', updateTotals); // fills an emptied box again
+    });
+
     // Attach event listeners to all rendered inputs
     document.querySelectorAll('input[name$=".quantity"], input[name$=".amount"]').forEach(input => {
         input.addEventListener('input', updateTotals);
@@ -254,7 +261,10 @@ window.addEventListener('DOMContentLoaded', () => {
 
     // one click, one bill
     const form = document.querySelector('form[action$="/submit"]');
-    form.addEventListener('submit', () => form.querySelector('button[type="submit"]').disabled = true);
+    form.addEventListener('submit', () => {
+        form.querySelector('button[type="submit"]').disabled = true;
+        sendTypedAmountsOnly(form);
+    });
     // coming back with the browser's Back button must not offer the billed quantities again
     window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });
 

@@ -3,8 +3,11 @@ package com.example.billing.service;
 import com.example.billing.model.AppRole;
 import com.example.billing.model.AppUser;
 import com.example.billing.model.Screen;
+import com.example.billing.dto.MenuChoice;
+import java.util.stream.Collectors;
 import com.example.billing.repository.AppRoleRepository;
 import com.example.billing.repository.AppUserRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -22,22 +25,48 @@ import java.util.*;
 public class AccessService implements UserDetailsService, ApplicationRunner {
 
     private static final String OWNER_NAME = "owner";
-    private static final String OWNER_FIRST_PASSWORD = "Dubai@123";
+    private static final int SHORTEST_PASSWORD = 6;
 
     private final AppUserRepository userRepository;
     private final AppRoleRepository roleRepository;
+    private final String presetPassword;
 
-    public AccessService(AppUserRepository userRepository, AppRoleRepository roleRepository) {
+    public AccessService(AppUserRepository userRepository, AppRoleRepository roleRepository,
+                         @Value("${app.owner-password:}") String presetPassword) {
+        this.presetPassword = presetPassword;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
     }
 
-    /** Creates the owner login on the first start; a changed password is left alone afterwards. */
+    /**
+     * A new installation has no owner login until its password is chosen on screen. Tests set one in
+     * advance with app.owner-password.
+     */
     @Override
     public void run(ApplicationArguments args) {
-        if (!userRepository.existsByOwnerTrue()) {
-            userRepository.save(new AppUser(OWNER_NAME, OWNER_FIRST_PASSWORD, true, null));
+        if (!hasOwner() && !presetPassword.isBlank()) {
+            userRepository.save(new AppUser(OWNER_NAME, presetPassword, true, null));
         }
+    }
+
+    public boolean hasOwner() {
+        return userRepository.existsByOwnerTrue();
+    }
+
+    /** The first owner login of a new installation. */
+    @Transactional
+    public void createOwner(String password, String again) {
+        String chosen = required(password, "Give a password.");
+        if (chosen.length() < SHORTEST_PASSWORD) {
+            throw new InvalidAccessException("Use at least " + SHORTEST_PASSWORD + " characters.");
+        }
+        if (again == null || !chosen.equals(again.trim())) {
+            throw new InvalidAccessException("The two passwords are not the same.");
+        }
+        if (hasOwner()) {
+            throw new InvalidAccessException("The owner password is already set.");
+        }
+        userRepository.save(new AppUser(OWNER_NAME, chosen, true, null));
     }
 
     @Override
@@ -61,6 +90,22 @@ public class AccessService implements UserDetailsService, ApplicationRunner {
 
     public List<AppUser> users() {
         return userRepository.findAll();
+    }
+
+    /** The shop's screens as its menus show them; a role is given whole menus. */
+    public static List<MenuChoice> menus(Collection<Screen> available) {
+        return available.stream()
+                .collect(Collectors.groupingBy(s -> List.of(s.getSection(), s.getMenuLabel()),
+                        LinkedHashMap::new, Collectors.toList()))
+                .entrySet().stream()
+                .map(e -> new MenuChoice(e.getKey().get(0), e.getKey().get(1), e.getValue()))
+                .toList();
+    }
+
+    /** The chosen screens and the rest of their menus. */
+    public static List<Screen> wholeMenus(Collection<Screen> chosen, Collection<Screen> available) {
+        return menus(available).stream().filter(menu -> menu.tickedFor(chosen))
+                .flatMap(menu -> menu.screens().stream()).toList();
     }
 
     /** Creates a role (id null) or changes its name and screens. */

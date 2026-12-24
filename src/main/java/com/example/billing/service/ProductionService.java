@@ -1,7 +1,5 @@
 package com.example.billing.service;
 
-import com.example.billing.dto.BatchForm;
-import com.example.billing.dto.ProductionDay;
 import com.example.billing.dto.ProductionReport;
 import com.example.billing.dto.RecipeForm;
 import com.example.billing.dto.StockDay;
@@ -10,25 +8,24 @@ import com.example.billing.repository.ProductionBatchRepository;
 import com.example.billing.repository.RawMaterialEntryRepository;
 import com.example.billing.repository.RawMaterialRepository;
 import com.example.billing.repository.RecipeRepository;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.*;
-import java.util.stream.Collectors;
 
-/** Raw material stock, recipes, and production: the pieces made take their recipe's material from stock. */
+/**
+ * Raw material stock and recipes. Stock changes only by what is entered as received, issued or wasted.
+ * Production saved by earlier versions is kept for the download and Clean Up.
+ */
 @Service
 @Transactional
 public class ProductionService {
 
     public static final List<String> UNITS = List.of("kg", "g", "litre", "ml", "packet", "bag", "piece");
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final BigDecimal MOST = new BigDecimal("1000000");
 
     private final RawMaterialRepository materialRepository;
@@ -84,15 +81,16 @@ public class ProductionService {
         materialRepository.deleteById(id);
     }
 
-    /** Records what arrived or was spoiled. The fields are "received|id", "wasted|id" and "price|id". */
+    /** Records what arrived, was issued or was wasted. The fields are "received|id", "issued|id", "wasted|id" and "price|id". */
     public void saveStock(String date, Map<String, String> fields) {
         LocalDate day = date(date);
         for (RawMaterial material : materials()) {
             BigDecimal received = quantity(fields.get("received|" + material.getId()), material.getName());
+            BigDecimal issued = quantity(fields.get("issued|" + material.getId()), material.getName());
             BigDecimal wasted = quantity(fields.get("wasted|" + material.getId()), material.getName());
-            BigDecimal stock = material.getStock().add(received).subtract(wasted);
+            BigDecimal stock = material.getStock().add(received).subtract(issued).subtract(wasted);
             if (stock.signum() < 0) {
-                throw new InvalidProductionException("There is not that much " + material.getName() + " to waste.");
+                throw new InvalidProductionException("There is not that much " + material.getName() + " in stock.");
             }
             material.setStock(stock);
             BigDecimal price = price(fields.get("price|" + material.getId()), material.getName());
@@ -100,14 +98,9 @@ public class ProductionService {
                 material.setPrice(price); // before recording, so these entries carry it
             }
             record(material, RawMaterialEntry.RECEIVED, received, day, null);
+            record(material, RawMaterialEntry.USED, issued, day, null);
             record(material, RawMaterialEntry.WASTED, wasted, day, null);
         }
-    }
-
-    @Transactional(readOnly = true)
-    public ProductionBatch batch(Long id) {
-        return batchRepository.findById(id)
-                .orElseThrow(() -> new InvalidProductionException("That batch is no longer there."));
     }
 
     @Transactional(readOnly = true)
@@ -130,7 +123,7 @@ public class ProductionService {
     /** Saves a product's recipe, replacing the one it had. */
     public void saveRecipe(RecipeForm form) {
         if (blank(form.product())) {
-            throw new InvalidProductionException("Choose the product.");
+            throw new InvalidProductionException("Choose the item.");
         }
         String product = form.product().trim();
         int pieces = count(form.pieces(), product);
@@ -169,95 +162,6 @@ public class ProductionService {
         recipeRepository.deleteById(id);
     }
 
-    /**
-     * Saves the units made, one entry for each product, taking from stock what the recipes need. Editing
-     * replaces the entry with that id.
-     */
-    public List<ProductionBatch> save(BatchForm form) {
-        ProductionBatch edited = form.id() == null ? null : batch(form.id());
-        LocalDate day = date(form.date());
-        if (edited != null) {
-            giveBack(edited.getId());
-        }
-
-        List<BatchOutput> outputs = new ArrayList<>();
-        List<Map<Long, BigDecimal>> needs = new ArrayList<>();
-        Map<Long, BigDecimal> total = new LinkedHashMap<>();
-        for (BatchForm.Line row : form.lines()) {
-            if (blank(row.product()) && blank(row.pieces())) {
-                continue;
-            }
-            if (blank(row.product())) {
-                throw new InvalidProductionException("Choose the product for each line.");
-            }
-            String product = row.product().trim();
-            int units = count(row.pieces(), product);
-            if (units == 0) {
-                throw new InvalidProductionException("Enter how many " + product + " were made.");
-            }
-            Recipe recipe = recipeRepository.findByProduct(product).orElseThrow(() ->
-                    new InvalidProductionException("Save a recipe for " + product + " first."));
-            Map<Long, BigDecimal> need = new LinkedHashMap<>();
-            recipe.getMaterials().forEach(line -> need.put(line.getMaterialId(),
-                    line.getQuantity().multiply(BigDecimal.valueOf(units))
-                            .divide(BigDecimal.valueOf(recipe.getPieces()), 3, RoundingMode.HALF_UP)));
-            need.forEach((id, quantity) -> total.merge(id, quantity, BigDecimal::add));
-            outputs.add(new BatchOutput(product, units));
-            needs.add(need);
-        }
-        if (outputs.isEmpty()) {
-            throw new InvalidProductionException("Enter how many units were made.");
-        }
-        // before anything is written, so a refused entry leaves nothing behind
-        total.forEach((id, quantity) -> {
-            RawMaterial material = materialRepository.findById(id).orElseThrow();
-            if (quantity.compareTo(material.getStock()) > 0) {
-                throw new InvalidProductionException("This needs " + plain(quantity) + " " + material.getUnit() + " of "
-                        + material.getName() + " but only " + plain(material.getStock())
-                        + " is in stock. Enter what arrived under Raw material stock.");
-            }
-        });
-
-        List<ProductionBatch> saved = new ArrayList<>();
-        for (int i = 0; i < outputs.size(); i++) {
-            ProductionBatch batch = i == 0 && edited != null ? edited : new ProductionBatch();
-            batch.setBatchDate(day);
-            batch.getMaterials().clear();
-            batch.getOutputs().clear();
-            batch.getOutputs().add(outputs.get(i));
-            ProductionBatch stored = batchRepository.save(batch);
-            needs.get(i).forEach((id, quantity) -> {
-                RawMaterial material = materialRepository.findById(id).orElseThrow();
-                material.setStock(material.getStock().subtract(quantity));
-                record(material, RawMaterialEntry.USED, quantity, day, stored.getId());
-                stored.getMaterials().add(new BatchMaterial(material, quantity));
-            });
-            saved.add(stored);
-        }
-        return saved;
-    }
-
-    /** The production of a period, day by day, newest first. */
-    @Transactional(readOnly = true)
-    public List<ProductionDay> productionDays(LocalDate from, LocalDate to) {
-        Map<LocalDate, List<ProductionBatch>> dates = new LinkedHashMap<>();
-        batches(from, to).forEach(batch ->
-                dates.computeIfAbsent(batch.getBatchDate(), date -> new ArrayList<>()).add(batch));
-        return dates.entrySet().stream().map(entry -> {
-            Map<Long, BigDecimal> totals = new HashMap<>();
-            entry.getValue().forEach(batch -> batch.getMaterials().forEach(line ->
-                    totals.merge(line.getMaterialId(), line.getQuantity(), BigDecimal::add)));
-            return new ProductionDay(entry.getKey(), entry.getValue(), totals);
-        }).toList();
-    }
-
-    /** Deletes a batch entered by mistake; its raw material goes back into stock. */
-    public void delete(Long id) {
-        ProductionBatch batch = batch(id);
-        giveBack(id);
-        batchRepository.delete(batch);
-    }
-
     @Transactional(readOnly = true)
     public ProductionReport report(LocalDate from, LocalDate to) {
         Map<Long, List<RawMaterialEntry>> entries = new HashMap<>();
@@ -292,7 +196,7 @@ public class ProductionService {
         return new ProductionReport(materials, batches(from, to));
     }
 
-    /** What came and what was spoiled, material by material for each day, newest first. */
+    /** What was received, issued and wasted, material by material for each day, newest first. */
     @Transactional(readOnly = true)
     public List<StockDay> days(LocalDate from, LocalDate to) {
         Map<Long, RawMaterial> materials = new HashMap<>();
@@ -300,8 +204,10 @@ public class ProductionService {
         Map<String, StockDay> days = new HashMap<>();
         for (RawMaterialEntry entry : entryRepository.findByEntryDateBetween(from, to)) {
             boolean came = entry.getType().equals(RawMaterialEntry.RECEIVED);
+            boolean issued = entry.getType().equals(RawMaterialEntry.USED);
+            boolean wasted = entry.getType().equals(RawMaterialEntry.WASTED);
             RawMaterial material = materials.get(entry.getMaterialId());
-            if (material == null || !came && !entry.getType().equals(RawMaterialEntry.WASTED)) {
+            if (material == null || !came && !issued && !wasted) {
                 continue;
             }
             BigDecimal quantity = entry.getQuantity();
@@ -310,9 +216,10 @@ public class ProductionService {
                             material.getId(), material.getName(), material.getUnit(),
                             came ? quantity : BigDecimal.ZERO,
                             came && price != null ? value(quantity, price) : null,
-                            came ? BigDecimal.ZERO : quantity),
+                            issued ? quantity : BigDecimal.ZERO,
+                            wasted ? quantity : BigDecimal.ZERO),
                     (a, b) -> new StockDay(a.date(), a.materialId(), a.material(), a.unit(), a.came().add(b.came()),
-                            sum(a.cost(), b.cost()), a.spoiled().add(b.spoiled())));
+                            sum(a.cost(), b.cost()), a.issued().add(b.issued()), a.spoiled().add(b.spoiled())));
         }
         return days.values().stream()
                 .sorted(Comparator.comparing(StockDay::date).reversed()
@@ -327,46 +234,23 @@ public class ProductionService {
                 .orElseThrow(() -> new InvalidProductionException("That entry is no longer there."));
     }
 
-    /** Takes back a day's entry made by mistake: what came leaves the stock and what was spoiled returns. */
+    /** Takes back a day's entry made by mistake: what came leaves the stock, the rest returns to it. */
     public void deleteDay(Long materialId, LocalDate date) {
         StockDay day = day(materialId, date);
         RawMaterial material = materialRepository.findById(materialId).orElseThrow();
-        BigDecimal stock = material.getStock().subtract(day.came()).add(day.spoiled());
+        BigDecimal stock = material.getStock().subtract(day.came()).add(day.issued()).add(day.spoiled());
         if (stock.signum() < 0) {
-            throw new InvalidProductionException(usedUp(material, stock.negate()));
+            throw new InvalidProductionException("Some of that " + material.getName()
+                    + " has already been issued or wasted on another day. Delete that entry first.");
         }
         material.setStock(stock);
         entryRepository.deleteAll(entryRepository.findByEntryDateBetween(date, date).stream()
                 .filter(entry -> entry.getMaterialId().equals(materialId)
-                        && (entry.getType().equals(RawMaterialEntry.RECEIVED)
-                        || entry.getType().equals(RawMaterialEntry.WASTED)))
+                        && !entry.getType().equals(RawMaterialEntry.CARRIED))
                 .toList());
     }
 
-    /** Why a day's entry cannot go: names the newest production entries that would give back enough of the material. */
-    private String usedUp(RawMaterial material, BigDecimal shortBy) {
-        List<String> named = new ArrayList<>();
-        BigDecimal back = BigDecimal.ZERO;
-        for (ProductionBatch batch : batchRepository.findAll(Sort.by(Sort.Direction.DESC, "batchDate", "id"))) {
-            BigDecimal used = batch.getMaterials().stream()
-                    .filter(line -> line.getMaterialId().equals(material.getId()))
-                    .map(BatchMaterial::getQuantity).reduce(BigDecimal.ZERO, BigDecimal::add);
-            if (used.signum() > 0 && back.compareTo(shortBy) < 0) {
-                back = back.add(used);
-                named.add(batch.getBatchDate().format(DAY) + " ("
-                        + batch.getOutputs().stream().map(BatchOutput::getProduct).collect(Collectors.joining(", "))
-                        + ")");
-            }
-        }
-        if (named.isEmpty()) {
-            return "Some of that " + material.getName() + " has already gone from stock as spoiled on another day.";
-        }
-        return "Some of that " + material.getName() + " is already used. First delete "
-                + (named.size() == 1 ? "this entry" : "these entries") + " on the Daily production tab: "
-                + String.join("; ", named) + ".";
-    }
-
-    /** The stock history of a period, as it was entered or taken by production. */
+    /** The stock history of a period. */
     @Transactional(readOnly = true)
     public List<RawMaterialEntry> history(LocalDate from, LocalDate to) {
         return entryRepository.findByEntryDateBetween(from, to).stream()
@@ -375,11 +259,11 @@ public class ProductionService {
                 .toList();
     }
 
-    /** How many records clean up would delete: production entries, purchases and spoiled quantities. */
+    /** How many records clean up would delete: saved production and what was entered in stock. */
     @Transactional(readOnly = true)
     public int recordsBetween(LocalDate from, LocalDate to) {
         return batches(from, to).size() + (int) history(from, to).stream()
-                .filter(entry -> !entry.getType().equals(RawMaterialEntry.USED)).count();
+                .filter(entry -> entry.getBatchId() == null).count();
     }
 
     /**
@@ -512,9 +396,6 @@ public class ProductionService {
         throw new InvalidProductionException("Enter a whole number for " + product + ".");
     }
 
-    private static String plain(BigDecimal value) {
-        return value.stripTrailingZeros().toPlainString();
-    }
 
     private static boolean blank(String value) {
         return value == null || value.isBlank();

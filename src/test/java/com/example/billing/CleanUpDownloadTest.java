@@ -1,9 +1,11 @@
 package com.example.billing;
 
-import com.example.billing.dto.BatchForm;
 import com.example.billing.dto.CleanUpArea;
-import com.example.billing.dto.RecipeForm;
+import com.example.billing.model.BatchMaterial;
+import com.example.billing.model.BatchOutput;
+import com.example.billing.model.ProductionBatch;
 import com.example.billing.model.RawMaterial;
+import com.example.billing.repository.ProductionBatchRepository;
 import com.example.billing.service.CleanUpService;
 import com.example.billing.service.ProductionService;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -19,7 +21,6 @@ import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.EnumSet;
-import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -38,6 +39,8 @@ class CleanUpDownloadTest {
     private ProductionService production;
     @Autowired
     private CleanUpService cleanUp;
+    @Autowired
+    private ProductionBatchRepository batches;
 
     @Test
     @WithMockUser(roles = "OWNER")
@@ -46,8 +49,13 @@ class CleanUpDownloadTest {
         production.addMaterial("Atta", "kg");
         RawMaterial atta = production.materials().get(0);
         production.saveStock(today.toString(), Map.of("received|" + atta.getId(), "50", "price|" + atta.getId(), "40"));
-        production.saveRecipe(new RecipeForm("Bread", "10", List.of(new RecipeForm.Line("" + atta.getId(), "4"))));
-        production.save(new BatchForm(null, today.toString(), List.of(new BatchForm.Line("Bread", "20"))));
+        production.saveStock(today.toString(), Map.of("issued|" + atta.getId(), "8"));
+        // production saved by an earlier version is still downloaded and cleaned
+        ProductionBatch old = new ProductionBatch();
+        old.setBatchDate(today);
+        old.getOutputs().add(new BatchOutput("Bread", 20));
+        old.getMaterials().add(new BatchMaterial(atta, new BigDecimal("8")));
+        batches.save(old);
 
         byte[] file = mvc.perform(post("/clean/download").with(csrf()).param("startDate", today.toString())
                         .param("endDate", today.toString()).param("areas", "RAW_MATERIAL"))

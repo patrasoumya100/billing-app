@@ -111,7 +111,7 @@ public class OrderService {
             item.setId(null);
             item.setOrder(order);
             item.setAmount(particular.getAmount());
-            item.setActualAmount(item.getTotal());
+            item.setActualAmount(lineAmount(item.getCustomAmount(), item.getTotal()));
             totalItems += item.getQuantity();
             totalAmount = totalAmount.add(item.getActualAmount());
         }
@@ -165,6 +165,17 @@ public class OrderService {
             updated++;
         }
         return updated;
+    }
+
+    /** What a line is charged: the typed amount if there is one, else price x quantity. */
+    static BigDecimal lineAmount(BigDecimal typed, BigDecimal worked) {
+        if (typed == null) {
+            return worked;
+        }
+        if (typed.signum() < 0) {
+            throw new InvalidOrderException("An amount cannot be negative.");
+        }
+        return typed.setScale(2, RoundingMode.HALF_UP);
     }
 
     private static BigDecimal toWholeRupees(BigDecimal amount) {

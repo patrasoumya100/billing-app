@@ -10,6 +10,7 @@ import com.example.billing.dto.Series;
 import com.example.billing.dto.Trends;
 import com.example.billing.model.BatchMaterial;
 import com.example.billing.model.CafeMenuItem;
+import com.example.billing.model.SaleUnit;
 import com.example.billing.model.SnackItem;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -56,7 +57,7 @@ public class ExcelService {
             rows.add(new Object[]{sale.name(), sale.quantity(), takenBy});
             total += sale.quantity();
         }
-        return workbook("Item Sales", new String[]{"Particular", "Total Quantity", "Customers (Quantity)"},
+        return workbook("Item Sales", new String[]{"Item", "Total Quantity", "Customers (Quantity)"},
                 rows, new Object[]{"Grand Total", total});
     }
 
@@ -71,9 +72,13 @@ public class ExcelService {
     /** The snacks stock as it is now. */
     public byte[] snackStock(List<SnackItem> items) {
         List<Object[]> rows = items.stream().map(item -> new Object[]{item.getName(),
-                item.getBarcode() != null ? item.getBarcode() : "", item.getPrice(), item.getGstRate(),
-                item.getStockQuantity(), item.getStockStatus()}).toList();
-        return workbook("Stock", new String[]{"Item", "Barcode", "Price (Rs)", "GST %", "In Stock", "Status"},
+                item.getCategory() != null ? item.getCategory() : "",
+                item.getBarcode() != null ? item.getBarcode() : "",
+                item.getUnit() == SaleUnit.PIECE ? (Object) item.getPrice() : item.getPrice() + " per " + item.getUnit().getPriced(),
+                item.getGstRate(),
+                item.getUnit().isMeasured() ? item.getStockText() : (Object) item.getStockQuantity(),
+                item.getStockStatus()}).toList();
+        return workbook("Stock", new String[]{"Item", "Category", "Barcode", "Price (Rs)", "GST %", "In Stock", "Status"},
                 rows, null);
     }
 
@@ -89,10 +94,11 @@ public class ExcelService {
             batch.getOutputs().forEach(o -> production.add(new Object[]{batch.getBatchDate(), o.getProduct(),
                     o.getPieces(), used}));
         });
-        return workbook(
-                new Table("Raw Material", new String[]{"Material", "Unit", "At Start", "Came", "Used", "Spoiled",
-                        "Left", "Bought (Rs)", "Used Cost (Rs)", "Spoiled Loss (Rs)", "Left Value (Rs)"}, materials, null),
-                new Table("Production", new String[]{"Date", "Product", "Pieces", "Raw Material Used"}, production, null));
+        Table stock = new Table("Raw Material", new String[]{"Material", "Unit", "At Start", "Received", "Issued", "Wastage",
+                        "Left", "Bought (Rs)", "Issued Cost (Rs)", "Wastage Loss (Rs)", "Left Value (Rs)"}, materials, null);
+        // only what earlier versions saved
+        return production.isEmpty() ? workbook(stock)
+                : workbook(stock, new Table("Production", new String[]{"Date", "Item", "Pieces", "Raw Material Used"}, production, null));
     }
 
     /** The overall tab: the months, the chosen month's rankings and every item month by month. */

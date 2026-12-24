@@ -2,6 +2,7 @@ package com.example.billing.controller;
 
 import com.example.billing.model.CafeBill;
 import com.example.billing.dto.CafeTrends;
+import com.example.billing.service.BillStatus;
 import com.example.billing.service.SalesExportService;
 import org.springframework.ui.ExtendedModelMap;
 import com.example.billing.service.CafeBillService;
@@ -101,12 +102,12 @@ public class CafeReportController {
             LocalDate date = (bill.getPaidAt() != null ? bill.getPaidAt() : bill.getOpenedAt()).toLocalDate();
             if (!confirmed) {
                 BigDecimal total = billService.corrections(id, fields).values().stream()
-                        .map(line -> line.price().multiply(BigDecimal.valueOf(line.quantity())))
+                        .map(line -> line.total())
                         .reduce(BigDecimal.ZERO, BigDecimal::add);
                 return Confirmation.ask(model, request, "Replace this bill?", List.of(
                         "Bill No. " + bill.getBillNo() + ", " + bill.getTableName(),
-                        "Total now ₹" + bill.getTotal() + ", new total ₹" + total.setScale(2),
-                        "The old quantities and prices are not kept"), "Yes, save the bill", edit);
+                        "Total now ₹" + bill.getTotal() + ", new total ₹" + bill.totalFor(total).setScale(2),
+                        "The old quantities and amounts are not kept"), "Yes, save the bill", edit);
             }
             billService.correct(id, fields);
             redirect.addFlashAttribute("message", "Bill No. " + bill.getBillNo() + " saved.");
@@ -150,12 +151,15 @@ public class CafeReportController {
 
     @GetMapping("/bills/download")
     public Object downloadBills(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-                                @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+                                @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                @RequestParam(defaultValue = "") String status) {
         if (to.isBefore(from)) {
             return "redirect:/cafe/bills?from=" + from + "&to=" + to;
         }
         return ExcelDownload.of("cafe_bills_" + from + "_to_" + to,
-                exportService.cafeBills(reportService.billsBetween(from, to)));
+                exportService.cafeBills(reportService.billsBetween(from, to).stream()
+                        .filter(bill -> BillStatus.matches(status, bill.isPaid(), bill.isCancelled(), bill.getPayment()))
+                        .toList()));
     }
 
     @GetMapping("/sales/download")
@@ -176,6 +180,6 @@ public class CafeReportController {
         if (!(model.getAttribute("trends") instanceof CafeTrends trends)) {
             return "redirect:/cafe/sales/trends?from=" + from + "&to=" + to;
         }
-        return ExcelDownload.of("cafe_trends_" + from + "_to_" + to, exportService.trends(trends));
+        return ExcelDownload.of("cafe_trending_" + from + "_to_" + to, exportService.trends(trends));
     }
 }

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!-- search box for a list of bills, on the date line -->
+<th:block th:fragment="controls">
+  <div><label for="find">Search</label>
+    <input type="search" id="find" placeholder="Bill no, phone…" autocomplete="off">
+  </div>
+</th:block>
+
+<!-- sits in the Status heading; form="billFilters" keeps it with Show and Download -->
+<th:block th:fragment="status">
+    <select id="status" name="status" form="billFilters" aria-label="Status" th:with="chosen=${param.status?.toString()}" th:data-chosen="${chosen}">
+      <option value="">Status: All</option>
+      <option th:each="choice : ${ {'paid:All paid', 'Cash:Paid by Cash', 'UPI:Paid by UPI', 'Card:Paid by Card', 'open:Not paid', 'cancelled:Cancelled'} }"
+              th:with="value=${#strings.substringBefore(choice, ':')}" th:value="${value}"
+              th:text="${#strings.substringAfter(choice, ':')}" th:selected="${value == param.status?.toString()}">Status</option>
+    </select>
+</th:block>
+
+<!-- rows carry data-when, data-total, data-status (paid, open, cancelled) and data-payment -->
+<script th:fragment="script">
+  const table = document.querySelector('table.bills');
+  const find = document.getElementById('find');
+  const status = document.getElementById('status');
+  if (table) {
+    const body = table.tBodies[0];
+    const rows = [...body.rows];
+    const headings = [...table.querySelectorAll('th.sortable')];
+    const none = document.getElementById('none');
+    const shown = document.getElementById('shown');
+
+    // the online partners are the shop's own, so they come from the bills, and from the choice being kept
+    const chosen = status.dataset.chosen || '';
+    const known = [...status.options].map(option => option.value);
+    new Set([...rows.map(row => row.dataset.payment), chosen]).forEach(name => {
+      if (name && !known.includes(name)) status.add(new Option(name, name), status.querySelector('option[value="open"]'));
+    });
+    status.value = chosen;
+
+    // only offer what these dates have
+    [...status.options].forEach(option => {
+      const used = rows.some(row => row.dataset.status === option.value || row.dataset.payment === option.value);
+      if (option.value && !used && option.value !== chosen) option.remove();
+    });
+
+    const filter = () => {
+      const words = find.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const wanted = status.value;
+      let count = 0;
+      rows.forEach(row => {
+        const all = [...row.cells].slice(0, -1).map(cell => cell.textContent.trim()).join(' ').toLowerCase();
+        const match = words.every(word => all.includes(word))
+            && (!wanted || row.dataset.status === wanted
+                || (row.dataset.status === 'paid' && row.dataset.payment === wanted));
+        row.hidden = !match;
+        if (match) count++;
+      });
+      none.hidden = count > 0;
+      shown.textContent = count === rows.length ? '' : count + ' of ' + rows.length + ' bills';
+    };
+
+    // each sortable heading names, in data-sort, the value its rows are put in order by
+    const sort = (heading, up) => {
+      const key = heading.dataset.sort;
+      headings.forEach(other => other.removeAttribute('aria-sort'));
+      heading.setAttribute('aria-sort', up ? 'ascending' : 'descending');
+      // numbers in order of size, so 90 comes before 100
+      rows.sort((a, b) => (up ? 1 : -1) * a.dataset[key].localeCompare(b.dataset[key], undefined, {numeric: true}));
+      rows.forEach(row => body.appendChild(row));
+    };
+
+    headings.forEach(heading => heading.querySelector('button').addEventListener('click',
+        () => sort(heading, heading.getAttribute('aria-sort') !== 'ascending')));
+    find.addEventListener('input', filter);
+    find.addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
+    status.addEventListener('change', filter);
+    sort(headings[0], true);
+    filter();
+  }
+</script>
+</body>
+</html>

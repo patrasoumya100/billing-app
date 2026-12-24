@@ -31,12 +31,15 @@ a { color: var(--brand); }
 .seat:hover { border-color: var(--brand); }
 .seat strong { font-size: 18px; }
 .seat.busy { background: #fff4e5; border-color: #f0a847; }
+.seat.late { background: #fde8e8; border-color: #c8332b; }
+.seat.served { background: #e9f7ec; border-color: #3f9b56; }
 .seat.takeaway { border-style: dashed; }
 .order-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
 @media (max-width: 800px) { .order-layout { grid-template-columns: 1fr; } }
 .order-layout > div > .section-title:first-child { margin-top: 0; }
 .dishes { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
 .dishes form { display: flex; margin: 0; }
+.dishes form[hidden] { display: none; }
 .dish { width: 100%; padding: 14px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card);
   box-shadow: var(--shadow); font: inherit; color: var(--ink); cursor: pointer; }
 .dish:hover { border-color: var(--brand); }
@@ -46,10 +49,11 @@ a { color: var(--brand); }
 .dish strong, .dish span, .dish small { display: block; }
 /* the table's order screen: one slim row an item, so a long menu needs little scrolling */
 .dishes.rows { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px; }
-.dishes.rows .dish { display: flex; align-items: center; gap: 10px; padding: 9px 12px; text-align: left; box-shadow: none; }
-.dishes.rows .dish strong { flex: 1; }
-.dishes.rows .dish span { order: 1; min-width: 64px; text-align: right; }
-.dishes.rows .dish small { margin: 0; }
+.dishes.rows .dish { display: grid; grid-template-columns: 1fr auto; align-content: center; align-items: center; column-gap: 10px; padding: 9px 12px; text-align: left; box-shadow: none; }
+/* name over what is left, price on the right: every row lines up however long the words are */
+.dishes.rows .dish strong { grid-column: 1; grid-row: 1; }
+.dishes.rows .dish small { grid-column: 1; grid-row: 2; margin: 0; font-size: 13px; color: var(--muted); }
+.dishes.rows .dish span { grid-column: 2; grid-row: 1 / span 2; text-align: right; font-size: 15px; }
 .order-layout .section-title.compact { margin: 14px 0 6px; font-size: 14px; }
 .order-layout > div > .section-title.compact:first-child { margin-top: 0; }
 .line { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -59,8 +63,12 @@ a { color: var(--brand); }
 .line.total { font-weight: 700; font-size: 18px; margin-bottom: 14px; }
 .step { width: 32px; height: 32px; border: 1px solid #cbd2d9; border-radius: 6px; background: #fff; font: inherit; cursor: pointer; }
 .paid-by { margin: 16px 0 6px; }
-.pay { display: flex; gap: 8px; }
-.pay .btn { flex: 1; }
+.pay, .pay-online { display: flex; gap: 8px; }
+.pay .btn, .pay-online .btn { flex: 1; }
+.pay-online { flex-wrap: wrap; }
+.pay-online .btn { flex: 1 1 30%; }
+.add-partner { display: flex; gap: 8px; max-width: 420px; margin: 12px 0; }
+.add-partner input { flex: 1; margin: 0; }
 .popup { width: min(360px, 92vw); padding: 24px; border: 0; border-radius: var(--radius); box-shadow: 0 20px 50px rgba(16,24,40,.3);
   text-align: center; color: var(--ink); }
 .popup::backdrop { background: rgba(16,24,40,.45); }
@@ -168,3 +176,24 @@ td input.name-input { max-width: 320px; }
 .items-popup li { display: flex; justify-content: space-between; gap: 24px; padding: 3px 0; border-top: 1px solid var(--line); }
 @media print { .topbar, footer, .no-print { display: none !important; } }
 /* Pages with a print button also load receipt.css */
+
+/* a column heading that sorts the rows */
+th.sortable button { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; white-space: nowrap; }
+th.sortable button::after { content: " \2195"; opacity: .35; }
+th.sortable[aria-sort="ascending"] button::after { content: " \25B2"; opacity: 1; }
+th.sortable[aria-sort="descending"] button::after { content: " \25BC"; opacity: 1; }
+
+/* dates, search and both buttons on one line, all the same height */
+.bill-filters { gap: 12px; }
+.filters.bill-filters > div { min-width: 0; }
+.bill-filters input { width: 166px; height: 44px; margin: 0; }
+.bill-filters .btn { height: 44px; }
+th.status-pick select { width: auto; margin: 0; padding: 4px 6px; font: inherit; color: inherit; text-transform: uppercase; letter-spacing: inherit; cursor: pointer; }
+
+/* who the bill is for */
+.customer { display: grid; gap: 8px; margin: 12px 0; }
+.customer input { width: 100%; margin: 0; box-sizing: border-box; }
+.discount { display: flex; gap: 8px; }
+.customer .discount select { width: auto; margin: 0; }
+.customer .to-pay[hidden] { display: none; }
+td small.hint { display: block; margin: 0; }

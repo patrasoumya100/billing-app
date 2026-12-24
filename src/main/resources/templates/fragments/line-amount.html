@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!-- a bill line's amount: price x quantity, unless one was typed (shown shaded) -->
+<script th:fragment="script">
+  function markTyped(input) {
+    // emptying the box goes back to the worked amount
+    if (input.value === '') delete input.dataset.typed;
+    else input.dataset.typed = 'yes';
+    input.style.backgroundColor = input.dataset.typed ? '#fff3cd' : '';
+  }
+
+  /** Shows the line's amount and returns it. */
+  function lineAmount(input, quantity, rate) {
+    input.readOnly = quantity <= 0;
+    if (quantity <= 0) delete input.dataset.typed;
+    input.style.backgroundColor = input.dataset.typed ? '#fff3cd' : '';
+    if (input.dataset.typed) return parseFloat(input.value) || 0;
+    const worked = quantity * rate;
+    // a box being typed in is left alone, so it can be emptied and retyped
+    if (document.activeElement !== input) input.value = worked.toFixed(2);
+    return worked;
+  }
+
+  // the server works out every amount that was not typed, from today's price
+  function sendTypedAmountsOnly(form) {
+    form.querySelectorAll('.actual-amount').forEach(input => input.disabled = !input.dataset.typed);
+  }
+</script>
+
+<!-- wires an Edit Bill table: every row with data-rate has a quantity box and an .actual-amount box -->
+<script th:fragment="rows">
+  document.querySelectorAll('tr[data-rate]').forEach(row => {
+    const quantity = row.querySelector('input[type="number"]:not(.actual-amount)');
+    const amount = row.querySelector('.actual-amount');
+    const show = () => lineAmount(amount, parseInt(quantity.value) || 0, parseFloat(row.dataset.rate) || 0);
+    if (amount.dataset.typed) markTyped(amount);
+    quantity.addEventListener('input', () => { delete amount.dataset.typed; show(); });
+    amount.addEventListener('input', () => { markTyped(amount); show(); });
+    amount.addEventListener('blur', show); // fills an emptied box again
+    show();
+  });
+  const editing = document.querySelector('tr[data-rate]').closest('form');
+  editing.addEventListener('submit', () => sendTypedAmountsOnly(editing));
+  window.addEventListener('pageshow', () => editing.querySelectorAll('.actual-amount').forEach(input => input.disabled = false));
+</script>
+</body>
+</html>

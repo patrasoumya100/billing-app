@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Orders | Tribeni Bakery</title>
+  <title th:text="'Orders | ' + ${@brand.name}">Orders | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
     /* ten columns: keep each value on one line and the buttons side by side */
@@ -58,7 +58,7 @@
   <div th:if="${orders != null}" class="card card-flush">
     <table class="orders">
       <thead>
-      <tr><th>Order ID</th><th>Name</th><th>Order Date</th><th>Invoice No</th><th>Total Items</th><th>Balance Due</th><th>Total Amount</th><th>Total Payable</th><th>Paid</th><th></th></tr>
+      <tr><th>Order ID</th><th>Name</th><th>Order Date</th><th>Invoice No</th><th>Total Items</th><th>Balance due</th><th>Total Amount</th><th>Total Payable</th><th>Paid</th><th></th></tr>
       </thead>
       <tbody>
       <tr th:if="${orders.isEmpty()}"><td colspan="10">No Records</td></tr>
@@ -68,7 +68,7 @@
         <td th:text="${order.date}">Date</td>
         <td th:text="${order.invoiceNo}">Invoice</td>
         <td th:text="${order.totalItems}">Items</td>
-        <td th:text="${order.oldDue}">Old Due</td>
+        <td th:text="${order.oldDue}">Balance due</td>
         <td th:text="${order.totalAmount}">Total Amt</td>
         <td th:text="${order.totalPayable}">Payable</td>
         <td th:text="${order.paid}">Paid</td>

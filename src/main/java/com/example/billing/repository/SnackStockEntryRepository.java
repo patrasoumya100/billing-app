@@ -11,4 +11,6 @@ public interface SnackStockEntryRepository extends JpaRepository<SnackStockEntry
     List<SnackStockEntry> findByRecordedAtBeforeOrderByRecordedAt(LocalDateTime before);
 
     List<SnackStockEntry> findByRecordedAtGreaterThanEqualAndRecordedAtLessThan(LocalDateTime from, LocalDateTime before);
+
+    boolean existsByItemId(Long itemId);
 }

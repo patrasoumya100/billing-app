@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Production Demand | Tribeni Bakery</title>
+  <title th:text="'Production Demand | ' + ${@brand.name}">Production Demand | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <link rel="stylesheet" th:href="@{/css/receipt.css}">
 </head>
@@ -26,7 +26,7 @@
       <table>
         <thead><tr><th>Item</th><th>Left from earlier days</th><th>Today's order</th><th>To make</th></tr></thead>
         <tbody>
-        <tr th:if="${rows.isEmpty()}"><td colspan="4">No items in the price list</td></tr>
+        <tr th:if="${rows.isEmpty()}"><td colspan="4">No items yet. Add them under Setup.</td></tr>
         <!-- items with nothing to show stay on screen for entering stock, but are not printed -->
         <tr th:each="row : ${rows}" th:classappend="${row.left() == 0 and row.order() == 0} ? 'no-print'">
           <td th:text="${row.item()}">Item</td>

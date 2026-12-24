@@ -19,7 +19,13 @@ public class SnackBill {
     private Long id;
     private Long billNo;
     private String status = PAID;
-    private String payment;
+    private String payment; // Cash, UPI, Card or an online partner
+    private String customerName;
+    private String customerPhone;
+    private BigDecimal discountValue; // a percentage or rupees; null for no discount
+    private Boolean discountPercent;
+    @Column(length = 40)
+    private String partnerOrderNo; // the partner's number for an online order
     private LocalDateTime paidAt;
 
     @OneToMany(mappedBy = "bill", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
@@ -32,6 +38,24 @@ public class SnackBill {
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
     public String getPayment() { return payment; }
+    public String getPartnerOrderNo() { return partnerOrderNo; }
+    public void setPartnerOrderNo(String partnerOrderNo) { this.partnerOrderNo = partnerOrderNo; }
+    public String getCustomerName() { return customerName; }
+    public String getCustomerPhone() { return customerPhone; }
+    public void setCustomer(com.example.billing.dto.BillCustomer customer) {
+        this.customerName = customer.name().isEmpty() ? null : customer.name();
+        this.customerPhone = customer.phone().isEmpty() ? null : customer.phone();
+    }
+    /** Name and phone as far as they were given, or nothing. */
+    public String getCustomerText() {
+        return java.util.stream.Stream.of(customerName, customerPhone).filter(java.util.Objects::nonNull)
+                .collect(java.util.stream.Collectors.joining(", "));
+    }
+
+    /** "Paid by Cash", or "Swiggy order 1234". */
+    public String getPaymentText() {
+        return partnerOrderNo != null ? payment + " order " + partnerOrderNo : "Paid by " + payment;
+    }
     public void setPayment(String payment) { this.payment = payment; }
     public LocalDateTime getPaidAt() { return paidAt; }
     public void setPaidAt(LocalDateTime paidAt) { this.paidAt = paidAt; }
@@ -45,7 +69,41 @@ public class SnackBill {
         return CANCELLED.equals(status);
     }
 
-    public BigDecimal getTotal() {
+    /** Pieces, with anything weighed or measured counting as one. */
+    public int getItemCount() {
+        return items.stream().mapToInt(line -> line.getUnit().isMeasured() ? 1 : line.getQuantity()).sum();
+    }
+
+    /** What the items come to, before any discount. */
+    public BigDecimal getSubtotal() {
         return items.stream().map(SnackBillItem::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    public void setDiscount(com.example.billing.dto.Discount discount) {
+        boolean none = discount.value().signum() == 0;
+        this.discountValue = none ? null : discount.value();
+        this.discountPercent = none ? null : discount.percent();
+    }
+
+    /** The discount in rupees. */
+    public BigDecimal getDiscount() {
+        return discountValue == null ? BigDecimal.ZERO
+                : new com.example.billing.dto.Discount(discountValue, discountPercent).on(getSubtotal());
+    }
+
+    /** "10%", when the discount was given as a percentage. */
+    public String getDiscountRate() {
+        return discountValue != null && discountPercent ? discountValue.stripTrailingZeros().toPlainString() + "%" : null;
+    }
+
+    /** What would be paid if the items came to this, keeping the bill's discount. */
+    public BigDecimal totalFor(BigDecimal subtotal) {
+        return discountValue == null ? subtotal
+                : subtotal.subtract(new com.example.billing.dto.Discount(discountValue, discountPercent).on(subtotal));
+    }
+
+    /** What the customer pays. */
+    public BigDecimal getTotal() {
+        return getSubtotal().subtract(getDiscount());
     }
 }

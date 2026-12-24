@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.stream.Stream;
 import java.util.*;
 import java.util.regex.Pattern;
 
@@ -31,8 +32,10 @@ public class CafeService implements ApplicationRunner {
     private final CafeSettingRepository settingRepository;
     private final CafeBillRepository billRepository;
 
+    private final CafeStockService stockService;
     public CafeService(CafeMenuItemRepository menuRepository, CafeTableRepository tableRepository,
-                       CafeSettingRepository settingRepository, CafeBillRepository billRepository) {
+                       CafeSettingRepository settingRepository, CafeBillRepository billRepository, CafeStockService stockService) {
+        this.stockService = stockService;
         this.billRepository = billRepository;
         this.menuRepository = menuRepository;
         this.tableRepository = tableRepository;
@@ -55,6 +58,16 @@ public class CafeService implements ApplicationRunner {
     @Transactional(readOnly = true)
     public List<CafeMenuItem> menu() {
         return menuRepository.findAll(Sort.by("category", "name"));
+    }
+
+    /** What the Category box offers: the usual ones, then any other on the menu. */
+    @Transactional(readOnly = true)
+    public List<String> categories() {
+        Map<String, String> categories = new LinkedHashMap<>();
+        Stream.concat(Stream.of("Coffee", "Tea", "Cakes", "Snacks", "Cold drinks"), menu().stream().map(CafeMenuItem::getCategory))
+                .filter(name -> name != null && !name.isEmpty())
+                .forEach(name -> categories.putIfAbsent(name.toLowerCase(Locale.ROOT), name));
+        return List.copyOf(categories.values());
     }
 
     /** Saves all rows of the Menu screen and removes the ones taken off it. */
@@ -91,13 +104,56 @@ public class CafeService implements ApplicationRunner {
         menuRepository.saveAll(items);
     }
 
+    /** Saves the rows and then what was counted, received and wasted beside each: all of it, or none. */
+    @Transactional
+    public void saveMenuAndStock(List<CafeMenuItem> rows, List<Long> removedIds) {
+        List<CafeMenuItem> added = rows.stream().filter(item -> item.getId() == null).toList();
+        try {
+            saveMenu(rows, removedIds);
+            List<Long> shown = new ArrayList<>();
+            Set<Long> counted = new HashSet<>();
+            Map<String, String> fields = new HashMap<>();
+            for (CafeMenuItem row : rows) {
+                if (row.getId() == null || removedIds.contains(row.getId())) {
+                    continue;
+                }
+                shown.add(row.getId());
+                if (row.isCounted()) {
+                    counted.add(row.getId());
+                }
+                fields.put("received|" + row.getId(), row.getReceived());
+                fields.put("wasted|" + row.getId(), row.getWasted());
+            }
+            stockService.save(shown, counted, fields);
+        } catch (InvalidCafeException e) {
+            added.forEach(item -> item.setId(null)); // nothing was saved, so they are still new
+            throw e;
+        }
+    }
+
     @Transactional(readOnly = true)
     public CafeSetting setting() {
         return settingRepository.findById(CafeSetting.ID).orElseGet(CafeSetting::new);
     }
 
+    public void savePartners(List<String> chosen) {
+        CafeSetting setting = setting();
+        setting.setPartners(chosen);
+        settingRepository.save(setting);
+    }
+
+    public void addPartner(String name) {
+        CafeSetting setting = setting();
+        try {
+            setting.addPartner(name);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidCafeException(e.getMessage());
+        }
+        settingRepository.save(setting);
+    }
+
     @Transactional
-    public void saveSetting(String companyName, String gstin, String address, String phone) {
+    public void saveSetting(String companyName, String gstin, String address, String phone, boolean billOfSupply) {
         String number = clean(gstin).toUpperCase(Locale.ROOT);
         if (!number.isEmpty() && !GSTIN.matcher(number).matches()) {
             throw new InvalidCafeException("That GSTIN does not look right. It has 15 characters, like 21ABCDE1234F1Z5.");
@@ -105,6 +161,7 @@ public class CafeService implements ApplicationRunner {
         CafeSetting setting = setting();
         setting.setCompanyName(clean(companyName));
         setting.setGstin(number);
+        setting.setBillOfSupply(billOfSupply);
         setting.setAddress(clean(address));
         setting.setPhone(clean(phone));
         settingRepository.save(setting);

@@ -9,4 +9,8 @@ import java.util.List;
 public interface SnackBillRepository extends JpaRepository<SnackBill, Long> {
 
     List<SnackBill> findByPaidAtGreaterThanEqualAndPaidAtLessThanOrderById(LocalDateTime from, LocalDateTime before);
+
+    boolean existsByPaymentAndPartnerOrderNoAndStatus(String payment, String partnerOrderNo, String status);
+
+    java.util.Optional<SnackBill> findFirstByCustomerPhoneAndCustomerNameNotNullOrderByPaidAtDesc(String customerPhone);
 }

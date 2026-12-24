@@ -1,5 +1,6 @@
 package com.example.billing.service;
 
+import com.example.billing.model.SaleUnit;
 import com.example.billing.dto.CleanUpArea;
 import com.example.billing.dto.ExportSheet;
 import com.example.billing.model.*;
@@ -64,7 +65,7 @@ public class CleanUpExportService {
                                     .map(item -> item.getQuantity() + " x " + item.getParticular())
                                     .collect(Collectors.joining(", ")),
                             order.getOldDue(), order.getTotalAmount(), order.getPaid(), order.getTotalPayable())),
-                    "Date", "Invoice No", "Customer", "Items", "Old Due", "Bill Amount", "Paid", "Payable"));
+                    "Date", "Invoice No", "Customer", "Items", "Balance due", "Bill Amount", "Paid", "Payable"));
             case DAILY -> {
                 sheets.add(sheet("Daily Orders", dailyOrderRepository.findByOrderDateBetween(start, end).stream()
                                 .map(o -> row(o.getOrderDate(), o.getCustomerName(), o.getItemName(), o.getQuantity())),
@@ -89,15 +90,16 @@ public class CleanUpExportService {
                         .flatMap(batch -> batch.getOutputs().stream().map(o -> row(batch.getBatchDate(), o.getProduct(),
                                 o.getPieces(), batch.getMaterials().stream().map(BatchMaterial::getText)
                                         .collect(Collectors.joining(", "))))),
-                        "Date", "Product", "Units", "Raw Material Used"));
+                        "Date", "Item", "Units", "Raw Material Used"));
             }
             case CAFE_BILLS -> {
                 sheets.add(sheet("Cafe Bills", cafeCleanUpService.closedBills(start, end).stream()
                         .map(b -> row(b.isPaid() ? b.getPaidAt() : b.getCancelledAt(), b.getBillNo(), b.getTableName(),
-                                b.getStatus(), b.getPayment(), b.getItems().stream()
+                                b.getStatus(), b.getPayment() == null || b.getPartnerOrderNo() == null
+                                        ? b.getPayment() : b.getPayment() + " " + b.getPartnerOrderNo(), b.getItems().stream()
                                         .map(i -> i.getQuantity() + " x " + i.getName())
-                                        .collect(Collectors.joining(", ")), b.getTotal())),
-                        "Date", "Bill No", "Table", "Status", "Paid By", "Items", "Total"));
+                                        .collect(Collectors.joining(", ")), b.getTotal(), b.getCustomerName(), b.getCustomerPhone())),
+                        "Date", "Bill No", "Table", "Status", "Paid By", "Items", "Total", "Customer", "Phone"));
                 sheets.add(sheet("Cafe Removed Items", cafeRemovalRepository.findByRemovedAtBetweenOrderById(
                                 start.atStartOfDay(), end.atTime(23, 59, 59, 999_999_000)).stream()
                         .map(r -> row(r.getRemovedAt(), r.getTableName(), r.getItemName())),
@@ -107,14 +109,22 @@ public class CleanUpExportService {
                             .map(e -> row(e.getRecordedAt(), e.getItemName(), e.getType(), e.getQuantity())),
                     "Date", "Item", "Kind", "Quantity"));
             case SNACK_BILLS -> sheets.add(sheet("Snacks Bills", snackBillService.billsBetween(start, end).stream()
-                            .map(b -> row(b.getPaidAt(), b.getBillNo(), b.getStatus(), b.getPayment(), b.getItems()
-                                    .stream().map(i -> i.getQuantity() + " x " + i.getName())
-                                    .collect(Collectors.joining(", ")), b.getTotal())),
-                    "Date", "Bill No", "Status", "Paid By", "Items", "Total"));
+                            .map(b -> row(b.getPaidAt(), b.getBillNo(), b.getStatus(), b.getPayment() == null || b.getPartnerOrderNo() == null
+                                        ? b.getPayment() : b.getPayment() + " " + b.getPartnerOrderNo(), b.getItems()
+                                    .stream().map(line -> line.getSummary())
+                                    .collect(Collectors.joining(", ")), b.getTotal(), b.getCustomerName(), b.getCustomerPhone())),
+                    "Date", "Bill No", "Status", "Paid By", "Items", "Total", "Customer", "Phone"));
             case SNACK_STOCK -> sheets.add(sheet("Snacks Stock", snackItemService.entriesBetween(start, end).stream()
-                            .map(e -> row(e.getRecordedAt(), e.getItemName(), e.getType(), e.getQuantity())),
+                            .map(e -> row(e.getRecordedAt(), e.getItemName(), e.getType(),
+                                    snackQuantity(e.getItemId(), e.getQuantity()))),
                     "Date", "Item", "Kind", "Quantity"));
         }
+    }
+
+    private Object snackQuantity(Long itemId, int quantity) {
+        SaleUnit unit = snackItemService.items().stream().filter(item -> item.getId().equals(itemId))
+                .map(item -> item.getUnit()).findFirst().orElse(SaleUnit.PIECE);
+        return unit.isMeasured() ? unit.show(quantity) : quantity;
     }
 
     private static ExportSheet sheet(String name, java.util.stream.Stream<Object[]> rows, String... headings) {
@@ -135,9 +145,9 @@ public class CleanUpExportService {
 
     private static String kind(String type) {
         return switch (type) {
-            case RawMaterialEntry.RECEIVED -> "Came";
-            case RawMaterialEntry.USED -> "Used";
-            case RawMaterialEntry.WASTED -> "Spoiled";
+            case RawMaterialEntry.RECEIVED -> "Received";
+            case RawMaterialEntry.USED -> "Issued";
+            case RawMaterialEntry.WASTED -> "Wastage";
             default -> "Extra used";
         };
     }

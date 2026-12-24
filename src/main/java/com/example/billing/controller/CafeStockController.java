@@ -1,5 +1,6 @@
 package com.example.billing.controller;
 
+import com.example.billing.model.Screen;
 import com.example.billing.service.CafeService;
 import com.example.billing.service.CafeStockService;
 import com.example.billing.service.ExcelService;
@@ -32,7 +33,11 @@ public class CafeStockController {
     }
 
     @GetMapping
-    public String stock(Model model) {
+    public String stock(@ModelAttribute("allowed") Set<String> allowed, Model model) {
+        // with the Menu screen too, stock is entered beside the items; this page is for stock alone
+        if (allowed.contains(Screen.CAFE_MENU.name())) {
+            return "redirect:/cafe/menu";
+        }
         model.addAttribute("items", cafeService.menu());
         return "cafe/stock";
     }

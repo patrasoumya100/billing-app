@@ -1,5 +1,6 @@
 package com.example.billing.config;
 
+import com.example.billing.licence.Features;
 import com.example.billing.model.Screen;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,15 +16,21 @@ public class SecurityConfig {
 
     /** Users come from the database, through AccessService. */
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http, Features features) throws Exception {
         http
                 .authorizeHttpRequests(auth -> {
-                    auth.requestMatchers(antMatcher("/"), antMatcher("/login"), antMatcher("/images/**"),
+                    auth.requestMatchers(antMatcher("/"), antMatcher("/login"), antMatcher("/first-run"), antMatcher("/images/**"),
                             antMatcher("/css/**"), antMatcher("/error")).permitAll();
                     // the owner opens everything, a role only the screens ticked for it
                     for (Screen screen : Screen.values()) {
-                        screen.getPaths().forEach(path ->
-                                auth.requestMatchers(antMatcher(path)).hasAnyAuthority(OWNER, screen.authority()));
+                        screen.getPaths().forEach(path -> {
+                            // a feature the shop did not buy is closed to everyone, the owner too
+                            if (features.has(screen)) {
+                                auth.requestMatchers(antMatcher(path)).hasAnyAuthority(OWNER, screen.authority());
+                            } else {
+                                auth.requestMatchers(antMatcher(path)).denyAll();
+                            }
+                        });
                     }
                     // a bill opens after ordering as well as from Orders
                     auth.requestMatchers(antMatcher("/view-order-details/**")).hasAnyAuthority(

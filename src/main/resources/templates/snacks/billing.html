@@ -3,10 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Snacks Billing | Tribeni Bakery</title>
+  <title th:text="'Snacks Billing | ' + ${@brand.name}">Snacks Billing | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
     .scan input { font-size: 18px; }
+    .quick { display: flex; gap: 8px; margin: 12px 0; }
+    .quick button { flex: 1; }
     .found { margin-top: 6px; max-height: 320px; overflow-y: auto; }
     .found button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 10px 12px;
                     border: 0; border-bottom: 1px solid var(--line); background: #fff; font: inherit; text-align: left; cursor: pointer; }
@@ -31,54 +33,87 @@
         <div class="found" id="found" aria-live="polite"></div>
       </form>
       <form id="pick" th:action="@{/snacks/billing/add}" method="post"></form>
-      <th:block th:unless="${loose.isEmpty()}">
-        <h2 class="section-title">Without barcode</h2>
+      <div id="browse" th:unless="${shelf.isEmpty()}">
+        <div class="chips" id="categories" th:unless="${categories.isEmpty()}">
+          <a href="#" data-category="">All</a>
+          <a href="#" th:each="name : ${categories}" th:attr="data-category=${name}" th:text="${name}">Sweets</a>
+          <a href="#" data-category="-" th:if="${!shelf.?[category == null].isEmpty()}">Other</a>
+        </div>
         <div class="dishes rows">
-          <form th:each="item : ${loose}" th:action="@{/snacks/billing/add}" method="post">
+          <form th:each="item : ${shelf}" th:action="@{/snacks/billing/add}" method="post" th:attr="data-category=${item.category != null ? item.category : '-'}">
             <input type="hidden" name="itemId" th:value="${item.id}">
-            <button type="submit" class="dish" th:disabled="${item.stockQuantity <= 0}"><strong th:text="${item.name}">Item</strong><span th:text="|₹${item.price}|">₹0</span>
-              <small th:text="${item.stockQuantity > 0} ? |${item.stockQuantity} left| : 'No stock'">4 left</small></button>
+            <button type="submit" class="dish" th:disabled="${item.stockQuantity <= 0}" th:attr="data-ask=${item.unit.measured} ? ${item.id}"><strong th:text="${item.name}">Item</strong><span th:text="${item.priceText}">₹0</span>
+              <small th:text="${item.stockQuantity > 0} ? |${item.stockText} left| : 'No stock'">4 left</small></button>
           </form>
         </div>
-      </th:block>
+      </div>
     </div>
 
     <aside class="card">
       <h2>Bill</h2>
-      <p class="hint" th:if="${lines.isEmpty()}">Nothing added yet. Scan an item.</p>
+      <p class="hint" th:if="${lines.isEmpty()}">Nothing added yet. Scan or tap an item.</p>
       <th:block th:unless="${lines.isEmpty()}">
         <div class="line" th:each="line : ${lines}">
           <span class="line-name" th:text="${line.name()}">Item</span>
+          <th:block th:unless="${line.unit().measured}">
           <form th:action="@{/snacks/billing/less}" method="post">
-            <input type="hidden" name="itemId" th:value="${line.itemId()}">
-            <button type="submit" class="step" aria-label="One less">−</button>
-          </form>
-          <span th:text="${line.quantity()}">1</span>
-          <form th:action="@{/snacks/billing/add}" method="post">
-            <input type="hidden" name="itemId" th:value="${line.itemId()}">
-            <button type="submit" class="step" aria-label="One more" th:disabled="${line.quantity() >= line.stock()}">+</button>
-          </form>
+              <input type="hidden" name="itemId" th:value="${line.itemId()}">
+              <button type="submit" class="step" aria-label="One less">−</button>
+            </form>
+            <span th:text="${line.quantity()}">1</span>
+            <form th:action="@{/snacks/billing/add}" method="post">
+              <input type="hidden" name="itemId" th:value="${line.itemId()}">
+              <button type="submit" class="step" aria-label="One more" th:disabled="${line.quantity() >= line.stock()}">+</button>
+            </form>
+          </th:block>
+          <th:block th:if="${line.unit().measured}">
+            <span th:text="${line.unit().show(line.quantity())}">250 g</span>
+            <form th:action="@{/snacks/billing/less}" method="post">
+              <input type="hidden" name="itemId" th:value="${line.itemId()}">
+              <button type="submit" class="step" th:attr="aria-label=|Remove ${line.name()}|">×</button>
+            </form>
+          </th:block>
           <span class="line-amount" th:text="${line.amount()}">0</span>
         </div>
         <div class="line total"><span class="line-name">Total</span><span class="line-amount" th:text="|₹${total}|">₹0</span></div>
+        <th:block th:replace="~{fragments/customer :: fields('snackCustomer', ${total}, @{/snacks/billing/customer})}"></th:block>
         <p class="hint paid-by">Paid by</p>
-        <form class="pay" th:action="@{/snacks/billing/pay}" method="post">
+        <form id="payForm" class="pay" th:action="@{/snacks/billing/pay}" method="post">
           <button th:each="way : ${payments}" type="submit" name="payment" th:value="${way}" th:text="${way}" class="btn">Cash</button>
         </form>
-        <form class="center actions" style="justify-content: center;" th:action="@{/snacks/billing/clear}" method="post">
+        <th:block th:replace="~{fragments/payment :: online(@{/snacks/billing/pay}, ${partners})}"></th:block>
+        <form class="center actions" style="justify-content: center;" th:action="@{/snacks/billing/clear}" method="post" onsubmit="sessionStorage.removeItem('snackCustomer')">
           <button type="submit" class="btn btn-secondary">Clear bill</button>
         </form>
       </th:block>
     </aside>
   </div>
   <th:block th:unless="${lines.isEmpty()}">
-    <th:block th:replace="~{fragments/payment :: confirm(${total}, 'Snacks')}"></th:block>
+    <th:block th:replace="~{fragments/payment :: confirm(${total}, ${@brand.section('Snacks')})}"></th:block>
   </th:block>
 </main>
+<dialog id="measure" class="popup" aria-labelledby="measure-title">
+  <h2 id="measure-title">How much?</h2>
+  <p class="hint" id="measure-price"></p>
+  <form th:action="@{/snacks/billing/add}" method="post">
+    <input type="hidden" name="itemId" id="measure-id">
+    <div class="quick" id="quick"></div>
+    <div class="field"><label for="measure-quantity" id="measure-label">Grams</label>
+      <input type="number" id="measure-quantity" name="quantity" min="1" step="1"></div>
+    <div class="field"><label for="measure-money">or an amount (₹)</label>
+      <input type="number" id="measure-money" name="money" min="1" step="0.01"></div>
+    <div class="popup-actions">
+      <button type="button" class="btn btn-secondary" id="measure-cancel">Cancel</button>
+      <button type="submit" class="btn">Add</button>
+    </div>
+  </form>
+</dialog>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 <th:block th:replace="~{fragments/payment :: script}"></th:block>
+<th:block th:replace="~{fragments/customer :: script}"></th:block>
 <script th:inline="javascript">
   const items = /*[[${searchable}]]*/ [];
+  const ask = /*[[${ask}]]*/ null; // a weighed item that was just scanned
   const box = document.getElementById('barcode');
   const found = document.getElementById('found');
   let on = -1; // the suggestion chosen with the arrow keys
@@ -103,14 +138,81 @@
       const name = document.createElement('span');
       name.textContent = item.name;
       const code = document.createElement('small');
-      code.textContent = (item.barcode || 'No barcode') + ' · ' + (item.stock > 0 ? item.stock + ' left' : 'No stock');
+      code.textContent = (item.barcode || 'No barcode') + ' · ' + (item.stock > 0 ? item.left + ' left' : 'No stock');
       name.appendChild(code);
       const price = document.createElement('strong');
-      price.textContent = '₹' + item.price;
+      price.textContent = item.price;
+      if (item.measured) button.dataset.ask = item.id;
       button.append(name, price);
       return button;
     }));
   }
+
+  // The category and the place in the list survive the reload after each item.
+  const browse = document.getElementById('browse');
+  function choose() {
+    if (!browse) return;
+    const chips = [...browse.querySelectorAll('#categories a')];
+    const saved = localStorage.getItem('snackCategory') || '';
+    const category = chips.some(a => a.dataset.category === saved) ? saved : '';
+    chips.forEach(a => a.classList.toggle('active', a.dataset.category === category));
+    browse.querySelectorAll('.dishes form').forEach(form => form.hidden = category !== '' && form.dataset.category !== category);
+  }
+  document.addEventListener('click', event => {
+    const link = event.target.closest('#categories a');
+    if (!link) return;
+    event.preventDefault();
+    localStorage.setItem('snackCategory', link.dataset.category);
+    choose();
+    box.focus(); // ready for the scanner
+  });
+  document.addEventListener('submit', () => sessionStorage.setItem('snackScroll', window.scrollY));
+  choose();
+  window.addEventListener('load', () => {
+    window.scrollTo(0, Number(sessionStorage.getItem('snackScroll')) || 0);
+    sessionStorage.removeItem('snackScroll');
+  });
+
+  // what is sold by weight or volume asks how much before it goes on the bill
+  const measure = document.getElementById('measure');
+  const quantity = document.getElementById('measure-quantity');
+  const money = document.getElementById('measure-money');
+  function howMuch(id) {
+    const item = items.find(one => String(one.id) === String(id));
+    if (!item) return;
+    const volume = item.unit === 'VOLUME' || item.unit === 'MILLILITRE';
+    document.getElementById('measure-id').value = item.id;
+    document.getElementById('measure-title').textContent = item.name;
+    document.getElementById('measure-price').textContent = item.price + ' · ' + item.left + ' left';
+    document.getElementById('measure-label').textContent = volume ? 'Millilitres (ml)' : 'Grams (g)';
+    document.getElementById('quick').replaceChildren(...[250, 500, 1000].map(size => {
+      const button = document.createElement('button');
+      // not a submit button, or Enter in the boxes below would press the first of these
+      button.type = 'button';
+      button.className = 'btn btn-secondary';
+      button.textContent = size < 1000 ? size + (volume ? ' ml' : ' g') : (volume ? '1 L' : '1 kg');
+      button.addEventListener('click', () => { quantity.value = size; money.value = ''; button.form.requestSubmit(); });
+      return button;
+    }));
+    quantity.value = money.value = '';
+    measure.showModal();
+    quantity.focus();
+  }
+  // only what was filled in is sent
+  measure.querySelector('form').addEventListener('submit', () => {
+    quantity.disabled = money.value !== '';
+    money.disabled = money.value === '';
+  });
+  quantity.addEventListener('input', () => money.value = '');
+  money.addEventListener('input', () => quantity.value = '');
+  document.getElementById('measure-cancel').addEventListener('click', () => { measure.close(); box.focus(); });
+  document.addEventListener('click', event => {
+    const button = event.target.closest('button[data-ask]');
+    if (!button) return;
+    event.preventDefault();
+    howMuch(button.dataset.ask);
+  });
+  if (ask) howMuch(ask);
 
   box.addEventListener('input', show);
   box.addEventListener('keydown', event => {

@@ -1,6 +1,7 @@
 package com.example.billing;
 
 import com.example.billing.launch.DesktopStart;
+import com.example.billing.licence.Brand;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
@@ -13,10 +14,10 @@ public class BillingApplication {
         if (desktop && !DesktopStart.prepare()) {
             System.exit(0);
         }
-        SpringApplication.run(BillingApplication.class, args);
+        var context = SpringApplication.run(BillingApplication.class, args);
         if (desktop) {
             DesktopStart.openBrowser();
-            System.out.println("Tribeni Bakery is running. Keep this window open; closing it stops the app.");
+            System.out.println(context.getBean(Brand.class).getName() + " is running. Keep this window open; closing it stops the app.");
         }
     }
 }

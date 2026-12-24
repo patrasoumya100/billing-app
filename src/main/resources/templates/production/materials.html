@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Raw Material Stock | Tribeni Bakery</title>
+  <title th:text="'Raw Material Stock | ' + ${@brand.name}">Raw Material Stock | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
     main.page { max-width: 1320px; padding-top: 14px; padding-bottom: 14px; }
@@ -56,9 +56,15 @@
           <option th:each="material : ${materials}" th:value="${material.id}" th:attr="data-price=${material.price}" th:text="|${material.name} (${material.unit})|">Atta (kg)</option>
         </select>
       </div>
-      <div><label for="received">Quantity came</label><input type="number" id="received" name="received" min="0" step="0.001"></div>
-      <div><label for="price">Price per unit (₹)</label><input type="number" id="price" name="price" min="0" step="0.01"></div>
-      <div><label for="wasted">Spoiled</label><input type="number" id="wasted" name="wasted" min="0" step="0.001"></div>
+      <div><label for="type">Type</label>
+        <select id="type" name="type">
+          <option value="received">Quantity received</option>
+          <option value="issued">Quantity issued</option>
+          <option value="wasted">Wastage</option>
+        </select>
+      </div>
+      <div><label for="quantity">Quantity</label><input type="number" id="quantity" name="quantity" min="0.001" step="0.001" required></div>
+      <div id="priceBox"><label for="price">Price per unit (₹)</label><input type="number" id="price" name="price" min="0" step="0.01"></div>
       <button type="submit" class="btn save">Save stock</button>
     </form>
 
@@ -72,10 +78,10 @@
     <div class="stock">
       <section>
         <h2>Day by day</h2>
-        <p th:if="${days.isEmpty()}">Nothing came in or was spoiled in these dates.</p>
+        <p th:if="${days.isEmpty()}">Nothing entered in these dates.</p>
         <div class="card card-flush" th:unless="${days.isEmpty()}">
           <table>
-            <thead><tr><th>Date</th><th>Material</th><th>Came</th><th>Price</th><th>Cost</th><th>Spoiled</th><th></th></tr></thead>
+            <thead><tr><th>Date</th><th>Material</th><th>Received</th><th>Price</th><th>Cost</th><th>Issued</th><th>Wastage</th><th></th></tr></thead>
             <tbody>
             <tr th:each="day : ${days}">
               <td th:text="${#temporals.format(day.date(), 'dd/MM/yy')}">Date</td>
@@ -83,6 +89,7 @@
               <td th:text="${day.came().signum() != 0} ? |${day.came().stripTrailingZeros().toPlainString()} ${day.unit()}| : '-'">50 kg</td>
               <td th:text="${day.price() != null} ? |₹${day.price()}| : '-'">₹40</td>
               <td th:text="${day.cost() != null} ? |₹${day.cost()}| : '-'">₹2000</td>
+              <td th:text="${day.issued().signum() != 0} ? |${day.issued().stripTrailingZeros().toPlainString()} ${day.unit()}| : '-'">-</td>
               <td th:text="${day.spoiled().signum() != 0} ? |${day.spoiled().stripTrailingZeros().toPlainString()} ${day.unit()}| : '-'">-</td>
               <td>
                 <form th:action="@{/production/materials/day/delete}" method="post">
@@ -102,7 +109,7 @@
         <form id="remove" th:action="@{/production/materials/remove}" method="post"></form>
         <div class="card card-flush">
           <table>
-            <thead><tr><th>Material</th><th th:if="${opening}">At start</th><th>Came</th><th>Used</th><th>Spoiled</th><th>Left</th></tr></thead>
+            <thead><tr><th>Material</th><th th:if="${opening}">At start</th><th>Received</th><th>Issued</th><th>Wastage</th><th>Left</th></tr></thead>
             <tbody>
             <tr th:each="m : ${stock.materials()}">
               <td><th:block th:text="${m.name()}">Atta</th:block>
@@ -119,8 +126,8 @@
         </div>
         <div class="card">
           <p class="money"><span>Bought</span><span th:text="|₹${stock.bought()}|">₹0</span></p>
-          <p class="money"><span>Used in products</span><span th:text="|₹${stock.usedCost()}|">₹0</span></p>
-          <p class="money error"><span>Spoiled loss</span><span th:text="|₹${stock.loss()}|">₹0</span></p>
+          <p class="money"><span>Issued</span><span th:text="|₹${stock.usedCost()}|">₹0</span></p>
+          <p class="money error"><span>Wastage loss</span><span th:text="|₹${stock.loss()}|">₹0</span></p>
           <p class="money"><span>Stock left worth</span><span th:text="|₹${stock.stockValue()}|">₹0</span></p>
         </div>
       </section>
@@ -133,6 +140,15 @@
   document.getElementById('materialId')?.addEventListener('change', event => {
     document.getElementById('price').value = event.target.selectedOptions[0].dataset.price || '';
   });
+  // only what is received has a price
+  const type = document.getElementById('type');
+  const showPrice = () => {
+    const received = type.value === 'received';
+    document.getElementById('priceBox').hidden = !received;
+    document.getElementById('price').disabled = !received;
+  };
+  type?.addEventListener('change', showPrice);
+  if (type) showPrice();
 </script>
 </body>
 </html>

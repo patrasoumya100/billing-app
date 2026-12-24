@@ -21,6 +21,8 @@ public class CafeBillItem {
     @Column(precision = 5, scale = 2)
     private BigDecimal gstRate;
     private int quantity;
+    @Column(precision = 12, scale = 2)
+    private BigDecimal typedAmount; // charged in place of price x quantity, when typed on Edit Bill
     private Integer sentQuantity; // already on a kitchen slip
     private Integer lastSlip; // how many of this line were on the latest slip
 
@@ -46,6 +48,9 @@ public class CafeBillItem {
     public int getQuantity() { return quantity; }
     public void setQuantity(int quantity) { this.quantity = quantity; }
 
+    public String getQuantityText() { return String.valueOf(quantity); }
+    public String getRateText() { return price.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString(); }
+
     public int getSentQuantity() { return sentQuantity != null ? sentQuantity : 0; }
     public void setSentQuantity(int sentQuantity) { this.sentQuantity = sentQuantity; }
     public int getLastSlip() { return lastSlip != null ? lastSlip : 0; }
@@ -56,6 +61,9 @@ public class CafeBillItem {
     }
 
     public BigDecimal getAmount() {
-        return price.multiply(BigDecimal.valueOf(quantity));
+        return typedAmount != null ? typedAmount : price.multiply(BigDecimal.valueOf(quantity));
     }
+
+    public boolean isTyped() { return typedAmount != null; }
+    public void setTypedAmount(BigDecimal typedAmount) { this.typedAmount = typedAmount; }
 }

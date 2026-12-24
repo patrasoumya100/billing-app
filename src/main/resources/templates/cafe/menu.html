@@ -3,61 +3,103 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Café Items &amp; Stock | Tribeni Bakery</title>
+  <title th:text="'Café Items &amp; Stock | ' + ${@brand.name}">Café Items &amp; Stock | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>
+    /* items and stock in one table: small boxes, so it fits a laptop */
+    .menu th, .menu td { padding: 8px 6px; }
+    .menu td input { margin: 0; padding: 8px; }
+    .menu td input[type="number"] { width: 80px; }
+    .menu td input.name { width: 150px; }
+    .menu td input[list] { width: 130px; }
+    .menu td input[type="checkbox"] { width: auto; }
+    .menu th select { width: auto; margin: 0; padding: 4px 6px; font: inherit; color: inherit; text-transform: uppercase; }
+    .menu .btn { min-width: 0; padding: 7px 12px; }
+  </style>
 </head>
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
-<main class="page">
+<main class="page" th:classappend="${allowed.contains('CAFE_STOCK')} ? 'page-wide'" th:with="stock=${allowed.contains('CAFE_STOCK')}">
   <h1>Items &amp; Stock</h1>
   <th:block th:replace="~{fragments/cafe-items-tabs :: tabs('items')}"></th:block>
-  <p class="subtitle">Café items and prices. Prices include GST. Untick Available when an item is sold out, then save.</p>
+  <p class="subtitle">Café items and prices. Prices include GST. Untick On sale when an item is sold out.
+    <th:block th:if="${stock}">Tick Count stock only for items you keep, enter what arrived or was thrown away, then save.</th:block></p>
   <p th:if="${message}" th:text="${message}" class="success"></p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
+  <div class="actions" style="justify-content: flex-end; margin-bottom: 12px;" th:if="${stock and !items.isEmpty()}">
+    <a class="btn btn-secondary" style="text-decoration: none;" id="download" th:href="@{/cafe/stock/download}">Download</a>
+  </div>
   <form th:action="@{/cafe/menu/save}" method="post">
     <div class="card card-flush">
-      <table>
-        <thead><tr><th>Item</th><th>Category</th><th>Price (₹)</th><th>GST %</th><th>Available</th><th></th></tr></thead>
+      <table class="menu">
+        <thead><tr><th>Item</th><th>Category</th><th>Price (₹)</th><th>GST %</th><th>On sale</th>
+          <th:block th:if="${stock}"><th>Count stock</th><th>In stock</th><th>Received</th><th>Wasted</th><th>
+            <select id="status" aria-label="Show status">
+              <option value="">Status: All</option>
+              <option>Out of stock</option><option>Low</option><option>OK</option><option>Not counted</option><option>Check</option>
+            </select></th></th:block>
+          <th></th></tr></thead>
         <tbody id="rows">
-        <tr th:each="item, row : ${items}">
+        <tr th:each="item, row : ${items}" th:attr="data-status=${stock and item.id != null} ? ${item.stockStatus}">
           <td>
             <input type="hidden" class="item-id" th:name="items[__${row.index}__].id" th:value="${item.id}">
-            <input type="text" aria-label="Item name" required th:name="items[__${row.index}__].name" th:value="${item.name}">
+            <input type="text" class="name" aria-label="Item name" required th:name="items[__${row.index}__].name" th:value="${item.name}">
           </td>
           <td><input type="text" aria-label="Category" list="categories" th:name="items[__${row.index}__].category" th:value="${item.category}"></td>
           <td><input type="number" step="0.01" min="0" aria-label="Price" required th:name="items[__${row.index}__].price" th:value="${item.price}"></td>
           <td><input type="number" step="0.01" min="0" max="100" aria-label="GST percent" required th:name="items[__${row.index}__].gstRate" th:value="${item.gstRate}"></td>
-          <td><input type="checkbox" aria-label="Available" style="width: auto;" value="true" th:name="items[__${row.index}__].available" th:checked="${item.available}"></td>
+          <td><input type="checkbox" aria-label="On sale" style="width: auto;" value="true" th:name="items[__${row.index}__].available" th:checked="${item.available}"></td>
+          <th:block th:if="${stock}">
+            <td><input type="checkbox" value="true" th:name="items[__${row.index}__].counted" th:checked="${item.counted}" th:aria-label="|Count stock of ${item.name}|"></td>
+            <td><strong th:text="${item.trackStock} ? ${item.stockQuantity} : '–'">0</strong></td>
+            <td><input type="number" min="0" step="1" th:name="items[__${row.index}__].received" th:value="${item.received}" th:aria-label="|Received ${item.name}|"></td>
+            <td><input type="number" min="0" step="1" th:name="items[__${row.index}__].wasted" th:value="${item.wasted}" th:aria-label="|Wasted ${item.name}|"></td>
+            <td>
+              <span class="hint" th:if="${!item.trackStock}">Not counted</span>
+              <span class="error" th:if="${item.trackStock and item.stockQuantity < 0}">Check: more sold than entered</span>
+              <span class="error" th:if="${item.trackStock and item.stockQuantity == 0}">Out of stock</span>
+              <span class="unsent" th:if="${item.trackStock and item.stockQuantity > 0 and item.stockQuantity <= 5}">Low</span>
+              <span class="success" th:if="${item.trackStock and item.stockQuantity > 5}">OK</span>
+            </td>
+          </th:block>
           <td><button type="button" class="btn btn-secondary remove-row">Remove</button></td>
         </tr>
         </tbody>
       </table>
     </div>
+    <p class="hint" id="none" hidden>No item has this status.</p>
     <datalist id="categories">
-      <option value="Coffee"></option><option value="Tea"></option><option value="Cakes"></option>
-      <option value="Snacks"></option><option value="Cold drinks"></option>
+      <option th:each="name : ${categories}" th:value="${name}"></option>
     </datalist>
     <div id="removed">
       <input type="hidden" name="removedIds" th:each="id : ${removedIds}" th:value="${id}">
     </div>
     <div class="actions">
       <button type="button" class="btn btn-secondary" id="addItem">+ Add item</button>
-      <button type="submit" class="btn">Save menu</button>
+      <button type="submit" class="btn">Save</button>
     </div>
   </form>
 
   <template id="newRow">
     <tr>
-      <td><input type="text" name="items[__i__].name" aria-label="Item name" placeholder="New item" required></td>
+      <td><input type="text" class="name" name="items[__i__].name" aria-label="Item name" placeholder="New item" required></td>
       <td><input type="text" name="items[__i__].category" aria-label="Category" list="categories"></td>
       <td><input type="number" step="0.01" min="0" name="items[__i__].price" aria-label="Price" required></td>
       <td><input type="number" step="0.01" min="0" max="100" name="items[__i__].gstRate" aria-label="GST percent" value="5" required></td>
-      <td><input type="checkbox" name="items[__i__].available" value="true" aria-label="Available" style="width: auto;" checked></td>
+      <td><input type="checkbox" name="items[__i__].available" value="true" aria-label="On sale" style="width: auto;" checked></td>
+      <th:block th:if="${allowed.contains('CAFE_STOCK')}">
+        <td><input type="checkbox" name="items[__i__].counted" value="true" aria-label="Count stock"></td>
+        <td>–</td>
+        <td><input type="number" min="0" step="1" name="items[__i__].received" aria-label="Received"></td>
+        <td><input type="number" min="0" step="1" name="items[__i__].wasted" aria-label="Wasted"></td>
+        <td></td>
+      </th:block>
       <td><button type="button" class="btn btn-secondary remove-row">Remove</button></td>
     </tr>
   </template>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/status-filter :: script}"></th:block>
 <script>
   const rows = document.getElementById('rows');
   const template = document.getElementById('newRow').innerHTML;

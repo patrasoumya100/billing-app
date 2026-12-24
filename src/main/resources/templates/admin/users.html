@@ -3,12 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Users &amp; Access | Tribeni Bakery</title>
+  <title th:text="'Users &amp; Access | ' + ${@brand.name}">Users &amp; Access | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
     .ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; margin: 12px 0; }
-    .ticks label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; color: var(--ink); }
-    .ticks input { width: auto; }
+    .ticks label { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 14px; color: var(--ink); }
+    .ticks input { width: auto; margin-top: 3px; }
+    .ticks small { display: block; color: var(--muted, #6b7280); font-size: 12px; }
+    .ticks small.partly { color: #b45309; }
     .group { margin: 12px 0 0; font-weight: 700; }
   </style>
 </head>
@@ -25,10 +27,12 @@
     <form th:action="@{/users/roles/save}" method="post">
       <input type="hidden" name="id" th:value="${role.id}">
       <div class="field"><label>Role name</label><input type="text" name="name" th:value="${role.name}" required></div>
-      <th:block th:each="part : ${ {'Factory', 'Café', 'Snacks'} }">
-        <p class="group" th:text="${part}">Section</p>
+      <th:block th:each="part : ${parts}">
+        <p class="group" th:text="${@brand.section(part)}">Section</p>
         <div class="ticks">
-          <label th:each="s : ${allScreens}" th:if="${s.section == part}"><input type="checkbox" name="screen" th:value="${s.name()}" th:checked="${role.screens.contains(s)}"><span th:text="${s.label}"></span></label>
+          <label th:each="m : ${menus}" th:if="${m.section == part}"><input type="checkbox" name="screen" th:value="${m.value()}" th:checked="${m.tickedFor(role.screens)}"><span><span th:text="${m.label}"></span>
+              <small th:unless="${m.contents().isEmpty()}" th:text="${m.contents()}"></small>
+              <small class="partly" th:unless="${m.partOf(role.screens).isEmpty()}" th:text="|Now only ${m.partOf(role.screens)}. Saving gives all of it.|"></small></span></label>
         </div>
       </th:block>
       <button type="submit" class="btn">Save role</button>
@@ -38,10 +42,11 @@
   <div class="card">
     <form th:action="@{/users/roles/save}" method="post">
       <div class="field"><label for="newRole">New role</label><input type="text" id="newRole" name="name" placeholder="e.g. Retail counter" required></div>
-      <th:block th:each="part : ${ {'Factory', 'Café', 'Snacks'} }">
-        <p class="group" th:text="${part}">Section</p>
+      <th:block th:each="part : ${parts}">
+        <p class="group" th:text="${@brand.section(part)}">Section</p>
         <div class="ticks">
-          <label th:each="s : ${allScreens}" th:if="${s.section == part}"><input type="checkbox" name="screen" th:value="${s.name()}"><span th:text="${s.label}"></span></label>
+          <label th:each="m : ${menus}" th:if="${m.section == part}"><input type="checkbox" name="screen" th:value="${m.value()}"><span><span th:text="${m.label}"></span>
+              <small th:unless="${m.contents().isEmpty()}" th:text="${m.contents()}"></small></span></label>
         </div>
       </th:block>
       <button type="submit" class="btn">Add role</button>
