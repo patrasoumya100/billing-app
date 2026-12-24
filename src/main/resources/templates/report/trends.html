@@ -25,6 +25,8 @@
   </div>
 
   <th:block th:if="${view == 'overall'}">
+  <h2 class="section-title" th:text="${#temporals.format(trends.selected().atDay(1), 'MMMM yyyy')}">Month</h2>
+  <div th:replace="~{fragments/overview :: cards(${cards})}"></div>
   <div class="card">
     <h2>Monthly sales, last 12 months (₹)</h2>
     <div class="columns">

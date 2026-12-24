@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!-- the headline figures and donut charts of a period, for all three sections -->
+<div class="stats" th:fragment="cards(cards)">
+  <div class="card stat" th:each="card : ${cards}">
+    <span th:text="${card.label()}">Sales</span>
+    <strong th:text="${card.money()} ? '₹' + ${#numbers.formatDecimal(card.value(), 1, 2)} : ${card.value()}">0</strong>
+    <small th:if="${card.change() == null}"
+           th:text="${card.label() == 'Balance due'} ? 'As of today' : 'Nothing to compare with'">Nothing</small>
+    <small th:if="${card.change() != null}" th:classappend="${card.change() > 0} ? 'up' : (${card.change() < 0} ? 'down')"
+           th:text="|${card.change() > 0 ? '▲ ' : (card.change() < 0 ? '▼ ' : '')}${#numbers.formatInteger(card.change() < 0 ? -card.change() : card.change(), 1)}% on the period before|">0%</small>
+  </div>
+</div>
+
+<div class="donuts" th:fragment="donuts(charts)">
+  <div class="card" th:each="chart : ${charts}">
+    <h2 th:text="${chart.title()}">Payment</h2>
+    <p class="hint" th:text="${chart.hint()}">How</p>
+    <p th:if="${chart.slices().isEmpty()}">Nothing in this period.</p>
+    <div class="donut" th:unless="${chart.slices().isEmpty()}" th:style="|background: ${chart.ring()}|" aria-hidden="true"></div>
+    <ul class="legend">
+      <li th:each="slice : ${chart.slices()}">
+        <i th:style="|background: ${slice.colour()}|"></i>
+        <span th:text="${slice.label()}">Cash</span>
+        <strong th:text="|₹${#numbers.formatDecimal(slice.amount(), 1, 0)}|">₹0</strong>
+        <small th:text="${slice.share()}">0%</small>
+      </li>
+    </ul>
+  </div>
+</div>
+</body>
+</html>

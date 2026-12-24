@@ -9,15 +9,15 @@
         button {
             padding: 6px 12px;
             font-size: 14px;
-            background-color: #4CAF50;
+            background-color: #c8332b;
             color: white;
             border: none;
-            border-radius: 4px;
+            border-radius: 10px;
             cursor: pointer;
             transition: background-color 0.3s ease;
         }
         button:hover {
-            background-color: #45a049;
+            background-color: #a32720;
         }
 
         button:disabled {
@@ -43,10 +43,20 @@
             .bill-items th:first-child, .bill-items td:first-child { text-align: left; }
             .bill-items td input { padding: 5px 8px; }
             .bill-items td:first-child input { text-align: left !important; width: 160px !important; border-color: transparent; background: none; }
-            .bill-side { position: sticky; top: 16px; }
+            .bill-side { position: sticky; top: 80px; }
             .bill-side .line { justify-content: space-between; }
             .bill-side .words { font-size: 13px; color: #6b7280; margin: 0 0 14px; }
             .bill-side input, .bill-side .btn { width: 100%; }
+            .bill-tools { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 10px; }
+            .bill-tools input[type="search"] { width: 180px; margin: 0; }
+            .bill-tools label { display: flex; align-items: center; gap: 6px; margin: 0; }
+            .bill-tools label input { width: auto; margin: 0; }
+            .bill-tools button, .quick button { background: #fff; color: #1f2937; border: 1px solid #d1d5db; }
+            .bill-tools button:hover, .quick button:hover { background: #f3f4f6; }
+            .rate { margin-left: 4px; font-size: 12px; color: #6b7280; white-space: nowrap; }
+            .bill-items tr.filled td { background: #fffbeb; }
+            .quick { display: flex; gap: 8px; margin: -4px 0 10px; }
+            .quick button { flex: 1; }
         }
 
         /* page furniture added for the screen; never printed */
@@ -107,6 +117,14 @@
             <input type="hidden" th:field="*{invoiceNo}"/>
         </div>
 
+        <div class="bill-tools no-print">
+            <input type="search" id="findItem" placeholder="Find item…" aria-label="Find item" autocomplete="off">
+            <label><input type="checkbox" id="onlyBilled"> Only items in this bill</label>
+            <button type="button" id="fillOrder" th:if="${!pending.isEmpty()}">Fill from daily order</button>
+            <button type="button" id="fillLast" th:if="${lastDate != null}"
+                    th:text="|Same as last bill (${#temporals.format(lastDate, 'dd-MM')})|">Same as last bill</button>
+            <button type="button" id="clearItems">Clear</button>
+        </div>
         <table class="bill-items">
             <tr>
                 <th>Item</th>
@@ -118,12 +136,14 @@
                 <td>
                     <input th:name="'items[' + ${iterStat.index} + '].particular'"
                            th:value="${particular.name}" readonly tabindex="-1" />
+                    <span class="rate no-print" th:text="|₹${particular.amount}|">₹0</span>
                     <input type="hidden" th:name="'items[' + ${iterStat.index} + '].amount'"
                            th:value="${particular.amount}" class="rate-hidden" />
                 </td>
                 <td>
                     <input th:name="'items[' + ${iterStat.index} + '].quantity'"
                            value="0" type="number" min="0" class="quantity-input"
+                           th:attr="data-pending=${pending.get(particular.name)}, data-last=${lastQuantities != null ? lastQuantities.get(particular.name) : null}, aria-label=|Quantity of ${particular.name}|"
                            style="width: 80px; text-align: right;" />
                 </td>
                 <td>
@@ -141,7 +161,7 @@
         <div class="line"><span>Total Items</span> <span id="totalItems">0</span></div>
         <div class="line"><span>Total Amount</span> <span id="totalAmount">0</span></div>
         <div class="line">
-            <span>Balance due</span> <span id="oldDueDisplay" th:text="*{oldDue}">0.0</span>
+            <span>Previous balance</span> <span id="oldDueDisplay" th:text="*{oldDue}">0.0</span>
             <input type="hidden" th:field="*{oldDue}"/>
         </div>
         <div class="line total"><span>Total Payable</span> <span id="totalPayable">0.00</span></div>
@@ -150,8 +170,14 @@
             <label for="paid">Paid</label>
             <input th:field="*{paid}" type="number" min="0"/>
         </div>
+        <div class="quick no-print">
+            <button type="button" id="paidFull">Paid in full</button>
+            <button type="button" id="paidNone">Nothing paid</button>
+        </div>
+        <div class="line"><span>Balance due after this bill</span> <strong id="balanceAfter">0.00</strong></div>
         <div class="no-print">
             <button type="submit" class="btn">Order</button>
+            <p class="center"><a th:href="@{/receive-payment(name=*{name})}">Receive payment without a bill</a></p>
         </div>
     </aside>
 </form>
@@ -220,6 +246,10 @@ window.addEventListener('DOMContentLoaded', () => {
 
         const inWords = convertNumberToWords(totalPayable);
         document.getElementById('amountInWords').textContent = inWords;
+
+        const paid = parseFloat(document.getElementById('paid').value) || 0;
+        document.getElementById('balanceAfter').textContent = Math.round(totalPayable - paid).toFixed(2);
+        rows.forEach(box => box.closest('tr').classList.toggle('filled', (parseInt(box.value) || 0) > 0));
     }
 
     // the amount follows the quantity until someone types their own
@@ -237,15 +267,84 @@ window.addEventListener('DOMContentLoaded', () => {
 
     updateTotals();
 
+    const quantities = [...document.querySelectorAll('input.quantity-input')];
+    const entered = () => quantities.some(box => (parseInt(box.value) || 0) > 0);
+
     // Pending quantities depend on customer and date, so reload when either changes
     const nameSelect = document.getElementById('customerName');
     const dateInput = document.querySelector('input[type="date"]');
-    function reload() {
+    function reload(event) {
         if (!nameSelect.value || !dateInput.value) return;
+        if (entered() && !confirm('The quantities entered will be cleared. Continue?')) {
+            // put back what the page was loaded for, so its balance and pending still match
+            const field = event.target;
+            field.value = field === nameSelect
+                ? [...field.options].find(option => option.defaultSelected)?.value ?? '' : field.defaultValue;
+            return;
+        }
         window.location.href = `/order-form?name=${encodeURIComponent(nameSelect.value)}&date=${dateInput.value}`;
     }
     nameSelect.addEventListener('change', reload);
     dateInput.addEventListener('change', reload);
+
+    // search, and only what is in the bill
+    const findItem = document.getElementById('findItem');
+    const onlyBilled = document.getElementById('onlyBilled');
+    function filter() {
+        const word = findItem.value.trim().toLowerCase();
+        quantities.forEach(box => {
+            const row = box.closest('tr');
+            row.hidden = !row.querySelector('input[readonly]').value.toLowerCase().includes(word)
+                || onlyBilled.checked && !(parseInt(box.value) > 0);
+        });
+    }
+    findItem.addEventListener('input', filter);
+    onlyBilled.addEventListener('change', filter);
+
+    function set(box, value) {
+        box.value = value;
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    // empty boxes are filled; what has been typed stays
+    function fill(source) {
+        quantities.forEach(box => {
+            if (box.dataset[source] > 0 && !(parseInt(box.value) > 0)) set(box, box.dataset[source]);
+        });
+        filter();
+    }
+    document.getElementById('fillOrder')?.addEventListener('click', () => fill('pending'));
+    document.getElementById('fillLast')?.addEventListener('click', () => fill('last'));
+    document.getElementById('clearItems').addEventListener('click', () => {
+        quantities.forEach(box => set(box, 0));
+        filter();
+    });
+
+    const paid = document.getElementById('paid');
+    paid.addEventListener('input', updateTotals);
+    function pay(amount) {
+        paid.value = amount;
+        updateTotals();
+    }
+    document.getElementById('paidFull').addEventListener('click',
+        () => pay(Math.max(0, Math.round(Number(document.getElementById('totalPayable').textContent)))));
+    document.getElementById('paidNone').addEventListener('click', () => pay(0));
+
+    // Enter and the arrows move between quantities; Enter must not save a half-made bill
+    quantities.forEach(box => {
+        box.addEventListener('focus', () => box.select());
+        box.addEventListener('keydown', event => {
+            const step = { Enter: 1, ArrowDown: 1, ArrowUp: -1 }[event.key];
+            if (!step) return;
+            event.preventDefault();
+            const shown = quantities.filter(one => !one.closest('tr').hidden);
+            shown[shown.indexOf(box) + step]?.focus();
+        });
+    });
+    findItem.addEventListener('keydown', event => {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        quantities.find(box => !box.closest('tr').hidden)?.focus();
+    });
 
     // one click, one bill
     const form = document.querySelector('form[action$="/submit"]');

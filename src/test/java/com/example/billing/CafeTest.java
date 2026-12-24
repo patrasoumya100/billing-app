@@ -56,6 +56,12 @@ class CafeTest {
     @Autowired
     private CafeBillService billService;
 
+    private void category(Long itemId, String category) {
+        CafeMenuItem item = menuRepository.findById(itemId).orElseThrow();
+        item.setCategory(category);
+        menuRepository.save(item);
+    }
+
     private Long menuItem(String name, String price, String gst) {
         CafeMenuItem item = new CafeMenuItem();
         item.setName(name);
@@ -465,9 +471,31 @@ class CafeTest {
         var buyer = reportService.trends(LocalDate.now(), LocalDate.now()).buyers().get(0);
         assertEquals("Asha", buyer.name());
         assertEquals(2, buyer.visits());
-        mvc.perform(get("/cafe/sales/trends")).andExpect(content().string(containsString("9876543210")));
+        // Trending no longer lists customers; the Customers screen does
+        mvc.perform(get("/cafe/sales/trends")).andExpect(content().string(not(containsString("9876543210"))));
         mvc.perform(get("/cafe/bills")).andExpect(content().string(containsString(">Asha</td>")))
                 .andExpect(content().string(containsString(">9876543210</td>")));
+    }
+
+    @Test
+    void trendingSplitsTheMoneyByPaymentOrderTypeAndCategory() {
+        Long tea = menuItem("Tea", "40", "5");
+        category(tea, "Drinks");
+        Long cake = menuItem("Cake", "60", "5");
+        category(cake, "Bakes");
+        CafeBill bill = billService.add(null, null, tea);
+        billService.add(bill.getId(), null, cake);
+        billService.pay(bill.getId(), "Cash");
+
+        var overview = reportService.trends(LocalDate.now(), LocalDate.now()).overview();
+        assertEquals(0, new BigDecimal("100").compareTo(overview.cards().get(0).value()));
+        assertEquals(null, overview.cards().get(0).change()); // nothing was sold the day before
+        assertEquals("Cash", overview.charts().get(0).slices().get(0).label());
+        assertEquals("Takeaway", overview.charts().get(1).slices().get(0).label());
+        var categories = overview.charts().get(2).slices();
+        assertEquals("Bakes", categories.get(0).label());
+        assertEquals("60%", categories.get(0).share());
+        assertEquals("40%", categories.get(1).share());
     }
 
     @Test
@@ -582,11 +610,11 @@ class CafeTest {
         var both = user("b").authorities(new SimpleGrantedAuthority(Screen.CAFE_MENU.authority()),
                 new SimpleGrantedAuthority(Screen.CAFE_STOCK.authority()));
         mvc.perform(get("/cafe/menu").with(both))
-                .andExpect(content().string(containsString("href=\"/cafe/menu\">Items &amp; Stock</a>")))
-                .andExpect(content().string(not(containsString("href=\"/cafe/stock\">Items &amp; Stock</a>"))));
+                .andExpect(content().string(menuLink("/cafe/menu", "Items &amp; Stock")))
+                .andExpect(content().string(not(menuLink("/cafe/stock", "Items &amp; Stock"))));
         var stockOnly = user("s").authorities(new SimpleGrantedAuthority(Screen.CAFE_STOCK.authority()));
         mvc.perform(get("/cafe/stock").with(stockOnly))
-                .andExpect(content().string(containsString("href=\"/cafe/stock\">Items &amp; Stock</a>")))
+                .andExpect(content().string(menuLink("/cafe/stock", "Items &amp; Stock")))
                 .andExpect(content().string(not(containsString("href=\"/cafe/menu\""))));
         mvc.perform(get("/cafe/menu").with(stockOnly)).andExpect(status().isForbidden());
     }
@@ -609,5 +637,16 @@ class CafeTest {
                 assertEquals(3.0, sheet.getRow(1).getCell(2).getNumericCellValue());
             }
         }
+    }
+
+    /** A link in the top menu: its address and name, ignoring the icon and highlight. */
+    private static org.hamcrest.Matcher<String> menuLink(String path, String label) {
+        return new org.hamcrest.FeatureMatcher<>(org.hamcrest.Matchers.containsString("href=\"" + path + "\">" + label + "</a>"),
+                "menu link", "page") {
+            @Override
+            protected String featureValueOf(String page) {
+                return page.replace(" class=\"active\"", "").replaceAll("<svg[^>]*><use[^>]*></use></svg><span>([^<]*)</span>", "$1");
+            }
+        };
     }
 }

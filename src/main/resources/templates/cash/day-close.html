@@ -17,7 +17,7 @@
 <main class="page">
   <h1 class="no-print">Day Closing</h1>
   <p class="subtitle no-print">Count the cash in the drawer and check it against the day's bills and cash expenses.</p>
-  <p th:if="${message}" th:text="${message}" class="no-print"></p>
+  <p th:if="${message}" th:text="${message}" class="success no-print"></p>
   <p th:if="${error}" th:text="${error}" class="error no-print"></p>
   <div class="card no-print">
     <form class="filters" th:action="@{${counter.path + '/day-close'}}" method="get">

@@ -49,8 +49,8 @@ public class ShopWindow {
         page.add(row(new JLabel("2. Logo (optional):"), pick, logo));
 
         page.add(row(new JLabel("3. Features they bought:"), tickAll("Tick all", true), tickAll("Clear", false)));
-        JPanel columns = new JPanel(new GridLayout(1, 3, 12, 0));
-        for (String section : new String[]{"Factory", "Café", "Snacks"}) {
+        JPanel columns = new JPanel(new GridLayout(1, 4, 12, 0));
+        for (String section : new String[]{"Factory", "Café", "Snacks", "Business"}) {
             JPanel column = new JPanel();
             column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
             column.setBorder(BorderFactory.createTitledBorder(section));

@@ -42,6 +42,10 @@ public class DailyOrderController {
         model.addAttribute("customers", customerService.findAll());
         model.addAttribute("items", particularRepository.findAll());
         model.addAttribute("quantities", dailyOrderService.quantities(day));
+        // to copy from
+        model.addAttribute("yesterday", dailyOrderService.ordered(day.minusDays(1)));
+        model.addAttribute("lastWeek", dailyOrderService.ordered(day.minusDays(7)));
+        model.addAttribute("today", LocalDate.now());
         return "daily/daily-orders";
     }
 
@@ -65,6 +69,8 @@ public class DailyOrderController {
         LocalDate day = date != null ? date : LocalDate.now();
         model.addAttribute("date", day);
         model.addAttribute("rows", stockService.plan(day));
+        model.addAttribute("waiting", dailyOrderService.waiting(day));
+        model.addAttribute("today", LocalDate.now());
         return "daily/daily-totals";
     }
 

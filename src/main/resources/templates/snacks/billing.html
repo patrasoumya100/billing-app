@@ -6,7 +6,8 @@
   <title th:text="'Snacks Billing | ' + ${@brand.name}">Snacks Billing | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
-    .scan input { font-size: 18px; }
+    .scan { padding: 16px; }
+    .scan input { min-height: 50px; font-size: 18px; }
     .quick { display: flex; gap: 8px; margin: 12px 0; }
     .quick button { flex: 1; }
     .found { margin-top: 6px; max-height: 320px; overflow-y: auto; }

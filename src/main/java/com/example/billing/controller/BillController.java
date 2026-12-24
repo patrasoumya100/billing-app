@@ -70,7 +70,13 @@ public class BillController {
                          HttpServletRequest request, Model model, RedirectAttributes redirect) {
         try {
             if (!confirmed) {
-                Order bill = billCorrectionService.bill(id);
+                Order bill = billCorrectionService.cancellable(id);
+                if (bill.isPayment()) {
+                    return Confirmation.ask(model, request, "Cancel this payment?", List.of(
+                            "₹" + bill.getPaid() + " received from " + bill.getName(),
+                            "Dated " + bill.getDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))),
+                            "Yes, cancel the payment", "/view-order-details/" + id);
+                }
                 return Confirmation.ask(model, request, "Cancel this bill?", List.of(
                         "Bill " + bill.getInvoiceNo() + " for " + bill.getName(),
                         "Dated " + bill.getDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")),
@@ -78,7 +84,8 @@ public class BillController {
                         "Yes, cancel the bill", "/view-order-details/" + id);
             }
             Order order = billCorrectionService.cancel(id);
-            redirect.addFlashAttribute("message", "Bill " + order.getInvoiceNo() + " cancelled.");
+            redirect.addFlashAttribute("message", order.isPayment()
+                    ? "Payment of ₹" + order.getPaid() + " cancelled." : "Bill " + order.getInvoiceNo() + " cancelled.");
             redirect.addAttribute("name", order.getName());
             return "redirect:/fetch-orders";
         } catch (InvalidOrderException e) {

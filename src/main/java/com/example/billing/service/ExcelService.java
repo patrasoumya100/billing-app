@@ -2,6 +2,7 @@ package com.example.billing.service;
 
 import com.example.billing.dto.Bar;
 import com.example.billing.dto.CustomerItemSales;
+import com.example.billing.dto.FactorySales;
 import com.example.billing.dto.CustomerSales;
 import com.example.billing.dto.ExportSheet;
 import com.example.billing.dto.ParticularSales;
@@ -32,33 +33,49 @@ import java.util.stream.Collectors;
 @Service
 public class ExcelService {
 
-    public byte[] customerSales(List<CustomerSales> sales, Map<String, List<CustomerItemSales>> items) {
+    public byte[] customerSales(List<FactorySales.CustomerRow> sales, Map<String, List<CustomerItemSales>> items) {
         List<Object[]> rows = new ArrayList<>();
-        BigDecimal total = BigDecimal.ZERO;
-        for (CustomerSales sale : sales) {
+        BigDecimal billed = BigDecimal.ZERO;
+        BigDecimal paid = BigDecimal.ZERO;
+        for (FactorySales.CustomerRow sale : sales) {
             String taken = items.getOrDefault(sale.name(), List.of()).stream()
                     .map(item -> item.item() + ": " + item.quantity())
                     .collect(Collectors.joining(", "));
-            rows.add(new Object[]{sale.name(), sale.totalSales(), sale.averageSales(), taken});
-            total = total.add(sale.totalSales());
+            rows.add(new Object[]{sale.name(), sale.billed(), sale.average(), taken, sale.bills(), sale.paid(),
+                    sale.balance()});
+            billed = billed.add(sale.billed());
+            paid = paid.add(sale.paid());
         }
         return workbook("Customer Sales",
-                new String[]{"Customer Name", "Total Sales (Rs)", "Average Sales per Day (Rs)", "Items Taken (Quantity)"},
-                rows, new Object[]{"Grand Total", total});
+                new String[]{"Customer Name", "Total Sales (Rs)", "Average Sales per Day (Rs)", "Items Taken (Quantity)",
+                        "Bills", "Paid (Rs)", "Balance due (Rs)"},
+                rows, new Object[]{"Grand Total", billed, "", "", "", paid});
     }
 
-    public byte[] particularSales(List<ParticularSales> sales, Map<String, List<CustomerItemSales>> customers) {
+    public byte[] particularSales(List<FactorySales.ItemRow> sales, Map<String, List<CustomerItemSales>> customers) {
         List<Object[]> rows = new ArrayList<>();
         long total = 0;
-        for (ParticularSales sale : sales) {
+        BigDecimal amount = BigDecimal.ZERO;
+        for (FactorySales.ItemRow sale : sales) {
             String takenBy = customers.getOrDefault(sale.name(), List.of()).stream()
                     .map(taken -> taken.customer() + ": " + taken.quantity())
                     .collect(Collectors.joining(", "));
-            rows.add(new Object[]{sale.name(), sale.quantity(), takenBy});
+            rows.add(new Object[]{sale.name(), sale.quantity(), takenBy, sale.amount(), sale.share()});
             total += sale.quantity();
+            amount = amount.add(sale.amount());
         }
-        return workbook("Item Sales", new String[]{"Item", "Total Quantity", "Customers (Quantity)"},
-                rows, new Object[]{"Grand Total", total});
+        return workbook("Item Sales",
+                new String[]{"Item", "Total Quantity", "Customers (Quantity)", "Amount (Rs)", "Share"},
+                rows, new Object[]{"Grand Total", total, "", amount});
+    }
+
+    public byte[] dues(List<FactorySales.Due> dues) {
+        List<Object[]> rows = dues.stream().map(due -> new Object[]{due.name(), due.balance(),
+                due.lastBill() != null ? due.lastBill().toString() : "",
+                due.lastPayment() != null ? due.lastPayment().toString() : ""}).toList();
+        return workbook("Balance due", new String[]{"Customer Name", "Balance due (Rs)", "Last bill", "Last payment"},
+                rows, new Object[]{"Grand Total",
+                        dues.stream().map(FactorySales.Due::balance).reduce(BigDecimal.ZERO, BigDecimal::add)});
     }
 
     /** The café's stock as it is now. */

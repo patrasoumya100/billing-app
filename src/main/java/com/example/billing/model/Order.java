@@ -31,6 +31,7 @@ public class Order {
     private int invoiceNo;
 
 
+    @org.hibernate.annotations.BatchSize(size = 200) // the Orders screen shows the items of many bills
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> items = new ArrayList<>();
 
@@ -77,6 +78,25 @@ public class Order {
 
     public void setPaid(BigDecimal paid) {
         this.paid = paid != null ? paid : BigDecimal.ZERO;
+    }
+
+    /** Money received without a bill: no items, only what was paid. */
+    public boolean isPayment() {
+        return totalItems == 0 && paid != null && paid.signum() > 0;
+    }
+
+    /** "Bill", "Payment", or "Balance set" for an entry that only fixes what is owed. */
+    public String getType() {
+        return totalItems > 0 ? "Bill" : isPayment() ? "Payment" : "Balance set";
+    }
+
+    /**
+     * What was owed before this entry. Payable is that plus the total, rounded to whole rupees,
+     * so rounding the difference gives it back.
+     */
+    public BigDecimal getPreviousDue() {
+        return totalPayable.subtract(totalAmount)
+                .setScale(0, java.math.RoundingMode.HALF_DOWN).setScale(2);
     }
 
     public List<OrderItem> getItems() {

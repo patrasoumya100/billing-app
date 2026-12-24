@@ -8,7 +8,8 @@ import java.util.List;
  * Bar lengths are percentages of the largest one.
  */
 public record CafeTrends(BigDecimal total, int bills, List<Bar> items, List<String> notSold,
-                         boolean byMonth, List<Bar> timeline, List<Bar> hours, List<Buyer> buyers) {
+                         boolean byMonth, List<Bar> timeline, List<Bar> hours, List<Buyer> buyers,
+                         SalesOverview overview) {
 
     /** A customer known by phone number: how often they came and what they spent in the period. */
     public record Buyer(String phone, String name, int visits, BigDecimal amount, java.time.LocalDate lastVisit) {

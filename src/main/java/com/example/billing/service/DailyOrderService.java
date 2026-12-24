@@ -7,6 +7,7 @@ import com.example.billing.model.Particular;
 import com.example.billing.repository.CustomerRepository;
 import com.example.billing.repository.DailyOrderRepository;
 import com.example.billing.repository.DailyTotalRepository;
+import com.example.billing.repository.OrderRepository;
 import com.example.billing.repository.ParticularRepository;
 import com.example.billing.repository.StockCountRepository;
 import org.springframework.stereotype.Service;
@@ -25,10 +26,13 @@ public class DailyOrderService {
     private final ParticularRepository particularRepository;
 
     private final StockCountRepository countRepository;
+    private final OrderRepository billRepository; // the bills, not the daily orders
 
     public DailyOrderService(DailyOrderRepository orderRepository, DailyTotalRepository totalRepository,
                              StockCountRepository countRepository,
-                             CustomerRepository customerRepository, ParticularRepository particularRepository) {
+                             CustomerRepository customerRepository, ParticularRepository particularRepository,
+                             OrderRepository billRepository) {
+        this.billRepository = billRepository;
         this.orderRepository = orderRepository;
         this.totalRepository = totalRepository;
         this.countRepository = countRepository;
@@ -42,10 +46,37 @@ public class DailyOrderService {
                 Collectors.toMap(DailyOrder::getItemName, DailyOrder::getQuantity, Integer::sum)));
     }
 
+    /**
+     * What each customer ordered for the day: what is still to deliver, plus what their bills have taken
+     * off it. By customer name, then item name.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Map<String, Integer>> ordered(LocalDate date) {
+        Map<String, Map<String, Integer>> ordered = new HashMap<>();
+        quantities(date).forEach((customer, items) -> ordered.put(customer, new HashMap<>(items)));
+        billRepository.findByDateBetween(date, date).forEach(bill -> bill.getItems().forEach(line -> {
+            int delivered = Math.min(line.getQuantity(), line.getPendingQty());
+            if (delivered > 0) {
+                ordered.computeIfAbsent(bill.getName(), name -> new HashMap<>())
+                        .merge(line.getParticular(), delivered, Integer::sum);
+            }
+        }));
+        return ordered;
+    }
+
     /** Pending quantity per item for one customer. */
     public Map<String, Integer> pending(String customerName, LocalDate date) {
         return orderRepository.findByCustomerNameAndOrderDate(customerName, date).stream()
                 .collect(Collectors.toMap(DailyOrder::getItemName, DailyOrder::getQuantity, Integer::sum));
+    }
+
+    /** For each item, the customers still to get it and how many, by customer name. */
+    public Map<String, Map<String, Integer>> waiting(LocalDate date) {
+        Map<String, Map<String, Integer>> waiting = new HashMap<>();
+        orderRepository.findByOrderDate(date).stream().filter(order -> order.getQuantity() > 0)
+                .forEach(order -> waiting.computeIfAbsent(order.getItemName(), item -> new TreeMap<>())
+                        .merge(order.getCustomerName(), order.getQuantity(), Integer::sum));
+        return waiting;
     }
 
     /** Total still due per item, by item name. */

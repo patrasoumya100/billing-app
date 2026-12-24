@@ -32,11 +32,11 @@ public class CashController {
     /** The counter whose address was asked for. */
     @ModelAttribute("counter")
     public Counter counter(HttpServletRequest request) {
-        return request.getRequestURI().substring(request.getContextPath().length()).startsWith("/cafe")
-                ? Counter.CAFE : Counter.SNACKS;
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        return path.startsWith("/cafe") ? Counter.CAFE : path.startsWith("/snacks") ? Counter.SNACKS : Counter.FACTORY;
     }
 
-    @GetMapping({"/cafe/expenses", "/snacks/expenses"})
+    @GetMapping({"/expenses", "/cafe/expenses", "/snacks/expenses"})
     public String expenses(@ModelAttribute("counter") Counter counter,
                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -58,7 +58,7 @@ public class CashController {
         return "cash/expenses";
     }
 
-    @PostMapping({"/cafe/expenses", "/snacks/expenses"})
+    @PostMapping({"/expenses", "/cafe/expenses", "/snacks/expenses"})
     public String add(@ModelAttribute("counter") Counter counter,
                       @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                       @RequestParam String type, @RequestParam String amount, @RequestParam String payment,
@@ -72,7 +72,7 @@ public class CashController {
         return "redirect:" + counter.getPath() + "/expenses?from=" + date + "&to=" + date;
     }
 
-    @PostMapping({"/cafe/expenses/{id}/cancel", "/snacks/expenses/{id}/cancel"})
+    @PostMapping({"/expenses/{id}/cancel", "/cafe/expenses/{id}/cancel", "/snacks/expenses/{id}/cancel"})
     public String cancel(@ModelAttribute("counter") Counter counter, @PathVariable Long id,
                          @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                          @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,

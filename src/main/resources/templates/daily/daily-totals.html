@@ -6,6 +6,24 @@
   <title th:text="'Production Demand | ' + ${@brand.name}">Production Demand | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <link rel="stylesheet" th:href="@{/css/receipt.css}">
+  <style>
+    @media screen {
+      .day { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+      .day .chips { margin: 0; }
+      .figures { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+      .figures .card { margin: 0; padding: 14px 16px; }
+      .figures span { color: var(--muted); font-size: 13px; }
+      .figures strong { display: block; font-size: 26px; }
+      .demand td input { width: 90px; margin: 0; }
+      .demand tr.make td { background: #fffbeb; }
+      .demand tr.make td:last-child strong { color: var(--brand); font-size: 18px; }
+      .demand .items-trigger { margin: 0 0 0 8px; font-size: 13px; }
+      .demand:not(.all) tr.idle { display: none; }
+      .show-all { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+      .show-all input { width: auto; margin: 0; }
+      @media (max-width: 600px) { .figures { grid-template-columns: 1fr 1fr; } }
+    }
+  </style>
 </head>
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
@@ -15,6 +33,20 @@
     <span class="no-print">Correct the Left figure after checking the shelf.</span></p>
   <p th:if="${message}" th:text="${message}" class="success"></p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
+  <div class="day no-print">
+    <nav class="chips">
+      <a th:href="@{/daily-totals(date=${date.minusDays(1)})}">&larr; Day before</a>
+      <a th:href="@{/daily-totals(date=${today})}" th:classappend="${date == today} ? 'active'">Today</a>
+      <a th:href="@{/daily-totals(date=${today.plusDays(1)})}" th:classappend="${date == today.plusDays(1)} ? 'active'">Tomorrow</a>
+      <a th:href="@{/daily-totals(date=${date.plusDays(1)})}">Day after &rarr;</a>
+    </nav>
+  </div>
+  <div class="figures no-print" th:unless="${rows.isEmpty()}">
+    <div class="card"><span>Items to make</span><strong id="makeItems">0</strong></div>
+    <div class="card"><span>To make</span><strong id="makeUnits">0</strong></div>
+    <div class="card"><span>Today's order</span><strong id="orderUnits">0</strong></div>
+    <div class="card"><span>Left from earlier days</span><strong id="leftUnits">0</strong></div>
+  </div>
   <div class="card no-print">
     <form class="filters" th:action="@{/daily-totals}" method="get">
       <div><label for="date">Date</label><input type="date" id="date" name="date" th:value="${date}" required></div>
@@ -22,26 +54,34 @@
   </div>
   <form th:action="@{/daily-totals/save}" method="post">
     <input type="hidden" name="date" th:value="${date}">
+    <label class="show-all no-print" th:unless="${rows.isEmpty()}"><input type="checkbox" id="showAll"> Show items with no order and nothing left</label>
+    <p class="hint no-print" id="nothing" hidden>No order for this day and nothing left. Tick the box above to enter stock.</p>
     <div class="card card-flush grid-scroll">
-      <table>
+      <table class="demand">
         <thead><tr><th>Item</th><th>Left from earlier days</th><th>Today's order</th><th>To make</th></tr></thead>
         <tbody>
         <tr th:if="${rows.isEmpty()}"><td colspan="4">No items yet. Add them under Setup.</td></tr>
         <!-- items with nothing to show stay on screen for entering stock, but are not printed -->
-        <tr th:each="row : ${rows}" th:classappend="${row.left() == 0 and row.order() == 0} ? 'no-print'">
-          <td th:text="${row.item()}">Item</td>
+        <tr data-item th:each="row : ${rows}" th:classappend="|${row.left() == 0 and row.order() == 0 ? 'no-print idle' : ''} ${row.toMake() > 0 ? 'make' : ''}|">
+          <td class="name" th:text="${row.item()}">Item</td>
           <td>
-            <input type="number" min="0" th:value="${row.left()}" th:attr="name='l|' + ${row.item()}, aria-label=|Left of ${row.item()}|" required>
+            <input type="number" min="0" class="left" th:value="${row.left()}" th:attr="name='l|' + ${row.item()}, aria-label=|Left of ${row.item()}|" required>
             <input type="hidden" th:value="${row.left()}" th:attr="name='ol|' + ${row.item()}">
           </td>
           <td>
             <th:block th:if="${row.ordered()}">
-              <input type="number" min="0" th:value="${row.order()}" th:attr="name='t|' + ${row.item()}, aria-label=|Order for ${row.item()}|" required>
+              <input type="number" min="0" class="order" th:value="${row.order()}" th:attr="name='t|' + ${row.item()}, aria-label=|Order for ${row.item()}|" required>
               <input type="hidden" th:value="${row.order()}" th:attr="name='ot|' + ${row.item()}">
             </th:block>
-            <span th:unless="${row.ordered()}" th:text="${row.order()}">0</span>
+            <span class="order" th:unless="${row.ordered()}" th:text="${row.order()}">0</span>
+            <th:block th:if="${waiting[row.item()] != null}">
+              <button type="button" class="items-trigger no-print" th:data-title="|${row.item()} - still to deliver|">Who</button>
+              <ul hidden>
+                <li th:each="one : ${waiting[row.item()]}"><span th:text="${one.key}">Customer</span><strong th:text="${one.value}">0</strong></li>
+              </ul>
+            </th:block>
           </td>
-          <td><strong th:text="${row.toMake()}">0</strong></td>
+          <td><strong class="to-make" th:text="${row.toMake()}">0</strong></td>
         </tr>
         </tbody>
         <!-- screen only, so the printed slip stays as it was -->
@@ -58,14 +98,72 @@
     <div class="actions no-print" th:if="${!rows.isEmpty()}">
       <button type="submit" class="btn">Save</button>
       <button type="button" class="btn btn-secondary" onclick="window.print()">Print</button>
+      <a class="btn btn-secondary" id="material" th:if="${allowed.contains('PRODUCTION')}" th:href="@{/production}">Material needed</a>
     </div>
   </form>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/items-popup :: popup}"></th:block>
 <script>
   // show the chosen day straight away; a half-typed year such as 0020 is ignored
   document.getElementById('date').addEventListener('change', event => {
     if (event.target.value >= '2000') event.target.form.submit();
+  });
+
+  const demand = document.querySelector('.demand');
+  const items = [...demand.querySelectorAll('tr[data-item]')];
+  const number = field => Math.max(0, Number(field.matches('input') ? field.value : field.textContent) || 0);
+
+  // To make and the totals follow the figures as they are typed
+  function work() {
+    let left = 0, order = 0, make = 0, kinds = 0;
+    items.forEach(row => {
+      const here = number(row.querySelector('.left'));
+      const wanted = number(row.querySelector('.order'));
+      const toMake = Math.max(0, wanted - here);
+      row.querySelector('.to-make').textContent = toMake;
+      row.classList.toggle('make', toMake > 0);
+      left += here;
+      order += wanted;
+      make += toMake;
+      if (toMake > 0) kinds++;
+    });
+    const foot = demand.tFoot?.rows[0].cells;
+    if (foot) [left, order, make].forEach((total, i) => foot[i + 1].textContent = total);
+    const figures = {makeItems: kinds, makeUnits: make, orderUnits: order, leftUnits: left};
+    Object.entries(figures).forEach(([id, value]) => {
+      const box = document.getElementById(id);
+      if (box) box.textContent = value;
+    });
+  }
+  demand.addEventListener('input', work);
+  work();
+
+  // items with nothing to show are tucked away until asked for
+  const showAll = document.getElementById('showAll');
+  function tuck() {
+    demand.classList.toggle('all', showAll.checked);
+    document.getElementById('nothing').hidden = showAll.checked || items.some(row => !row.classList.contains('idle'));
+  }
+  if (showAll) {
+    showAll.addEventListener('change', tuck);
+    tuck();
+  }
+
+  // figures typed and not saved are not lost by accident
+  let typed = false;
+  demand.addEventListener('input', () => typed = true);
+  demand.closest('form').addEventListener('submit', () => typed = false);
+  window.addEventListener('beforeunload', event => { if (typed) event.preventDefault(); });
+
+  // the raw material calculator opens with the quantities to make filled in
+  document.getElementById('material')?.addEventListener('click', event => {
+    const make = new URLSearchParams();
+    items.forEach(row => {
+      const units = Number(row.querySelector('.to-make').textContent);
+      if (units > 0) make.append('m|' + row.querySelector('.name').textContent, units);
+    });
+    event.currentTarget.search = make.toString();
   });
 </script>
 <th:block th:replace="~{fragments/fit-grid :: script}"></th:block>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="'Profit &amp; Loss | ' + ${@brand.name}">Profit &amp; Loss</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>
+    .pl th:not(:first-child), .pl td:not(:first-child) { text-align: right; }
+    .pl .sum td { font-weight: 700; border-top: 2px solid var(--line); }
+    .pl .part td:first-child { padding-left: 32px; color: var(--muted); }
+    .pl .profit td { font-size: 17px; background: #fafafa; }
+    .loss { color: #b91c1c; }
+  </style>
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Profit &amp; Loss</h1>
+  <nav class="chips">
+    <a th:href="@{/profit-loss}" th:classappend="${view == 'month'} ? 'active'">Month</a>
+    <a th:href="@{/profit-loss(view='year')}" th:classappend="${view == 'year'} ? 'active'">Financial year</a>
+    <a th:href="@{/profit-loss(view='range')}" th:classappend="${view == 'range'} ? 'active'">Between dates</a>
+  </nav>
+  <nav class="chips" th:if="${view == 'month'}">
+    <a th:href="@{/profit-loss(month=${month.minusMonths(1)})}">&larr; Month before</a>
+    <a class="active" th:href="@{/profit-loss(month=${month})}" th:text="${#temporals.format(from, 'MMMM yyyy')}">Month</a>
+    <a th:if="${month != current}" th:href="@{/profit-loss(month=${month.plusMonths(1)})}">Month after &rarr;</a>
+  </nav>
+  <nav class="chips" th:if="${view == 'year'}">
+    <a th:href="@{/profit-loss(view='year', year=${year - 1})}">&larr; Year before</a>
+    <a class="active" th:href="@{/profit-loss(view='year', year=${year})}" th:text="|April ${year} - March ${year + 1}|">Year</a>
+    <a th:if="${year < thisYear}" th:href="@{/profit-loss(view='year', year=${year + 1})}">Year after &rarr;</a>
+  </nav>
+  <div class="card" th:if="${view == 'range'}">
+    <form class="filters" th:action="@{/profit-loss}" method="get">
+      <input type="hidden" name="view" value="range">
+      <div><label for="from">From</label><input type="date" id="from" name="from" th:value="${from}" required></div>
+      <div><label for="to">To</label><input type="date" id="to" name="to" th:value="${to}" required></div>
+      <button type="submit" class="btn">Show</button>
+    </form>
+  </div>
+  <p class="subtitle" th:text="|${#temporals.format(from, 'dd-MM-yyyy')} to ${#temporals.format(to, 'dd-MM-yyyy')}|">Dates</p>
+
+  <div class="stats" th:with="total=${report.total()}">
+    <div class="card stat"><span>Sales without GST</span><strong th:text="|₹${#numbers.formatDecimal(total.netSales(), 1, 2)}|">0</strong></div>
+    <div class="card stat"><span>Cost of goods and expenses</span><strong th:text="|₹${#numbers.formatDecimal(total.cost().add(total.spent()), 1, 2)}|">0</strong></div>
+    <div class="card stat">
+      <span th:text="${total.profit().signum() < 0} ? 'Net loss' : 'Net profit'">Net profit</span>
+      <strong th:classappend="${total.profit().signum() < 0} ? 'loss'" th:text="|₹${#numbers.formatDecimal(total.profit(), 1, 2)}|">0</strong>
+      <small th:if="${report.change() == null}">Nothing to compare with</small>
+      <small th:if="${report.change() != null}" th:classappend="${report.change() > 0} ? 'up' : (${report.change() < 0} ? 'down')"
+             th:text="|${report.change() > 0 ? '▲ ' : (report.change() < 0 ? '▼ ' : '')}${#numbers.formatInteger(report.change() < 0 ? -report.change() : report.change(), 1)}% on the ${view == 'range' ? 'same number of days' : view} before|">0%</small>
+    </div>
+  </div>
+
+  <p class="error" th:unless="${report.unpriced().isEmpty()}"
+     th:text="|No purchase price for ${#strings.listJoin(report.unpriced(), ', ')}, so its use is not counted and profit looks higher.|">No price</p>
+
+  <div class="card card-flush" th:with="cols=${report.columns()}, total=${report.total()}">
+    <table class="pl">
+      <thead><tr><th>₹</th><th th:each="col : ${cols}" th:text="${@brand.section(col.section())}">Section</th><th th:if="${cols.size() > 1}">Total</th></tr></thead>
+      <tbody>
+      <tr><td>Sales</td><td th:each="col : ${cols}" th:text="${#numbers.formatDecimal(col.sales(), 1, 2)}">0</td><td th:if="${cols.size() > 1}" th:text="${#numbers.formatDecimal(total.sales(), 1, 2)}">0</td></tr>
+      <tr><td>Less GST in the sales</td><td th:each="col : ${cols}" th:text="${#numbers.formatDecimal(col.gst(), 1, 2)}">0</td><td th:if="${cols.size() > 1}" th:text="${#numbers.formatDecimal(total.gst(), 1, 2)}">0</td></tr>
+      <tr><td>Less cost of goods</td><td th:each="col : ${cols}" th:text="${#numbers.formatDecimal(col.cost(), 1, 2)}">0</td><td th:if="${cols.size() > 1}" th:text="${#numbers.formatDecimal(total.cost(), 1, 2)}">0</td></tr>
+      <tr class="sum"><td>Gross profit</td><td th:each="col : ${cols}" th:text="${#numbers.formatDecimal(col.gross(), 1, 2)}">0</td><td th:if="${cols.size() > 1}" th:text="${#numbers.formatDecimal(total.gross(), 1, 2)}">0</td></tr>
+      <tr><td>Less expenses</td><td th:each="col : ${cols}" th:text="${#numbers.formatDecimal(col.spent(), 1, 2)}">0</td><td th:if="${cols.size() > 1}" th:text="${#numbers.formatDecimal(total.spent(), 1, 2)}">0</td></tr>
+      <tr class="part" th:each="type : ${report.expenseTypes()}">
+        <td th:text="${type}">Rent</td>
+        <td th:each="col : ${cols}" th:text="${col.expenses().get(type) != null ? #numbers.formatDecimal(col.expenses().get(type), 1, 2) : '-'}">-</td>
+        <td th:if="${cols.size() > 1}" th:text="${#numbers.formatDecimal(total.expenses().get(type), 1, 2)}">0</td>
+      </tr>
+      <tr class="sum profit"><td>Net profit</td><td th:each="col : ${cols}" th:classappend="${col.profit().signum() < 0} ? 'loss'" th:text="${#numbers.formatDecimal(col.profit(), 1, 2)}">0</td><td th:if="${cols.size() > 1}" th:classappend="${total.profit().signum() < 0} ? 'loss'" th:text="${#numbers.formatDecimal(total.profit(), 1, 2)}">0</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="section-title">Where the figures come from</h2>
+  <ul class="hint">
+    <li>Sales are the bills of the period, including those not yet paid for.</li>
+    <li th:if="${report.columns().?[section() == 'Factory'].size() > 0}">Factory cost of goods is the raw material used and wasted, at the average purchase price.</li>
+    <li th:if="${report.columns().?[section() != 'Factory'].size() > 0}">Cost of goods of counter sales is what was entered under Expenses as Stock purchase.</li>
+    <li>Anything not entered, such as wages or partner commission, makes the profit look higher than it is.</li>
+    <li>Bills cleared by Clean Up are not counted.</li>
+  </ul>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

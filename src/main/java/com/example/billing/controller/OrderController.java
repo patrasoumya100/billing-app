@@ -1,6 +1,7 @@
 package com.example.billing.controller;
 
 import com.example.billing.service.FactorySettingService;
+import com.example.billing.dto.Period;
 import com.example.billing.model.Order;
 import com.example.billing.model.Particular;
 import com.example.billing.repository.CustomerRepository;
@@ -60,6 +61,12 @@ public class OrderController {
         order.setDate(date != null ? date : LocalDate.now());
         model.addAttribute("order", order);
         model.addAttribute("pending", dailyOrderService.pending(name, order.getDate()));
+        orderService.lastBill(name).ifPresent(last -> {
+            model.addAttribute("lastDate", last.getDate());
+            model.addAttribute("lastQuantities", last.getItems().stream().collect(java.util.stream.Collectors.toMap(
+                    com.example.billing.model.OrderItem::getParticular,
+                    com.example.billing.model.OrderItem::getQuantity, Integer::sum)));
+        });
         return "order/order-form";
     }
 
@@ -78,48 +85,70 @@ public class OrderController {
         return "redirect:/order-form";
     }
 
-    /** All of one customer's bills, or with view=date everyone's bills over chosen dates. */
+    /** Everyone's bills over chosen dates, today to begin with, or with view=customer one customer's. */
     @GetMapping("/view-order")
     public String showViewOrder(@RequestParam(defaultValue = "") String view,
                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                 Model model) {
-        if (view.equals("date")) {
-            return byDate(from, to, model);
+        if (view.equals("customer")) {
+            return byCustomer(null, from, to, false, model);
         }
-        List<String> names = customerRepository.findAllCustomerNames();
-        model.addAttribute("names", names);
-        // opens on the bills of the first customer in the list
-        if (!names.isEmpty()) {
-            model.addAttribute("orders", orderService.findOrders(names.get(0)));
+        LocalDate end = to != null ? to : LocalDate.now();
+        LocalDate start = from != null ? from : end;
+        model.addAttribute("byDate", true);
+        if (dates(start, end, model)) {
+            totals(orderService.ordersBetween(start, end), model);
         }
         return "order/view-order";
     }
 
-    private String byDate(LocalDate from, LocalDate to, Model model) {
-        LocalDate end = to != null ? to : LocalDate.now();
-        LocalDate start = from != null ? from : end;
-        model.addAttribute("byDate", true);
-        model.addAttribute("from", start);
-        model.addAttribute("to", end);
-        if (end.isBefore(start)) {
-            model.addAttribute("error", "The end date is before the start date.");
-            return "order/view-order";
+    /** One customer's bills: this month's unless dates are picked, or with all=true every one. */
+    @GetMapping("/fetch-orders")
+    public String byCustomer(@RequestParam(required = false) String name,
+                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                             @RequestParam(defaultValue = "false") boolean all,
+                             Model model) {
+        List<String> names = customerRepository.findAllCustomerNames();
+        model.addAttribute("names", names);
+        // opens on the first customer in the list
+        if (name == null && !names.isEmpty()) {
+            name = names.get(0);
         }
-        List<Order> orders = orderService.ordersBetween(start, end);
+        model.addAttribute("name", name);
+        model.addAttribute("all", all);
+        LocalDate end = to != null ? to : LocalDate.now();
+        LocalDate start = from != null ? from : end.withDayOfMonth(1);
+        if (all) {
+            model.addAttribute("periods", Period.ready());
+            totals(orderService.findOrders(name, null, null), model);
+        } else if (dates(start, end, model) && name != null) {
+            totals(orderService.findOrders(name, start, end), model);
+        }
+        return "order/view-order";
+    }
+
+    /** Puts the dates on the model; false when they are the wrong way round. */
+    private static boolean dates(LocalDate from, LocalDate to, Model model) {
+        model.addAttribute("periods", Period.ready());
+        model.addAttribute("from", from);
+        model.addAttribute("to", to);
+        if (to.isBefore(from)) {
+            model.addAttribute("error", "The end date is before the start date.");
+            return false;
+        }
+        return true;
+    }
+
+    /** The bills with their totals. Payments and balance entries are listed but are not bills. */
+    private static void totals(List<Order> orders, Model model) {
         model.addAttribute("orders", orders);
+        model.addAttribute("billCount", orders.stream().filter(order -> order.getTotalItems() > 0).count());
         model.addAttribute("totalItems", orders.stream().mapToInt(Order::getTotalItems).sum());
         model.addAttribute("totalAmount", orders.stream().map(Order::getTotalAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add));
         model.addAttribute("totalPaid", orders.stream().map(Order::getPaid).reduce(BigDecimal.ZERO, BigDecimal::add));
-        return "order/view-order";
-    }
-
-    @GetMapping("/fetch-orders")
-    public String fetchOrders(@RequestParam String name, Model model) {
-        model.addAttribute("names", customerRepository.findAllCustomerNames());
-        model.addAttribute("orders", orderService.findOrders(name));
-        return "order/view-order";
     }
 
     @GetMapping("/view-order-details/{id}")

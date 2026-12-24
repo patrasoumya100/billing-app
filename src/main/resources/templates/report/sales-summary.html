@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="'Sales Summary | ' + ${@brand.name}">Sales Summary</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Sales</h1>
+  <th:block th:replace="~{fragments/sales-tabs :: tabs('summary')}"></th:block>
+  <div th:replace="~{fragments/factory-period :: period('/sales-summary', @{/sales-summary/download})}"></div>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+
+  <th:block th:if="${summary != null}">
+    <div th:replace="~{fragments/overview :: cards(${summary.overview().cards()})}"></div>
+
+    <div class="card" th:if="${summary.timeline().size() > 1}">
+      <h2 th:text="${summary.byMonth()} ? 'Sales by month (₹)' : 'Sales by day (₹)'">Sales</h2>
+      <p class="hint"><span class="key" style="background: #e59b96; margin-left: 0;"></span>Billed<span class="key" style="background: #15803d;"></span>Collected</p>
+      <div class="columns pair" id="timeline" th:classappend="${summary.timeline().size() > 14} ? 'dense'">
+        <div class="column" th:each="bar : ${summary.timeline()}"
+             th:title="|${bar.label()}: billed ₹${bar.billed()}, collected ₹${bar.collected()}|">
+          <span class="column-track">
+            <span class="column-fill" th:style="|height: ${bar.billedPercent()}%|"></span>
+            <span class="column-fill collected" th:style="|height: ${bar.collectedPercent()}%|"></span>
+          </span>
+          <span class="column-label" th:text="${bar.label()}">1/1</span>
+        </div>
+      </div>
+    </div>
+
+    <div th:replace="~{fragments/overview :: donuts(${summary.overview().charts()})}"></div>
+
+    <h2 class="section-title">Who owes, as of today</h2>
+    <p th:if="${summary.dues().isEmpty()}">Nobody owes anything.</p>
+    <div class="card card-flush" th:unless="${summary.dues().isEmpty()}">
+      <table data-tools>
+        <thead><tr><th>Customer</th><th>Balance due (₹)</th><th>Last bill</th><th>Last payment</th><th></th></tr></thead>
+        <tbody>
+        <tr data-row th:each="due : ${summary.dues()}">
+          <td th:text="${due.name()}">Name</td>
+          <td th:text="${due.balance()}">0</td>
+          <td th:text="${due.lastBill() != null} ? ${#temporals.format(due.lastBill(), 'dd-MM-yyyy')} : '-'">-</td>
+          <td th:text="${due.lastPayment() != null} ? ${#temporals.format(due.lastPayment(), 'dd-MM-yyyy')} : '-'">-</td>
+          <td><a class="btn btn-secondary" th:if="${allowed.contains('NEW_ORDER')}"
+                 th:href="@{/receive-payment(name=${due.name()})}">Receive payment</a></td>
+        </tr>
+        </tbody>
+        <tfoot><tr><td th:text="|Total (${summary.dues().size()} customers)|">Total</td><td th:text="${summary.totalDue()}">0</td><td></td><td></td><td></td></tr></tfoot>
+      </table>
+    </div>
+  </th:block>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<script>
+  // a long chart opens at its latest end
+  const timeline = document.getElementById('timeline');
+  if (timeline) timeline.scrollLeft = timeline.scrollWidth;
+</script>
+</body>
+</html>

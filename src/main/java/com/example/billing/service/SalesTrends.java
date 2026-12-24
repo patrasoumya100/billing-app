@@ -2,6 +2,7 @@ package com.example.billing.service;
 
 import com.example.billing.dto.CafeSales;
 import com.example.billing.dto.CafeTrends;
+import com.example.billing.dto.SalesOverview;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -25,13 +26,9 @@ final class SalesTrends {
     private SalesTrends() {
     }
 
-    static CafeTrends of(CafeSales sales, List<String> menu, List<Visit> paid, LocalDate from, LocalDate to) {
-        return of(sales, menu, paid, from, to, false);
-    }
-
     /** {@code byValue} ranks the items by what they took instead of by how many. */
     static CafeTrends of(CafeSales sales, List<String> menu, List<Visit> paid, LocalDate from, LocalDate to,
-                         boolean byValue) {
+                         boolean byValue, SalesOverview overview) {
         Function<CafeSales.ItemSold, Double> weight = item ->
                 byValue ? item.amount().doubleValue() : (double) item.quantity();
         double most = sales.items().stream().mapToDouble(weight::apply).max().orElse(0);
@@ -63,7 +60,7 @@ final class SalesTrends {
                 ? YearMonth.parse(key).format(name) : LocalDate.parse(key).format(name);
 
         return new CafeTrends(sales.total(), sales.bills(), items, notSold,
-                byMonth, bars(periods, true, label), bars(hours, false, key -> key), buyers(paid));
+                byMonth, bars(periods, true, label), bars(hours, false, key -> key), buyers(paid), overview);
     }
 
     /** Those who gave a phone number, the biggest spender first. A name alone could be anyone's. */

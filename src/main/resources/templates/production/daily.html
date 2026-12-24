@@ -25,6 +25,7 @@
   <div class="card" th:unless="${recipes.isEmpty()}">
     <h2>Units made</h2>
     <p class="hint">Works out the raw material needed. Nothing is saved and stock does not change.</p>
+    <p class="hint" id="noRecipe" hidden></p>
     <div id="lines">
       <div class="row">
         <select aria-label="Item">
@@ -85,7 +86,24 @@
     document.querySelector('.need').hidden = !Object.keys(used).length;
     document.getElementById('nothing').hidden = !!Object.keys(used).length;
   }
+  // quantities sent over from Production Demand, as m|item=units
+  function fill() {
+    const missing = [];
+    let used = 0;
+    new URLSearchParams(location.search).forEach((units, key) => {
+      if (!key.startsWith('m|')) return;
+      const item = key.slice(2);
+      if (!needs[item]) { missing.push(item); return; }
+      if (used++) document.querySelector('.more').click();
+      list.lastElementChild.querySelector('select').value = item;
+      list.lastElementChild.querySelector('input').value = units;
+    });
+    const note = document.getElementById('noRecipe');
+    note.hidden = !missing.length;
+    note.textContent = 'No recipe yet, so not counted: ' + missing.join(', ');
+  }
   if (list) {
+    fill();
     list.addEventListener('input', work);
     work();
   }

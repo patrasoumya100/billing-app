@@ -25,6 +25,12 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
     List<CustomerItemSales> findCustomerItemsBetweenDates(@Param("startDate") LocalDate startDate,
                                                           @Param("endDate") LocalDate endDate);
 
+    /** Item name, quantity and what was charged for it, the biggest amount first. */
+    @Query("SELECT oi.particular, SUM(oi.quantity), SUM(COALESCE(oi.actualAmount, 0)) FROM OrderItem oi JOIN oi.order o "
+            + "WHERE o.date BETWEEN :startDate AND :endDate GROUP BY oi.particular "
+            + "ORDER BY SUM(COALESCE(oi.actualAmount, 0)) DESC, oi.particular")
+    List<Object[]> findItemTotals(@Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
+
     @Query("SELECT new com.example.billing.dto.ItemMovement(o.date, oi.particular, SUM(oi.quantity), "
             + "SUM(CASE WHEN oi.quantity < oi.pendingQty THEN oi.quantity ELSE oi.pendingQty END)) "
             + "FROM OrderItem oi JOIN oi.order o WHERE o.date BETWEEN :startDate AND :endDate "

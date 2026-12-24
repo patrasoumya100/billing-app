@@ -46,7 +46,7 @@ public class MenuAdvice {
     public Map<String, List<Screen>> sections(Authentication authentication) {
         Map<String, Screen> links = new LinkedHashMap<>();
         screens(authentication).stream()
-                .filter(screen -> screen != Screen.CLEAN_UP)
+                .filter(screen -> screen != Screen.CLEAN_UP && !screen.isOwnerOnly())
                 .forEach(screen -> links.putIfAbsent(screen.getSection() + "|" + screen.getMenuLabel(), screen));
         return links.values().stream()
                 .collect(Collectors.groupingBy(Screen::getSection, LinkedHashMap::new, Collectors.toList()));
@@ -63,6 +63,24 @@ public class MenuAdvice {
             return "Snacks";
         }
         return sections(authentication).keySet().stream().findFirst().orElse("Factory");
+    }
+
+    /** The menu link of the page being shown, as "section|label", to highlight it. */
+    @ModelAttribute("activeMenu")
+    public String activeMenu(HttpServletRequest request) {
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        if (path.equals("/admin") || path.equals("/profit-loss") || path.startsWith("/users") || path.startsWith("/clean")) {
+            return "Admin";
+        }
+        for (Screen screen : features.screens()) {
+            for (String pattern : screen.getPaths()) {
+                String base = pattern.replace("/**", "");
+                if (path.equals(base) || path.startsWith(base + "/")) {
+                    return screen.getSection() + "|" + screen.getMenuLabel();
+                }
+            }
+        }
+        return "";
     }
 
     @ModelAttribute("isOwner")

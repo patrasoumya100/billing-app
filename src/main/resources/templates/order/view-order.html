@@ -6,10 +6,14 @@
   <title th:text="'Orders | ' + ${@brand.name}">Orders | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
-    /* ten columns: keep each value on one line and the buttons side by side */
-    .orders th, .orders td { padding: 10px 12px; vertical-align: middle; }
+    /* eleven columns: keep each value on one line and the buttons side by side */
+    .orders th, .orders td { padding: 10px 7px; vertical-align: middle; }
+    .orders thead th { white-space: normal; vertical-align: bottom; letter-spacing: 0; }
+    .orders tfoot th { text-transform: none; letter-spacing: 0; font-size: 14px; color: inherit; }
     .orders td { white-space: nowrap; }
-    .orders .row-actions .btn { min-width: 0; padding: 7px 12px; }
+    .orders .items-trigger { margin: 0; }
+    .orders .row-actions { gap: 6px; flex-wrap: nowrap; }
+    .orders .row-actions .btn { min-width: 0; padding: 6px 9px; font-size: 13px; }
     .toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
     .find { display: flex; align-items: flex-end; gap: 12px; }
     .find input { width: 320px; max-width: 100%; margin: 0; }
@@ -26,17 +30,25 @@
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <main class="page page-wide">
   <h1>Orders</h1>
-  <nav class="chips">
-    <a th:href="@{/view-order}" th:classappend="${byDate != true} ? 'active'">By customer</a>
-    <a th:href="@{/view-order(view='date')}" th:classappend="${byDate == true} ? 'active'">By date</a>
+  <nav class="tabs">
+    <a th:href="@{/view-order}" th:classappend="${byDate == true} ? 'active'">By date</a>
+    <a th:href="@{/view-order(view='customer')}" th:classappend="${byDate != true} ? 'active'">By customer</a>
   </nav>
-  <p class="subtitle" th:text="${byDate == true} ? 'Every customer billed on these dates' : 'Choose a customer to see all their bills'">Choose a customer to see all their bills</p>
+  <p class="subtitle" th:text="${byDate == true} ? 'Every customer billed on these dates' : 'The bills and payments of one customer'">Every customer billed on these dates</p>
+  <nav class="chips periods" th:if="${periods != null}">
+    <th:block th:each="period : ${periods}">
+      <a th:if="${byDate == true}" th:href="@{/view-order(from=${period.from()},to=${period.to()})}"
+         th:classappend="${period.from() == from and period.to() == to} ? 'active'" th:text="${period.label()}">Today</a>
+      <a th:unless="${byDate == true}" th:href="@{/fetch-orders(name=${name},from=${period.from()},to=${period.to()})}"
+         th:classappend="${all != true and period.from() == from and period.to() == to} ? 'active'" th:text="${period.label()}">Today</a>
+    </th:block>
+    <a th:unless="${byDate == true}" th:href="@{/fetch-orders(name=${name},all=true)}" th:classappend="${all == true} ? 'active'">All time</a>
+  </nav>
   <p th:if="${message}" th:text="${message}" class="success"></p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
   <!-- the picker and the search box share one line -->
   <div class="card toolbar">
     <form class="filters" th:if="${byDate == true}" th:action="@{/view-order}" method="get">
-      <input type="hidden" name="view" value="date">
       <div><label for="from">From</label><input type="date" name="from" id="from" th:value="${from}" required></div>
       <div><label for="to">To</label><input type="date" name="to" id="to" th:value="${to}" required></div>
       <button type="submit" class="btn">Show</button>
@@ -44,9 +56,13 @@
     <form class="filters" th:unless="${byDate == true}" th:action="@{/fetch-orders}" method="get">
       <div><label for="name">Customer</label>
         <select name="name" id="name" required>
-          <option th:each="name : ${names}" th:value="${name}" th:text="${name}" th:selected="${name == param.name?.toString()}">Name</option>
+          <option th:each="one : ${names}" th:value="${one}" th:text="${one}" th:selected="${one == name}">Name</option>
         </select>
       </div>
+      <input type="hidden" name="all" value="true" th:if="${all == true}">
+      <div><label for="from">From</label><input type="date" name="from" id="from" th:value="${from}"></div>
+      <div><label for="to">To</label><input type="date" name="to" id="to" th:value="${to}"></div>
+      <button type="submit" class="btn" onclick="this.form.querySelector('[name=all]')?.remove()">Show</button>
     </form>
     <div class="find" th:if="${orders != null and !orders.isEmpty()}">
       <div><label for="find">Search</label>
@@ -58,45 +74,56 @@
   <div th:if="${orders != null}" class="card card-flush">
     <table class="orders">
       <thead>
-      <tr><th>Order ID</th><th>Name</th><th>Order Date</th><th>Invoice No</th><th>Total Items</th><th>Balance due</th><th>Total Amount</th><th>Total Payable</th><th>Paid</th><th></th></tr>
+      <tr><th>Type</th><th>Name</th><th>Order Date</th><th>Invoice No</th><th>Total Items</th><th>Previous balance</th><th>Total Amount</th><th>Total Payable</th><th>Paid</th><th>Balance due</th><th></th></tr>
       </thead>
       <tbody>
-      <tr th:if="${orders.isEmpty()}"><td colspan="10">No Records</td></tr>
+      <tr th:if="${orders.isEmpty()}"><td colspan="11">No Records</td></tr>
       <tr th:each="order : ${orders}">
-        <td th:text="${order.id}">ID</td>
+        <td th:text="${order.type}">Bill</td>
         <td th:text="${order.name}">Name</td>
         <td th:text="${order.date}">Date</td>
         <td th:text="${order.invoiceNo}">Invoice</td>
-        <td th:text="${order.totalItems}">Items</td>
-        <td th:text="${order.oldDue}">Balance due</td>
-        <td th:text="${order.totalAmount}">Total Amt</td>
-        <td th:text="${order.totalPayable}">Payable</td>
-        <td th:text="${order.paid}">Paid</td>
+        <td>
+          <th:block th:if="${order.totalItems > 0}">
+            <button type="button" class="items-trigger" th:data-title="|${order.name} - ${order.date}|" th:text="${order.totalItems}">0</button>
+            <ul hidden>
+              <li th:each="line : ${order.items}"><span th:text="${line.particular}">Item</span><strong th:text="${line.quantity}">0</strong></li>
+            </ul>
+          </th:block>
+          <th:block th:unless="${order.totalItems > 0}">0</th:block>
+        </td>
+        <td th:text="${order.type == 'Balance set'} ? '-' : ${order.previousDue}">0</td>
+        <td th:text="${order.totalAmount}">0</td>
+        <td th:text="${order.totalPayable}">0</td>
+        <td th:text="${order.paid}">0</td>
+        <td th:text="${order.oldDue}">0</td>
         <td>
           <div class="row-actions">
-            <a class="btn btn-secondary" th:href="@{/view-order-details/{id}(id=${order.id})}">Details / Print</a>
+            <a class="btn btn-secondary" th:href="@{/view-order-details/{id}(id=${order.id})}" title="Details and print">Details</a>
             <a class="btn btn-secondary" th:if="${canCorrectBills and order.totalItems > 0}" th:href="@{/edit-order/{id}(id=${order.id})}">Edit</a>
-            <form th:if="${canCorrectBills and order.totalItems > 0}" th:action="@{/cancel-order/{id}(id=${order.id})}" method="post">
-              <button type="submit" class="btn btn-secondary">Cancel bill</button>
+            <form th:if="${canCorrectBills and (order.totalItems > 0 or order.payment)}" th:action="@{/cancel-order/{id}(id=${order.id})}" method="post">
+              <button type="submit" class="btn btn-secondary" th:title="${order.payment} ? 'Cancel payment' : 'Cancel bill'">Cancel</button>
             </form>
           </div>
         </td>
       </tr>
       </tbody>
-      <tfoot th:if="${byDate == true and !orders.isEmpty()}">
+      <tfoot th:if="${!orders.isEmpty()}">
       <tr>
-        <th colspan="4" th:text="|Total (${orders.size()} bills)|">Total</th>
+        <th colspan="4" th:text="|Total (${billCount} bills)|">Total</th>
         <th th:text="${totalItems}">0</th>
         <th></th>
         <th th:text="${totalAmount}">0</th>
         <th></th>
         <th th:text="${totalPaid}">0</th>
         <th></th>
+        <th></th>
       </tr>
       </tfoot>
     </table>
   </div>
 </main>
+<th:block th:replace="~{fragments/items-popup :: popup}"></th:block>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 <script>
   // show the bills as soon as a customer is picked (there is no picker on the By date view)
@@ -110,9 +137,9 @@
     const body = table.tBodies[0];
     const rows = [...body.rows];
     const headings = [...table.tHead.rows[0].cells].slice(0, -1); // the last column holds the buttons
-    const text = (row, i) => row.cells[i].textContent.trim();
+    const text = (row, i) => (row.cells[i].querySelector('button') || row.cells[i]).textContent.trim();
     const none = document.createElement('tr');
-    none.innerHTML = '<td colspan="10">No bill matches the search</td>';
+    none.innerHTML = '<td colspan="11">No bill matches the search</td>';
 
     headings.forEach((heading, i) => {
       const button = document.createElement('button');
@@ -147,7 +174,7 @@
       const foot = table.tFoot && table.tFoot.rows[0].cells;
       if (!foot) return;
       const sum = i => shown.reduce((all, row) => all + Math.round(Number(text(row, i)) * 100), 0) / 100;
-      foot[0].textContent = 'Total (' + shown.length + ' bills)';
+      foot[0].textContent = 'Total (' + shown.filter(row => text(row, 0) === 'Bill').length + ' bills)';
       foot[1].textContent = sum(4);
       foot[3].textContent = sum(6).toFixed(2);
       foot[5].textContent = sum(8).toFixed(2);

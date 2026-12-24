@@ -59,6 +59,7 @@ public class CleanUpController {
         // only the sections the shop has
         model.addAttribute("groups", Arrays.stream(CleanUpArea.values()).filter(features::has)
                 .map(CleanUpArea::getGroup).distinct().toList());
+        model.addAttribute("presets", presets(LocalDate.now()));
         if (startDate != null && endDate != null) {
             try {
                 model.addAttribute("preview", cleanUpService.preview(startDate, endDate));
@@ -67,6 +68,19 @@ public class CleanUpController {
             }
         }
         return "admin/clean-up";
+    }
+
+    /** A range of dates offered by name. */
+    public record Preset(String label, LocalDate start, LocalDate end) { }
+
+    private static List<Preset> presets(LocalDate today) {
+        LocalDate first = LocalDate.of(2000, 1, 1); // before any record
+        // the financial year starts in April
+        LocalDate thisYear = LocalDate.of(today.getMonthValue() >= 4 ? today.getYear() : today.getYear() - 1, 4, 1);
+        return List.of(new Preset("Older than 2 years", first, today.minusYears(2)),
+                new Preset("Older than 1 year", first, today.minusYears(1)),
+                new Preset("Older than 6 months", first, today.minusMonths(6)),
+                new Preset("Last financial year", thisYear.minusYears(1), thisYear.minusDays(1)));
     }
 
     /** The ticked areas' records as an Excel file; nothing is deleted. */

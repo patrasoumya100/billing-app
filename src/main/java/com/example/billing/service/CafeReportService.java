@@ -3,6 +3,7 @@ package com.example.billing.service;
 import com.example.billing.dto.CafeSales;
 import com.example.billing.dto.CafeTax;
 import com.example.billing.dto.CafeTrends;
+import com.example.billing.dto.SalesOverview;
 import com.example.billing.model.CafeBill;
 import com.example.billing.model.CafeBillItem;
 import com.example.billing.model.CafeMenuItem;
@@ -14,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 /** The café's bills and sales over a period. */
@@ -80,7 +82,29 @@ public class CafeReportService {
                         .map(CafeMenuItem::getName).toList(),
                 paid.stream().map(bill -> new SalesTrends.Visit(bill.getOpenedAt(), bill.getPaidAt(), bill.getTotal(),
                         bill.getCustomerName(), bill.getCustomerPhone()))
-                        .toList(), from, to);
+                        .toList(), from, to, false, overview(paid, from, to));
+    }
+
+    private SalesOverview overview(List<CafeBill> paid, LocalDate from, LocalDate to) {
+        Map<Long, String> categories = new HashMap<>();
+        menuRepository.findAll().forEach(item -> categories.put(item.getId(), item.getCategory()));
+        // the same number of days, ending the day before
+        long days = ChronoUnit.DAYS.between(from, to) + 1;
+        List<CafeBill> before = billsBetween(from.minusDays(days), from.minusDays(1)).stream()
+                .filter(CafeBill::isPaid).toList();
+        return SalesOverviews.of(paid.stream().map(bill -> sale(bill, categories)).toList(),
+                before.stream().map(bill -> sale(bill, categories)).toList());
+    }
+
+    private SalesOverviews.Sale sale(CafeBill bill, Map<Long, String> categories) {
+        Map<String, BigDecimal> lines = new LinkedHashMap<>();
+        bill.getItems().forEach(line -> lines.merge(
+                Objects.requireNonNullElse(categories.get(line.getMenuItemId()), "Other"),
+                line.getAmount(), BigDecimal::add));
+        // a split bill has no table, so go by the name, which it keeps
+        String type = bill.getPartnerOrderNo() != null ? bill.getPayment()
+                : bill.getTableName().startsWith("Takeaway") ? "Takeaway" : "Table";
+        return new SalesOverviews.Sale(bill.getTotal(), bill.getPaidBy(), type, lines);
     }
 
 }

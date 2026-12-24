@@ -55,18 +55,38 @@ public class OrderService {
         return due != null ? due : BigDecimal.ZERO;
     }
 
-    /** All of a customer's bills, newest first. */
-    public List<Order> findOrders(String customerName) {
-        return orderRepository.findByNameOrderByDateDescIdDesc(customerName);
+    /** A customer's bills and payments from {@code from} to {@code to}, newest first; all of them without dates. */
+    @Transactional(readOnly = true)
+    public List<Order> findOrders(String customerName, LocalDate from, LocalDate to) {
+        return withItems(orderRepository.findByNameOrderByDateDescIdDesc(customerName).stream()
+                .filter(order -> from == null || order.getDate() != null
+                        && !order.getDate().isBefore(from) && !order.getDate().isAfter(to))
+                .toList());
     }
 
     /** Everyone's bills over the dates, oldest day first and by customer within a day. */
+    @Transactional(readOnly = true)
     public List<Order> ordersBetween(LocalDate from, LocalDate to) {
-        return orderRepository.findByDateBetween(from, to).stream()
+        return withItems(orderRepository.findByDateBetween(from, to).stream()
                 .sorted(Comparator.comparing(Order::getDate)
                         .thenComparing(Order::getName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
                         .thenComparing(Order::getId))
-                .toList();
+                .toList());
+    }
+
+    /** Loads the items while the session is open. */
+    private static List<Order> withItems(List<Order> orders) {
+        orders.forEach(order -> order.getItems().size());
+        return orders;
+    }
+
+    /** The customer's latest bill with items, to bill the same again. */
+    @Transactional(readOnly = true)
+    public Optional<Order> lastBill(String customerName) {
+        Optional<Order> last = orderRepository.findByNameOrderByDateDescIdDesc(customerName).stream()
+                .filter(order -> order.getTotalItems() > 0).findFirst();
+        last.ifPresent(found -> found.getItems().size()); // load the items while the session is open
+        return last;
     }
 
     /** An order with its items, for viewing or reprinting. */
@@ -77,13 +97,9 @@ public class OrderService {
         return order;
     }
 
-    /**
-     * What was owed before this bill. Payable is the old due plus the total, rounded to whole rupees,
-     * so rounding the difference gives the old due back.
-     */
+    /** What was owed before this bill. */
     public BigDecimal previousDue(Order order) {
-        return order.getTotalPayable().subtract(order.getTotalAmount())
-                .setScale(0, RoundingMode.HALF_DOWN).setScale(2);
+        return order.getPreviousDue();
     }
 
     /**
@@ -165,6 +181,38 @@ public class OrderService {
             updated++;
         }
         return updated;
+    }
+
+    /**
+     * Money a customer pays without a bill. It is saved as an entry with no items that becomes their latest
+     * balance. Paying more than is owed leaves a balance below zero, which is the customer's advance.
+     */
+    @Transactional
+    public Order receivePayment(String name, BigDecimal amount, LocalDate date) {
+        if (name == null || name.isBlank()
+                || !customerRepository.findAllCustomerNames().contains(name) && !orderRepository.existsByName(name)) {
+            throw new InvalidOrderException("Select a customer.");
+        }
+        if (amount == null || amount.signum() <= 0 || amount.stripTrailingZeros().scale() > 0) {
+            throw new InvalidOrderException("Enter the amount received in whole rupees.");
+        }
+        if (date == null || date.isAfter(LocalDate.now())) {
+            throw new InvalidOrderException("Choose today or an earlier date.");
+        }
+        BigDecimal due = findOldDue(name);
+        Order order = new Order();
+        order.setName(name);
+        order.setDate(date);
+        order.setPaid(amount.setScale(2));
+        order.setTotalPayable(due);
+        order.setOldDue(toWholeRupees(due.subtract(amount)));
+        order.setInvoiceNo(nextInvoiceNo());
+        return orderRepository.save(order);
+    }
+
+    /** The latest payments received without a bill, newest first. */
+    public List<Order> recentPayments() {
+        return orderRepository.findTop10ByTotalItemsAndPaidGreaterThanOrderByIdDesc(0, BigDecimal.ZERO);
     }
 
     /** What a line is charged: the typed amount if there is one, else price x quantity. */

@@ -15,7 +15,7 @@
     <th:block th:replace="~{fragments/receipt :: style}"></th:block>
     <!-- from Setup, Company details: only what is filled in prints -->
     <div class="head">
-      <p><strong th:text="${setting.billOfSupply} ? 'BILL OF SUPPLY' : 'BILL'">BILL</strong></p>
+      <p><strong th:text="${order.payment} ? 'PAYMENT RECEIPT' : (${setting.billOfSupply} ? 'BILL OF SUPPLY' : 'BILL')">BILL</strong></p>
       <th:block th:unless="${#strings.isEmpty(setting.companyName)}"><strong class="shop" th:text="${setting.companyName}">Company</strong><br/></th:block>
       <th:block th:unless="${#strings.isEmpty(setting.address)}"><span th:text="${setting.address}">Address</span><br/></th:block>
       <th:block th:unless="${#strings.isEmpty(setting.phone)}"><span th:text="|Phone: ${setting.phone}|">Phone</span><br/></th:block>
@@ -28,12 +28,12 @@
         <div th:text="|Mobile: ${customerPhone}|">Mobile:</div>
       </div>
       <div>
-        <div th:text="|Bill No: ${order.invoiceNo}|">Bill No:</div>
+        <div th:text="|${order.payment ? 'Receipt' : 'Bill'} No: ${order.invoiceNo}|">Bill No:</div>
         <div th:text="|Date: ${#temporals.format(order.date, 'dd/MM/yyyy')}|">Date:</div>
       </div>
     </div>
 
-    <div class="rule">
+    <div class="rule" th:unless="${order.payment}">
       <table class="lines">
         <thead><tr><th>S.</th><th>Description</th><th>Qty</th><th>Rate</th><th>Amt</th></tr></thead>
         <tbody>
@@ -46,7 +46,7 @@
       </table>
     </div>
 
-    <div class="rule meta">
+    <div class="rule meta" th:unless="${order.payment}">
       <div th:text="|Item Qty: ${order.totalItems}|">Item Qty:</div>
       <div class="totals">
         <div><strong>SUB TOTAL:</strong> <span th:text="${#numbers.formatDecimal(order.totalAmount, 1, 2)}">0.00</span></div>
@@ -57,8 +57,14 @@
       </div>
     </div>
 
-    <div class="rule"><span id="amountInWords" th:attr="data-amount=${order.totalPayable}"></span></div>
-    <div class="rule">
+    <div class="rule totals" th:if="${order.payment}">
+      <div>Previous balance: <span th:text="${order.totalPayable}">0</span></div>
+      <div class="shop"><strong>Received:</strong> <strong th:text="${order.paid}">0</strong></div>
+      <div><strong>Balance due:</strong> <span th:text="${order.oldDue}">0</span></div>
+    </div>
+
+    <div class="rule"><span id="amountInWords" th:attr="data-amount=${order.payment ? order.paid : order.totalPayable}"></span></div>
+    <div class="rule" th:unless="${order.payment}">
       <strong>Terms &amp; Conditions:</strong>
       <p>1. Goods once sold will not be taken back or exchanged.</p>
     </div>
@@ -68,12 +74,12 @@
     <p class="thanks">!!! Thanks !!! Visit Again !!!</p>
   </div>
   <div class="actions no-print" style="justify-content: center;">
-    <button type="button" class="btn" onclick="window.print()">Print Invoice</button>
+    <button type="button" class="btn" onclick="window.print()" th:text="${order.payment} ? 'Print receipt' : 'Print Invoice'">Print Invoice</button>
     <a class="btn btn-secondary" th:href="@{/order-form}">Billing</a>
     <a class="btn btn-secondary" th:if="${canCorrectBills}" th:href="@{/fetch-orders(name=${order.name})}">Back</a>
     <a class="btn btn-secondary" th:if="${canCorrectBills and order.totalItems > 0}" th:href="@{/edit-order/{id}(id=${order.id})}">Edit</a>
-    <form th:if="${canCorrectBills and order.totalItems > 0}" th:action="@{/cancel-order/{id}(id=${order.id})}" method="post" style="display: inline;">
-      <button type="submit" class="btn btn-secondary">Cancel bill</button>
+    <form th:if="${canCorrectBills and (order.totalItems > 0 or order.payment)}" th:action="@{/cancel-order/{id}(id=${order.id})}" method="post" style="display: inline;">
+      <button type="submit" class="btn btn-secondary" th:text="${order.payment} ? 'Cancel payment' : 'Cancel bill'">Cancel bill</button>
     </form>
   </div>
 </main>

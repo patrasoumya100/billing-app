@@ -5,6 +5,7 @@ import com.example.billing.dto.Discount;
 import com.example.billing.dto.CafeSales;
 import com.example.billing.dto.CafeTax;
 import com.example.billing.dto.CafeTrends;
+import com.example.billing.dto.SalesOverview;
 import com.example.billing.model.Counter;
 import com.example.billing.model.CustomerBill;
 import com.example.billing.model.SaleUnit;
@@ -339,7 +340,27 @@ public class SnackBillService {
                 .toList();
         // grams and pieces cannot be compared, so a shop that weighs ranks by money
         return SalesTrends.of(sales(from, to), itemService.items().stream().map(SnackItem::getName).toList(),
-                paid, from, to, units(from, to).values().stream().anyMatch(SaleUnit::isMeasured));
+                paid, from, to, units(from, to).values().stream().anyMatch(SaleUnit::isMeasured), overview(from, to));
+    }
+
+    private SalesOverview overview(LocalDate from, LocalDate to) {
+        Map<Long, String> categories = new HashMap<>();
+        itemService.items().forEach(item -> categories.put(item.getId(), item.getCategory()));
+        // the same number of days, ending the day before
+        long days = java.time.temporal.ChronoUnit.DAYS.between(from, to) + 1;
+        return SalesOverviews.of(salesOf(from, to, categories),
+                salesOf(from.minusDays(days), from.minusDays(1), categories));
+    }
+
+    private List<SalesOverviews.Sale> salesOf(LocalDate from, LocalDate to, Map<Long, String> categories) {
+        return billsBetween(from, to).stream().filter(SnackBill::isPaid).map(bill -> {
+            Map<String, BigDecimal> lines = new LinkedHashMap<>();
+            bill.getItems().forEach(line -> lines.merge(
+                    Objects.requireNonNullElse(categories.get(line.getItemId()), "Other"),
+                    line.getAmount(), BigDecimal::add));
+            return new SalesOverviews.Sale(bill.getTotal(), Map.of(bill.getPayment(), bill.getTotal()),
+                    bill.getPartnerOrderNo() != null ? bill.getPayment() : "Counter", lines);
+        }).toList();
     }
 
     /** How each item on the paid bills of these dates was sold, by its name on the bill. */

@@ -2,18 +2,24 @@
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
 <body>
 <header class="topbar" th:fragment="topbar">
+  <th:block th:replace="~{fragments/icons :: defs}"></th:block>
   <a class="brand" th:href="@{/}"><img th:if="${@brand.logo != null}" th:src="@{${@brand.logo}}" alt=""><span th:text="${@brand.header(section)}">SHOP BILLING</span></a>
   <nav class="sections" th:if="${sections != null and sections.size() > 1}">
     <a th:each="part : ${sections}" th:href="@{${part.value[0].page}}" th:text="${@brand.section(part.key)}" th:classappend="${part.key == section} ? 'active'">Factory</a>
   </nav>
-  <nav class="nav">
+  <nav class="nav" aria-label="Screens">
     <th:block th:if="${sections != null}">
-      <a th:each="screen : ${sections.get(section)}" th:href="@{${screen.page}}" th:text="${screen.menuLabel}">Screen</a>
+      <a th:each="screen : ${sections.get(section)}" th:href="@{${screen.page}}"
+         th:classappend="${activeMenu == screen.section + '|' + screen.menuLabel} ? 'active'"><svg class="icon" aria-hidden="true"><use th:attr="href=|#i-${screen.icon}|"></use></svg><span th:text="${screen.menuLabel}">Screen</span></a>
     </th:block>
-    <a th:if="${isOwner or allowed.contains('CLEAN_UP')}" th:href="@{/admin}">Admin</a>
-    <form th:action="@{/logout}" method="post"><button type="submit" class="btn btn-secondary">Logout</button></form>
   </nav>
+  <div class="account">
+    <a th:if="${isOwner or allowed.contains('CLEAN_UP')}" th:href="@{/admin}" th:classappend="${activeMenu == 'Admin'} ? 'active'"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg><span>Admin</span></a>
+    <form th:action="@{/logout}" method="post"><button type="submit" class="icon-button" title="Logout" aria-label="Logout"><svg class="icon" aria-hidden="true"><use href="#i-logout"></use></svg></button></form>
+  </div>
 </header>
-<footer th:fragment="footer">Copyright &copy; 2026 <a th:href="|mailto:patrasoumya100@gmail.com?subject=${@brand.mailSubject}|" title="Email support"><strong>Soumya Software Solutions</strong></a></footer>
+<footer th:fragment="footer">Copyright &copy; 2026 <a th:href="|mailto:patrasoumya100@gmail.com?subject=${@brand.mailSubject}|" title="Email support"><strong>Soumya Software Solutions</strong></a>
+  <script th:src="@{/js/ui.js}"></script>
+</footer>
 </body>
 </html>
