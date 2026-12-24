@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Café Trends | Tribeni Bakery</title>
+  <title th:text="|${heading} Trends : Tribeni Bakery|">Trends</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
     .sellers .rank { grid-template-columns: 140px 1fr 150px; }
@@ -21,22 +21,25 @@
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <main class="page">
-  <h1>Café Sales</h1>
-  <nav class="tabs">
-    <a th:href="@{/cafe/sales}">Summary</a>
-    <a th:href="@{/cafe/sales/trends}" class="active">Trends</a>
-  </nav>
+  <h1 th:text="${heading}">Sales</h1>
+  <th:block th:if="${base == '/cafe/sales'}">
+    <nav th:replace="~{fragments/cafe-sales-tabs :: tabs('trends')}"></nav>
+  </th:block>
+  <th:block th:if="${base == '/snacks/sales'}">
+    <nav th:replace="~{fragments/snack-sales-tabs :: tabs('trends')}"></nav>
+  </th:block>
   <div class="card pick">
     <div class="chips">
-      <a th:href="@{/cafe/sales/trends(range='7d')}" th:classappend="${range == '7d'} ? 'active'">Last 7 days</a>
-      <a th:href="@{/cafe/sales/trends(range='30d')}" th:classappend="${range == '30d'} ? 'active'">Last 30 days</a>
-      <a th:href="@{/cafe/sales/trends(range='6m')}" th:classappend="${range == '6m'} ? 'active'">Last 6 months</a>
-      <a th:href="@{/cafe/sales/trends(range='1y')}" th:classappend="${range == '1y'} ? 'active'">Last 1 year</a>
+      <a th:href="@{__${base}__/trends(range='7d')}" th:classappend="${range == '7d'} ? 'active'">Last 7 days</a>
+      <a th:href="@{__${base}__/trends(range='30d')}" th:classappend="${range == '30d'} ? 'active'">Last 30 days</a>
+      <a th:href="@{__${base}__/trends(range='6m')}" th:classappend="${range == '6m'} ? 'active'">Last 6 months</a>
+      <a th:href="@{__${base}__/trends(range='1y')}" th:classappend="${range == '1y'} ? 'active'">Last 1 year</a>
     </div>
-    <form th:action="@{/cafe/sales/trends}" method="get">
+    <form th:action="@{__${base}__/trends}" method="get">
       <div><label for="from">From</label><input type="date" id="from" name="from" th:value="${from}" required></div>
       <div><label for="to">To</label><input type="date" id="to" name="to" th:value="${to}" required></div>
       <button type="submit" class="btn">Show</button>
+      <button type="submit" class="btn btn-secondary" th:formaction="@{__${base}__/trends/download}">Download</button>
     </form>
   </div>
 
@@ -52,7 +55,7 @@
       <p class="hint" th:text="${trends.byMonth()} ? 'Click a month to see its days.' : 'Click a day to see what sold.'">Click</p>
       <div class="columns" id="timeline" th:classappend="${trends.timeline().size() > 14} ? 'dense'">
         <a class="column" th:each="bar : ${trends.timeline()}"
-           th:href="${trends.byMonth()} ? @{/cafe/sales/trends(month=${bar.key()})} : @{/cafe/sales/trends(from=${bar.key()},to=${bar.key()})}"
+           th:href="${trends.byMonth()} ? @{__${base}__/trends(month=${bar.key()})} : @{__${base}__/trends(from=${bar.key()},to=${bar.key()})}"
            th:title="|${bar.label()}: ₹${bar.amount()}, ${bar.count()} bills|">
           <span class="column-value" th:text="${bar.count() > 0 ? #numbers.formatDecimal(bar.amount(), 1, 0) : ''}">0</span>
           <span class="column-track"><span class="column-fill" th:style="|height: ${bar.percent()}%|"></span></span>
@@ -73,7 +76,7 @@
 
     <div class="card" th:unless="${trends.notSold().isEmpty()}">
       <h2>Not sold at all</h2>
-      <p class="hint">On the menu, but nobody bought it in this period.</p>
+      <p class="hint">On sale, but nobody bought it in this period.</p>
       <p th:text="${#strings.listJoin(trends.notSold(), ', ')}">Items</p>
     </div>
 

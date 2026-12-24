@@ -40,8 +40,8 @@
       <input type="hidden" name="endDate" th:value="${preview.endDate()}">
 
       <h3>What should be deleted?</h3>
-      <p class="hint">Tick only what you want to delete. Customer list, price list, café menu, tables and users are never deleted.</p>
-      <th:block th:each="group : ${ {'Factory', 'Café'} }">
+      <p class="hint">Tick only what you want to delete. Customer list, price list, café menu, tables, snacks items and users are never deleted.</p>
+      <th:block th:each="group : ${ {'Factory', 'Café', 'Snacks'} }">
         <h4 th:text="${group}">Section</h4>
         <th:block th:each="entry : ${preview.records()}">
           <label class="choice" th:if="${entry.key.group == group}">
@@ -49,7 +49,8 @@
             <span><strong th:text="${entry.key.label}">Area</strong>:
               <span th:text="|${entry.value} records|">0 records</span><th:block
                   th:if="${entry.key.name() == 'BILLS'}" th:text="|, sales ₹ ${preview.totalAmount()}|"></th:block><th:block
-                  th:if="${entry.key.name() == 'CAFE_BILLS'}" th:text="|, sales ₹ ${preview.cafeAmount()}|"></th:block>
+                  th:if="${entry.key.name() == 'CAFE_BILLS'}" th:text="|, sales ₹ ${preview.cafeAmount()}|"></th:block><th:block
+                  th:if="${entry.key.name() == 'SNACK_BILLS'}" th:text="|, sales ₹ ${preview.snackAmount()}|"></th:block>
               <small th:text="${entry.key.description}">What it covers</small></span>
           </label>
         </th:block>
@@ -81,7 +82,11 @@
       </div>
       <input type="hidden" name="keepBalances" value="true" th:if="${preview.balanceChanges().isEmpty()}">
 
-      <button type="submit" class="btn">Delete ticked areas</button>
+      <p class="hint">Download keeps a copy in Excel and deletes nothing. The file cannot be loaded back.</p>
+      <div class="actions">
+        <button type="submit" class="btn btn-secondary" th:formaction="@{/clean/download}">Download ticked areas</button>
+        <button type="submit" class="btn">Delete ticked areas</button>
+      </div>
     </form>
   </div>
 </main>

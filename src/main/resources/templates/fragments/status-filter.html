@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!-- shows the rows (data-status) with the status picked in #status, and downloads the same -->
+<script th:fragment="script">
+  // hidden rows stay in the form, so nothing typed is lost by filtering
+  const status = document.getElementById('status');
+  const download = document.getElementById('download');
+  function filter() {
+    const rows = [...document.querySelectorAll('tr[data-status]')];
+    rows.forEach(row => row.hidden = status.value !== '' && row.dataset.status !== status.value);
+    document.getElementById('none').hidden = rows.some(row => !row.hidden);
+    const url = new URL(download.href);
+    status.value ? url.searchParams.set('status', status.value) : url.searchParams.delete('status');
+    download.href = url;
+  }
+  status?.addEventListener('change', filter);
+  if (status) filter(); // the browser may keep the choice after going back
+</script>
+</body>
+</html>

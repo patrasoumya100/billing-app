@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!-- one more tap before a bill is closed; goes with a form of class "pay" -->
+<dialog id="confirm-payment" class="popup" th:fragment="confirm(amount, who)" aria-labelledby="confirm-title">
+  <h2 id="confirm-title">Payment received?</h2>
+  <p class="popup-amount" th:text="|₹${amount}|">₹0</p>
+  <p><span th:text="${who}">T1</span> · by <strong id="confirm-way">Cash</strong></p>
+  <form method="dialog" class="popup-actions">
+    <button class="btn btn-secondary" autofocus>No, go back</button>
+    <button type="button" class="btn" id="confirm-yes">Yes, received</button>
+  </form>
+</dialog>
+<script th:fragment="script">
+  const dialog = document.getElementById('confirm-payment');
+  let chosen = null;
+  document.querySelector('.pay')?.addEventListener('submit', event => {
+    if (event.target.dataset.confirmed) return;
+    event.preventDefault();
+    chosen = event.submitter;
+    document.getElementById('confirm-way').textContent = chosen.value;
+    dialog.showModal();
+  });
+  document.getElementById('confirm-yes')?.addEventListener('click', () => {
+    dialog.close();
+    chosen.form.dataset.confirmed = 'true';
+    chosen.form.requestSubmit(chosen);
+  });
+</script>
+</body>
+</html>

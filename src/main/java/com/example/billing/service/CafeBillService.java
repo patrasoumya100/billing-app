@@ -7,7 +7,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -17,7 +16,6 @@ import java.util.*;
 public class CafeBillService {
 
     public static final List<String> PAYMENTS = List.of("Cash", "UPI", "Card");
-    private static final BigDecimal HUNDRED = new BigDecimal("100");
 
     private final CafeBillRepository billRepository;
     private final CafeTableRepository tableRepository;
@@ -103,7 +101,7 @@ public class CafeBillService {
         boolean fromKitchen = quantity < line.getSentQuantity();
         if (quantity <= 0 && bill.getItems().size() == 1 && bill.getBillNo() != null) {
             // a numbered bill has been handed out, so it must not disappear
-            throw new InvalidCafeException("This bill has been printed. Cancel it from Today's Bills instead.");
+            throw new InvalidCafeException("This bill has been printed. Cancel it from Bills instead.");
         }
         if (by > 0 && stockService.take(line.getMenuItemId())) {
             line.setStockTaken(line.getStockTaken() + 1);
@@ -227,17 +225,7 @@ public class CafeBillService {
     public List<CafeTax> taxes(CafeBill bill) {
         Map<BigDecimal, BigDecimal> amounts = new TreeMap<>();
         bill.getItems().forEach(item -> amounts.merge(item.getGstRate(), item.getAmount(), BigDecimal::add));
-        return amounts.entrySet().stream()
-                .filter(entry -> entry.getKey().signum() > 0)
-                .map(entry -> {
-                    BigDecimal rate = entry.getKey();
-                    BigDecimal amount = entry.getValue().setScale(2, RoundingMode.HALF_UP);
-                    BigDecimal half = amount.multiply(rate).divide(
-                            HUNDRED.add(rate).multiply(BigDecimal.valueOf(2)), 2, RoundingMode.HALF_UP);
-                    return new CafeTax(rate.divide(BigDecimal.valueOf(2)).stripTrailingZeros(),
-                            amount.subtract(half).subtract(half), half, half);
-                })
-                .toList();
+        return CafeTax.inside(amounts);
     }
 
     private CafeBill paidBill(Long id) {

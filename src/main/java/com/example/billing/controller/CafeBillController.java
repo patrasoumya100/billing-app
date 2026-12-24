@@ -133,7 +133,7 @@ public class CafeBillController {
         }
     }
 
-    // also under /bills, so Today's Bills can reprint without access to the Tables screen
+    // also under /bills, so Bills can reprint without access to the Tables screen
     @GetMapping({"/bill/{id}/receipt", "/bills/{id}/receipt"})
     public String receipt(@PathVariable Long id, Model model, RedirectAttributes redirect) {
         try {

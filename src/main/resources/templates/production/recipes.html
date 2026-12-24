@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recipes | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>
+    .row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 120px; gap: 10px; margin-bottom: 10px; }
+    .row select, .row input, .row button { width: 100%; margin: 0; box-sizing: border-box; }
+    @media (max-width: 700px) { .row { grid-template-columns: 1fr 1fr; } .row select { grid-column: 1 / -1; } }
+    #lines { margin-top: 16px; }
+    .batches td { vertical-align: top; line-height: 26px; }
+    .batches .actions-cell { width: 1%; white-space: nowrap; }
+    .batches .row-actions { margin: -7px 0; justify-content: flex-end; }
+  </style>
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Raw Material</h1>
+  <nav th:replace="~{fragments/production-tabs :: tabs('recipes')}"></nav>
+  <p th:if="${message}" th:text="${message}" class="success"></p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+  <p th:if="${materials.isEmpty()}">First add your raw materials under <a th:href="@{/production/materials}">Raw material stock</a>.</p>
+  <form class="card" th:action="@{/production/recipes/save}" method="post" th:unless="${materials.isEmpty()}">
+    <h2>What a product needs</h2>
+    <div class="filters">
+      <div><label for="product">Product</label>
+        <select id="product" name="product" required>
+          <option value="">Choose product</option>
+          <option th:each="product : ${products}" th:value="${product}" th:selected="${product == form.product()}" th:text="${product}">Bread</option>
+        </select>
+      </div>
+      <div><label for="pieces">For how many units</label><input type="number" id="pieces" name="pieces" min="1" step="1" th:value="${form.pieces()}" required></div>
+    </div>
+    <div id="lines">
+      <div class="row" th:each="line : ${form.lines()}">
+        <select name="materialId" aria-label="Material">
+          <option value="">Choose material</option>
+          <option th:each="material : ${materials}" th:value="${material.id}" th:selected="${#strings.toString(material.id) == line.materialId()}" th:text="|${material.name} (${material.unit})|">Maida (kg)</option>
+        </select>
+        <input type="number" name="quantity" step="0.001" min="0" aria-label="Quantity needed" placeholder="Quantity needed" th:value="${line.quantity()}">
+        <button type="button" class="btn btn-secondary drop">Remove</button>
+      </div>
+    </div>
+    <button type="button" class="btn btn-secondary more">+ Add material</button>
+    <div class="actions"><button type="submit" class="btn">Save recipe</button></div>
+  </form>
+
+  <p th:if="${recipes.isEmpty()}">No recipes yet.</p>
+  <div class="card card-flush" th:unless="${recipes.isEmpty()}">
+    <table class="batches">
+      <thead><tr><th>Product</th><th>Units</th><th>Raw material needed</th><th></th></tr></thead>
+      <tbody>
+      <tr th:each="recipe : ${recipes}">
+        <td th:text="${recipe.product}">Bread</td>
+        <td th:text="${recipe.pieces}">100</td>
+        <td><div th:each="line : ${recipe.materials}" th:text="${line.text}">30 kg Maida</div></td>
+        <td class="actions-cell">
+          <div class="row-actions">
+            <a class="btn btn-secondary" th:href="@{/production/recipes(edit=${recipe.id})}">Edit</a>
+            <form th:action="@{/production/recipes/delete}" method="post">
+              <input type="hidden" name="id" th:value="${recipe.id}">
+              <button type="submit" class="btn btn-secondary">Delete</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<script>
+  const list = document.getElementById('lines');
+  document.querySelector('.more')?.addEventListener('click', () => {
+    const row = list.firstElementChild.cloneNode(true);
+    row.querySelectorAll('input, select').forEach(field => field.value = '');
+    list.appendChild(row);
+    row.querySelector('select').focus();
+  });
+  list?.addEventListener('click', event => {
+    if (!event.target.classList.contains('drop')) return;
+    const row = event.target.closest('.row');
+    // the last line is only emptied, so there is always one to copy
+    if (list.children.length > 1) row.remove();
+    else row.querySelectorAll('input, select').forEach(field => field.value = '');
+    list.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+</script>
+</body>
+</html>

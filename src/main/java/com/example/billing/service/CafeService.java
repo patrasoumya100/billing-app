@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
 public class CafeService implements ApplicationRunner {
 
     private static final int FIRST_TABLES = 10;
-    private static final Pattern GSTIN = Pattern.compile("\\d{2}[A-Z]{5}\\d{4}[A-Z][A-Z\\d]Z[A-Z\\d]");
+    static final Pattern GSTIN = Pattern.compile("\\d{2}[A-Z]{5}\\d{4}[A-Z][A-Z\\d]Z[A-Z\\d]");
     private static final BigDecimal HUNDRED = new BigDecimal("100");
 
     private final CafeMenuItemRepository menuRepository;

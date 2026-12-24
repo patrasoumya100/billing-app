@@ -3,31 +3,35 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Café Stock | Tribeni Bakery</title>
+  <title>Café Items &amp; Stock | Tribeni Bakery</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
-  <style>td input[type="number"] { width: 110px; } td input[type="checkbox"] { width: auto; }</style>
+  <style>td input[type="number"] { width: 110px; } td input[type="checkbox"] { width: auto; } th select { width: auto; font: inherit; }</style>
 </head>
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <main class="page">
-  <h1>Stock</h1>
-  <nav class="tabs">
-    <a th:href="@{/cafe/stock}" class="active">Enter stock</a>
-    <a th:href="@{/cafe/stock/report}">Stock report</a>
-  </nav>
+  <h1>Items &amp; Stock</h1>
+  <th:block th:replace="~{fragments/cafe-items-tabs :: tabs('stock')}"></th:block>
   <p class="subtitle">Enter what arrived and what was thrown away. Ordering takes items out, and what is left carries over to the next day.
     Tick Count stock only for items you keep, such as cakes and cold drinks.</p>
   <p th:if="${message}" th:text="${message}" class="success"></p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
-  <p th:if="${items.isEmpty()}">The menu is empty. Add items on the Menu screen.</p>
+  <div class="actions" style="justify-content: flex-end; margin-bottom: 12px;" th:unless="${items.isEmpty()}">
+    <a class="btn btn-secondary" style="text-decoration: none;" id="download" th:href="@{/cafe/stock/download}">Download</a>
+  </div>
+  <p th:if="${items.isEmpty()}">The menu is empty. Add them on the Items tab.</p>
 
   <form th:action="@{/cafe/stock/save}" method="post" th:unless="${items.isEmpty()}"
         onsubmit="this.querySelector('button').disabled = true">
     <div class="card card-flush">
       <table>
-        <thead><tr><th>Item</th><th>Count stock</th><th>In stock</th><th>Add received</th><th>Wasted</th><th>Status</th></tr></thead>
+        <thead><tr><th>Item</th><th>Count stock</th><th>In stock</th><th>Add received</th><th>Wasted</th><th>
+          <select id="status" aria-label="Show status">
+            <option value="">Status: All</option>
+            <option>Out of stock</option><option>Low</option><option>OK</option><option>Not counted</option><option>Check</option>
+          </select></th></tr></thead>
         <tbody>
-        <tr th:each="item : ${items}">
+        <tr th:each="item : ${items}" th:data-status="${item.stockStatus}">
           <td><input type="hidden" name="shown" th:value="${item.id}"><span th:text="${item.name}">Cake</span></td>
           <td><input type="checkbox" name="tracked" th:value="${item.id}" th:checked="${item.trackStock}" th:aria-label="|Count stock of ${item.name}|"></td>
           <td><strong th:text="${item.trackStock} ? ${item.stockQuantity} : '–'">0</strong></td>
@@ -44,9 +48,11 @@
         </tbody>
       </table>
     </div>
+    <p class="hint" id="none" hidden>No item has this status.</p>
     <div class="actions"><button type="submit" class="btn">Save stock</button></div>
   </form>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/status-filter :: script}"></th:block>
 </body>
 </html>

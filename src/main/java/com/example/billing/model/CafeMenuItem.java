@@ -36,6 +36,20 @@ public class CafeMenuItem {
     public void setTrackStock(boolean trackStock) { this.trackStock = trackStock; }
     public int getStockQuantity() { return stockQuantity != null ? stockQuantity : 0; }
     public void setStockQuantity(int stockQuantity) { this.stockQuantity = stockQuantity; }
+    /** How the Stock screen describes what is left. */
+    public String getStockStatus() {
+        if (!isTrackStock()) {
+            return "Not counted";
+        }
+        if (getStockQuantity() < 0) {
+            return "Check";
+        }
+        if (getStockQuantity() == 0) {
+            return "Out of stock";
+        }
+        return getStockQuantity() <= 5 ? "Low" : "OK";
+    }
+
     public boolean isAvailable() { return available; }
     public void setAvailable(boolean available) { this.available = available; }
 }

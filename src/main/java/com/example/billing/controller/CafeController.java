@@ -13,7 +13,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
 
-/** The café's Menu and Café Setup screens. */
+/** The café's Menu and Setup screens. */
 @Controller
 @RequestMapping("/cafe")
 public class CafeController {

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Café Stock Report | Tribeni Bakery</title>
+  <title>Stock Report | Tribeni Bakery</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
     .pick { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
@@ -17,19 +17,25 @@
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <main class="page">
-  <h1>Stock</h1>
+  <th:block th:if="${base == '/cafe/stock'}">
+    <h1>Items &amp; Stock</h1>
+    <th:block th:replace="~{fragments/cafe-items-tabs :: tabs('report')}"></th:block>
+  </th:block>
+  <th:block th:unless="${base == '/cafe/stock'}">
+    <h1>Items &amp; Stock</h1>
   <nav class="tabs">
-    <a th:href="@{/cafe/stock}">Enter stock</a>
-    <a th:href="@{/cafe/stock/report}" class="active">Stock report</a>
+    <a th:href="@{__${base}__}" th:text="${itemsLabel}">Enter stock</a>
+    <a th:href="@{__${base}__/report}" class="active">Stock report</a>
   </nav>
+  </th:block>
   <div class="card pick">
     <div class="chips">
-      <a th:href="@{/cafe/stock/report}" th:classappend="${from == null and to == today} ? 'active'">All till date</a>
-      <a th:href="@{/cafe/stock/report(from=${today},to=${today})}" th:classappend="${from == today and to == today} ? 'active'">Today</a>
-      <a th:href="@{/cafe/stock/report(from=${today.minusDays(6)},to=${today})}" th:classappend="${from == today.minusDays(6) and to == today} ? 'active'">Last 7 days</a>
-      <a th:href="@{/cafe/stock/report(from=${today.minusDays(29)},to=${today})}" th:classappend="${from == today.minusDays(29) and to == today} ? 'active'">Last 30 days</a>
+      <a th:href="@{__${base}__/report}" th:classappend="${from == null and to == today} ? 'active'">All till date</a>
+      <a th:href="@{__${base}__/report(from=${today},to=${today})}" th:classappend="${from == today and to == today} ? 'active'">Today</a>
+      <a th:href="@{__${base}__/report(from=${today.minusDays(6)},to=${today})}" th:classappend="${from == today.minusDays(6) and to == today} ? 'active'">Last 7 days</a>
+      <a th:href="@{__${base}__/report(from=${today.minusDays(29)},to=${today})}" th:classappend="${from == today.minusDays(29) and to == today} ? 'active'">Last 30 days</a>
     </div>
-    <form th:action="@{/cafe/stock/report}" method="get">
+    <form th:action="@{__${base}__/report}" method="get">
       <div><label for="from">From</label><input type="date" id="from" name="from" th:value="${from}"></div>
       <div><label for="to">To</label><input type="date" id="to" name="to" th:value="${to}" required></div>
       <button type="submit" class="btn">Show</button>

@@ -9,7 +9,7 @@
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <main class="page page-wide">
-  <h1>Daily Orders (D.O)</h1>
+  <h1>Daily Orders</h1>
   <p class="subtitle">What each customer has ordered for the day and not been billed for yet</p>
   <p th:if="${message}" th:text="${message}" class="success"></p>
   <p th:if="${error}" th:text="${error}" class="error"></p>

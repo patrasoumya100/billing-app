@@ -4,23 +4,29 @@ import java.util.List;
 
 /** A screen the owner can give to a role: its menu entry and the addresses that belong to it. */
 public enum Screen {
-    NEW_ORDER("New Order", "/order-form", "/order-form", "/submit", "/get-old-due", "/success"),
-    DAILY_ORDERS("D.O", "/daily-orders", "/daily-orders", "/daily-orders/**"),
-    DAILY_TOTALS("P.D", "/daily-totals", "/daily-totals", "/daily-totals/**"),
-    CUSTOMER_ORDERS("Customer Orders", "/view-order", "/view-order", "/fetch-orders", "/edit-order/**", "/cancel-order/**"),
-    CUSTOMERS("Customer List", "/customers", "/customers", "/customers/**"),
-    OPENING_BALANCE("Opening Balance", "/opening-balance", "/opening-balance", "/opening-balance/**"),
-    PRICE_LIST("Price List", "/particulars", "/particulars", "/particulars/**"),
+    NEW_ORDER("Billing", "/order-form", "/order-form", "/submit", "/get-old-due", "/success"),
+    DAILY_ORDERS("Daily Orders", "/daily-orders", "/daily-orders", "/daily-orders/**"),
+    DAILY_TOTALS("Production Demand", "/daily-totals", "/daily-totals", "/daily-totals/**"),
+    PRODUCTION("Raw Material", "/production", "/production", "/production/**"),
+    CUSTOMER_ORDERS("Orders", "/view-order", "/view-order", "/fetch-orders", "/edit-order/**", "/cancel-order/**"),
     CUSTOMER_SALES("Customer Sales", "/customer-sales", "/customer-sales", "/download-customer-sales"),
     ITEM_SALES("Item Sales", "/particular-sales", "/particular-sales", "/download-particular-sales"),
     TRENDS("Trends", "/trends", "/trends", "/download-trends"),
-    CLEAN_UP("Clean Up", "/clean", "/clean"),
+    FACTORY_SETUP("Setup", "/setup", "/setup", "/setup/**"),
+    CUSTOMERS("Customer List", "/customers", "/customers", "/customers/**"),
+    OPENING_BALANCE("Opening Balance", "/opening-balance", "/opening-balance", "/opening-balance/**"),
+    PRICE_LIST("Price List", "/particulars", "/particulars", "/particulars/**"),
+    CLEAN_UP("Clean Up", "/clean", "/clean", "/clean/download"),
     CAFE_TABLES("Tables", "/cafe/tables", "/cafe/tables", "/cafe/tables/**", "/cafe/bill/**"),
-    CAFE_BILLS("Today's Bills", "/cafe/bills", "/cafe/bills", "/cafe/bills/**"),
-    CAFE_STOCK("Stock", "/cafe/stock", "/cafe/stock", "/cafe/stock/**"),
-    CAFE_SALES("Café Sales", "/cafe/sales", "/cafe/sales", "/cafe/sales/**"),
+    CAFE_SALES("Sales", "/cafe/sales", "/cafe/sales", "/cafe/sales/**"),
+    CAFE_BILLS("Bills", "/cafe/bills", "/cafe/bills", "/cafe/bills/**"),
     CAFE_MENU("Menu", "/cafe/menu", "/cafe/menu", "/cafe/menu/**"),
-    CAFE_SETUP("Café Setup", "/cafe/setup", "/cafe/setup", "/cafe/setup/**");
+    CAFE_STOCK("Stock", "/cafe/stock", "/cafe/stock", "/cafe/stock/**"),
+    CAFE_SETUP("Setup", "/cafe/setup", "/cafe/setup", "/cafe/setup/**"),
+    SNACK_BILLING("Billing", "/snacks/billing", "/snacks/billing", "/snacks/billing/**"),
+    SNACK_ITEMS("Items & Stock", "/snacks/items", "/snacks/items", "/snacks/items/**"),
+    SNACK_SALES("Sales", "/snacks/sales/summary", "/snacks/sales", "/snacks/sales/**"),
+    SNACK_SETUP("Setup", "/snacks/setup", "/snacks/setup", "/snacks/setup/**");
 
     private final String label;
     private final String page;
@@ -33,12 +39,22 @@ public enum Screen {
     }
 
     public String getLabel() { return label; }
+
+    /** The name of the menu link. Screens with the same name in a section share one, as tabs. */
+    public String getMenuLabel() {
+        return switch (this) {
+            case CAFE_MENU, CAFE_STOCK -> "Items & Stock";
+            case CUSTOMER_SALES, ITEM_SALES, TRENDS, CAFE_SALES, CAFE_BILLS -> "Sales";
+            case FACTORY_SETUP, CUSTOMERS, OPENING_BALANCE, PRICE_LIST -> "Setup";
+            default -> label;
+        };
+    }
     public String getPage() { return page; }
     public List<String> getPaths() { return paths; }
 
-    /** Café screens are the ones under /cafe; the rest belong to the factory. */
-    public boolean isCafe() {
-        return page.startsWith("/cafe");
+    /** The part of the business a screen belongs to, told by its address. */
+    public String getSection() {
+        return page.startsWith("/cafe") ? "Café" : page.startsWith("/snacks") ? "Snacks" : "Factory";
     }
 
     public String authority() {

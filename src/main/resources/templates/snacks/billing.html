@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Snacks Billing | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>
+    .scan input { font-size: 18px; }
+    .found { margin-top: 6px; max-height: 320px; overflow-y: auto; }
+    .found button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 10px 12px;
+                    border: 0; border-bottom: 1px solid var(--line); background: #fff; font: inherit; text-align: left; cursor: pointer; }
+    .found button small { display: block; color: var(--muted); }
+    .found button:hover, .found button.on { background: #fdecea; }
+    .found button:disabled { cursor: default; color: var(--muted); background: #f9fafb; }
+  </style>
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Billing</h1>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+  <p th:if="${unknown}" class="error">No item has the barcode <strong th:text="${unknown}">123</strong>.
+    <a th:if="${allowed.contains('SNACK_ITEMS')}" th:href="@{/snacks/items(code=${unknown})}">Add it</a></p>
+
+  <div class="order-layout">
+    <div>
+      <form class="card scan" th:action="@{/snacks/billing/scan}" method="post">
+        <label for="barcode">Scan a barcode or search</label>
+        <input type="text" id="barcode" name="barcode" maxlength="64" autocomplete="off" placeholder="Scan, or type part of a name or barcode" autofocus>
+        <div class="found" id="found" aria-live="polite"></div>
+      </form>
+      <form id="pick" th:action="@{/snacks/billing/add}" method="post"></form>
+      <th:block th:unless="${loose.isEmpty()}">
+        <h2 class="section-title">Without barcode</h2>
+        <div class="dishes rows">
+          <form th:each="item : ${loose}" th:action="@{/snacks/billing/add}" method="post">
+            <input type="hidden" name="itemId" th:value="${item.id}">
+            <button type="submit" class="dish" th:disabled="${item.stockQuantity <= 0}"><strong th:text="${item.name}">Item</strong><span th:text="|₹${item.price}|">₹0</span>
+              <small th:text="${item.stockQuantity > 0} ? |${item.stockQuantity} left| : 'No stock'">4 left</small></button>
+          </form>
+        </div>
+      </th:block>
+    </div>
+
+    <aside class="card">
+      <h2>Bill</h2>
+      <p class="hint" th:if="${lines.isEmpty()}">Nothing added yet. Scan an item.</p>
+      <th:block th:unless="${lines.isEmpty()}">
+        <div class="line" th:each="line : ${lines}">
+          <span class="line-name" th:text="${line.name()}">Item</span>
+          <form th:action="@{/snacks/billing/less}" method="post">
+            <input type="hidden" name="itemId" th:value="${line.itemId()}">
+            <button type="submit" class="step" aria-label="One less">−</button>
+          </form>
+          <span th:text="${line.quantity()}">1</span>
+          <form th:action="@{/snacks/billing/add}" method="post">
+            <input type="hidden" name="itemId" th:value="${line.itemId()}">
+            <button type="submit" class="step" aria-label="One more" th:disabled="${line.quantity() >= line.stock()}">+</button>
+          </form>
+          <span class="line-amount" th:text="${line.amount()}">0</span>
+        </div>
+        <div class="line total"><span class="line-name">Total</span><span class="line-amount" th:text="|₹${total}|">₹0</span></div>
+        <p class="hint paid-by">Paid by</p>
+        <form class="pay" th:action="@{/snacks/billing/pay}" method="post">
+          <button th:each="way : ${payments}" type="submit" name="payment" th:value="${way}" th:text="${way}" class="btn">Cash</button>
+        </form>
+        <form class="center actions" style="justify-content: center;" th:action="@{/snacks/billing/clear}" method="post">
+          <button type="submit" class="btn btn-secondary">Clear bill</button>
+        </form>
+      </th:block>
+    </aside>
+  </div>
+  <th:block th:unless="${lines.isEmpty()}">
+    <th:block th:replace="~{fragments/payment :: confirm(${total}, 'Snacks')}"></th:block>
+  </th:block>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/payment :: script}"></th:block>
+<script th:inline="javascript">
+  const items = /*[[${searchable}]]*/ [];
+  const box = document.getElementById('barcode');
+  const found = document.getElementById('found');
+  let on = -1; // the suggestion chosen with the arrow keys
+
+  function matches() {
+    const words = box.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    // every word has to be in the name or the barcode
+    return items.filter(item => words.every(word => (item.name + ' ' + item.barcode).toLowerCase().includes(word)))
+        .slice(0, 20);
+  }
+
+  function show() {
+    on = -1;
+    found.replaceChildren(...matches().map(item => {
+      const button = document.createElement('button');
+      button.type = 'submit';
+      button.setAttribute('form', 'pick');
+      button.name = 'itemId';
+      button.value = item.id;
+      button.disabled = item.stock <= 0;
+      const name = document.createElement('span');
+      name.textContent = item.name;
+      const code = document.createElement('small');
+      code.textContent = (item.barcode || 'No barcode') + ' · ' + (item.stock > 0 ? item.stock + ' left' : 'No stock');
+      name.appendChild(code);
+      const price = document.createElement('strong');
+      price.textContent = '₹' + item.price;
+      button.append(name, price);
+      return button;
+    }));
+  }
+
+  box.addEventListener('input', show);
+  box.addEventListener('keydown', event => {
+    const buttons = [...found.querySelectorAll('button:not(:disabled)')];
+    if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && buttons.length) {
+      event.preventDefault();
+      on = (on + (event.key === 'ArrowDown' ? 1 : on < 0 ? 0 : -1) + buttons.length) % buttons.length;
+      buttons.forEach((button, i) => button.classList.toggle('on', i === on));
+      buttons[on].scrollIntoView({ block: 'nearest' });
+    } else if (event.key === 'Escape') {
+      box.value = '';
+      show();
+    } else if (event.key === 'Enter') {
+      const text = box.value.trim().toLowerCase();
+      // a scanned or fully typed barcode goes as it is; so do digits, which may be a barcode not saved yet
+      if (on >= 0) {
+        event.preventDefault();
+        buttons[on].click();
+      } else if (!items.some(item => item.barcode.toLowerCase() === text) && !/^\d*$/.test(text)) {
+        const list = matches();
+        if (list.length) event.preventDefault();
+        if (list.length === 1 && buttons.length) buttons[0].click();
+      }
+    }
+  });
+</script>
+</body>
+</html>

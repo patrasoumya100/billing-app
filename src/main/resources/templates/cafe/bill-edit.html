@@ -24,7 +24,7 @@
       </tbody>
     </table>
     <div class="actions">
-      <a class="btn btn-secondary" th:href="@{/cafe/bills(date=${#temporals.format(bill.paidAt, 'yyyy-MM-dd')})}">Back</a>
+      <a class="btn btn-secondary" th:href="@{/cafe/bills(from=${#temporals.format(bill.paidAt, 'yyyy-MM-dd')},to=${#temporals.format(bill.paidAt, 'yyyy-MM-dd')})}">Back</a>
       <button type="submit" class="btn">Save bill</button>
     </div>
   </form>

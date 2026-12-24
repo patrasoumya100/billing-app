@@ -5,6 +5,10 @@ import com.example.billing.dto.CleanUpArea;
 import com.example.billing.dto.CleanUpPreview;
 import java.util.List;
 import com.example.billing.service.BackupService;
+import com.example.billing.service.CleanUpExportService;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import com.example.billing.service.CleanUpService;
 import com.example.billing.service.InvalidOrderException;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -27,7 +31,11 @@ public class CleanUpController {
     private final CleanUpService cleanUpService;
     private final BackupService backupService;
 
-    public CleanUpController(CleanUpService cleanUpService, BackupService backupService) {
+    private final CleanUpExportService exportService;
+
+    public CleanUpController(CleanUpService cleanUpService, BackupService backupService,
+                             CleanUpExportService exportService) {
+        this.exportService = exportService;
         this.cleanUpService = cleanUpService;
         this.backupService = backupService;
     }
@@ -46,6 +54,30 @@ public class CleanUpController {
             }
         }
         return "admin/clean-up";
+    }
+
+    /** The ticked areas' records as an Excel file; nothing is deleted. */
+    @PostMapping("/clean/download")
+    public Object download(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(required = false) List<CleanUpArea> areas,
+            RedirectAttributes redirect) {
+        Set<CleanUpArea> chosen = EnumSet.noneOf(CleanUpArea.class);
+        if (areas != null) {
+            chosen.addAll(areas);
+        }
+        try {
+            byte[] file = exportService.export(startDate, endDate, chosen);
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                    .header(HttpHeaders.CONTENT_DISPOSITION,
+                            "attachment; filename=records_" + startDate + "_" + endDate + ".xlsx")
+                    .body(file);
+        } catch (InvalidOrderException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+            return "redirect:/clean?startDate=" + startDate + "&endDate=" + endDate;
+        }
     }
 
     @PostMapping("/clean")

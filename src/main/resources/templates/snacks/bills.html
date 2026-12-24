@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bills | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Sales</h1>
+  <nav th:replace="~{fragments/snack-sales-tabs :: tabs('bills')}"></nav>
+  <p th:if="${message}" th:text="${message}" class="success"></p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+  <div class="card">
+    <form class="filters" th:action="@{/snacks/sales}" method="get">
+      <div><label for="from">From</label><input type="date" id="from" name="from" th:value="${from}" required></div>
+      <div><label for="to">To</label><input type="date" id="to" name="to" th:value="${to}" required></div>
+      <button type="submit" class="btn">Show</button>
+      <button type="submit" class="btn btn-secondary" th:formaction="@{/snacks/sales/download}">Download</button>
+    </form>
+  </div>
+  <p th:if="${bills != null and bills.isEmpty()}">No bills on these dates.</p>
+  <div class="card card-flush" th:if="${bills != null and !bills.isEmpty()}">
+    <table>
+      <thead><tr><th>Bill No.</th><th>Date</th><th>Time</th><th>Items</th><th>Total (₹)</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      <tr th:each="bill : ${bills}">
+        <td th:text="${bill.billNo}">1</td>
+        <td style="white-space: nowrap" th:text="${#temporals.format(bill.paidAt, 'dd-MM-yyyy')}">01-01-2026</td>
+        <td th:text="${#temporals.format(bill.paidAt, 'HH:mm')}">10:00</td>
+        <td th:text="${#strings.listJoin(bill.items.![quantity + ' × ' + name], ', ')}">Items</td>
+        <td th:text="${bill.total}">0</td>
+        <td>
+          <span th:if="${bill.paid}" th:text="|Paid by ${bill.payment}|">Paid</span>
+          <span class="error" th:if="${bill.cancelled}">Cancelled</span>
+        </td>
+        <td>
+          <div class="row-actions">
+            <a class="btn btn-secondary" th:href="@{/snacks/sales/receipt/{id}(id=${bill.id})}">Reprint</a>
+            <a class="btn btn-secondary" th:if="${bill.paid}" th:href="@{/snacks/sales/edit/{id}(id=${bill.id})}">Edit</a>
+            <form th:unless="${bill.cancelled}" th:action="@{/snacks/sales/cancel/{id}(id=${bill.id})}" method="post">
+              <input type="hidden" name="from" th:value="${from}">
+              <input type="hidden" name="to" th:value="${to}">
+              <button type="submit" class="btn btn-secondary">Cancel</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

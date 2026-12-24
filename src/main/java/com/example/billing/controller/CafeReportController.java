@@ -1,6 +1,9 @@
 package com.example.billing.controller;
 
 import com.example.billing.model.CafeBill;
+import com.example.billing.dto.CafeTrends;
+import com.example.billing.service.SalesExportService;
+import org.springframework.ui.ExtendedModelMap;
 import com.example.billing.service.CafeBillService;
 import com.example.billing.service.CafeReportService;
 import com.example.billing.service.InvalidCafeException;
@@ -14,39 +17,48 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
-/** The café's Today's Bills and Café Sales screens. */
+/** The café's Sales screen and its Bills tab. */
 @Controller
 @RequestMapping("/cafe")
 public class CafeReportController {
 
     private final CafeReportService reportService;
     private final CafeBillService billService;
+    private final SalesExportService exportService;
 
-    public CafeReportController(CafeReportService reportService, CafeBillService billService) {
+    public CafeReportController(CafeReportService reportService, CafeBillService billService,
+                                SalesExportService exportService) {
+        this.exportService = exportService;
         this.reportService = reportService;
         this.billService = billService;
     }
 
     @GetMapping("/bills")
-    public String bills(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+    public String bills(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                         Model model) {
-        LocalDate day = date != null ? date : LocalDate.now();
-        model.addAttribute("date", day);
-        model.addAttribute("bills", reportService.billsOn(day));
+        LocalDate start = from != null ? from : LocalDate.now();
+        LocalDate end = to != null ? to : start;
+        model.addAttribute("from", start);
+        model.addAttribute("to", end);
+        if (end.isBefore(start)) {
+            model.addAttribute("error", "The end date is before the start date.");
+        } else {
+            model.addAttribute("bills", reportService.billsBetween(start, end));
+        }
         return "cafe/bills";
     }
 
     @PostMapping("/bills/{id}/cancel")
     public String cancel(@PathVariable Long id,
-                         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                          @RequestParam(defaultValue = "false") boolean confirmed,
                          HttpServletRequest request, Model model, RedirectAttributes redirect) {
-        String back = "/cafe/bills?date=" + date;
+        String back = "/cafe/bills?from=" + from + "&to=" + to;
         try {
             if (!confirmed) {
                 CafeBill bill = billService.bill(id);
@@ -98,7 +110,7 @@ public class CafeReportController {
             }
             billService.correct(id, fields);
             redirect.addFlashAttribute("message", "Bill No. " + bill.getBillNo() + " saved.");
-            return "redirect:/cafe/bills?date=" + date;
+            return "redirect:/cafe/bills?from=" + date + "&to=" + date;
         } catch (InvalidCafeException e) {
             redirect.addFlashAttribute("error", e.getMessage());
             return "redirect:" + edit;
@@ -112,36 +124,9 @@ public class CafeReportController {
                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                          Model model) {
-        LocalDate today = LocalDate.now();
-        String chosen = null; // the ready period in use, if any
-        if (month != null) {
-            from = month.atDay(1);
-            to = month.atEndOfMonth().isAfter(today) && !from.isAfter(today) ? today : month.atEndOfMonth();
-        } else if (from != null || to != null) {
-            to = to != null ? to : today;
-            from = from != null ? from : to;
-        } else {
-            chosen = List.of("7d", "6m", "1y").contains(range) ? range : "30d";
-            to = today;
-            from = switch (chosen) {
-                case "7d" -> today.minusDays(6);
-                case "6m" -> YearMonth.from(today).minusMonths(5).atDay(1);
-                case "1y" -> YearMonth.from(today).minusMonths(11).atDay(1);
-                default -> today.minusDays(29);
-            };
-        }
-        model.addAttribute("range", chosen);
-        model.addAttribute("from", from);
-        model.addAttribute("to", to);
-        DateTimeFormatter date = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH);
-        model.addAttribute("title", from.equals(to) ? from.format(date) : from.format(date) + " – " + to.format(date));
-        if (to.isBefore(from)) {
-            model.addAttribute("error", "The end date is before the start date.");
-        } else if (from.plusYears(10).isBefore(to)) {
-            model.addAttribute("error", "Choose a period of ten years or less.");
-        } else {
-            model.addAttribute("trends", reportService.trends(from, to));
-        }
+        TrendPeriod.show(model, range, month, from, to, reportService::trends);
+        model.addAttribute("base", "/cafe/sales");
+        model.addAttribute("heading", "Sales");
         return "cafe/trends";
     }
 
@@ -159,5 +144,38 @@ public class CafeReportController {
             model.addAttribute("sales", reportService.sales(start, end));
         }
         return "cafe/sales";
+    }
+
+    // ---- Downloads ----
+
+    @GetMapping("/bills/download")
+    public Object downloadBills(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        if (to.isBefore(from)) {
+            return "redirect:/cafe/bills?from=" + from + "&to=" + to;
+        }
+        return ExcelDownload.of("cafe_bills_" + from + "_to_" + to,
+                exportService.cafeBills(reportService.billsBetween(from, to)));
+    }
+
+    @GetMapping("/sales/download")
+    public Object downloadSummary(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                  @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        if (to.isBefore(from)) {
+            return "redirect:/cafe/sales?from=" + from + "&to=" + to;
+        }
+        return ExcelDownload.of("cafe_sales_" + from + "_to_" + to,
+                exportService.summary(reportService.sales(from, to), from, to));
+    }
+
+    @GetMapping("/sales/trends/download")
+    public Object downloadTrends(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                 @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        Model model = new ExtendedModelMap();
+        TrendPeriod.show(model, "", null, from, to, reportService::trends);
+        if (!(model.getAttribute("trends") instanceof CafeTrends trends)) {
+            return "redirect:/cafe/sales/trends?from=" + from + "&to=" + to;
+        }
+        return ExcelDownload.of("cafe_trends_" + from + "_to_" + to, exportService.trends(trends));
     }
 }

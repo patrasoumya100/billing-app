@@ -3,9 +3,14 @@ package com.example.billing.service;
 import com.example.billing.dto.Bar;
 import com.example.billing.dto.CustomerItemSales;
 import com.example.billing.dto.CustomerSales;
+import com.example.billing.dto.ExportSheet;
 import com.example.billing.dto.ParticularSales;
+import com.example.billing.dto.ProductionReport;
 import com.example.billing.dto.Series;
 import com.example.billing.dto.Trends;
+import com.example.billing.model.BatchMaterial;
+import com.example.billing.model.CafeMenuItem;
+import com.example.billing.model.SnackItem;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Service;
@@ -55,6 +60,41 @@ public class ExcelService {
                 rows, new Object[]{"Grand Total", total});
     }
 
+    /** The café's stock as it is now. */
+    public byte[] cafeStock(List<CafeMenuItem> items) {
+        List<Object[]> rows = items.stream().map(item -> new Object[]{item.getName(),
+                item.getCategory() != null ? item.getCategory() : "",
+                item.isTrackStock() ? (Object) item.getStockQuantity() : "-", item.getStockStatus()}).toList();
+        return workbook("Stock", new String[]{"Item", "Category", "In Stock", "Status"}, rows, null);
+    }
+
+    /** The snacks stock as it is now. */
+    public byte[] snackStock(List<SnackItem> items) {
+        List<Object[]> rows = items.stream().map(item -> new Object[]{item.getName(),
+                item.getBarcode() != null ? item.getBarcode() : "", item.getPrice(), item.getGstRate(),
+                item.getStockQuantity(), item.getStockStatus()}).toList();
+        return workbook("Stock", new String[]{"Item", "Barcode", "Price (Rs)", "GST %", "In Stock", "Status"},
+                rows, null);
+    }
+
+    /** Raw material over the period, and the production that used it. */
+    public byte[] production(ProductionReport report) {
+        List<Object[]> materials = report.materials().stream().map(m -> new Object[]{m.name(), m.unit(), m.opening(),
+                m.received(), m.used(), m.wasted(), m.left(), m.priced() ? m.receivedValue() : "",
+                m.priced() ? m.usedValue() : "", m.priced() ? m.wastedValue() : "",
+                m.priced() ? m.leftValue() : ""}).toList();
+        List<Object[]> production = new ArrayList<>();
+        report.batches().forEach(batch -> {
+            String used = batch.getMaterials().stream().map(BatchMaterial::getText).collect(Collectors.joining(", "));
+            batch.getOutputs().forEach(o -> production.add(new Object[]{batch.getBatchDate(), o.getProduct(),
+                    o.getPieces(), used}));
+        });
+        return workbook(
+                new Table("Raw Material", new String[]{"Material", "Unit", "At Start", "Came", "Used", "Spoiled",
+                        "Left", "Bought (Rs)", "Used Cost (Rs)", "Spoiled Loss (Rs)", "Left Value (Rs)"}, materials, null),
+                new Table("Production", new String[]{"Date", "Product", "Pieces", "Raw Material Used"}, production, null));
+    }
+
     /** The overall tab: the months, the chosen month's rankings and every item month by month. */
     public byte[] overallTrends(Trends trends) {
         String month = trends.selected().format(DateTimeFormatter.ofPattern("MMM yy", Locale.ENGLISH));
@@ -93,6 +133,12 @@ public class ExcelService {
 
     /** One sheet. The totals row is left out when there is none. */
     private record Table(String name, String[] headings, List<Object[]> rows, Object[] totals) {
+    }
+
+    /** A workbook with one sheet for each given. */
+    public byte[] sheets(List<ExportSheet> sheets) {
+        return workbook(sheets.stream().map(sheet -> new Table(sheet.name(), sheet.headings(), sheet.rows(), null))
+                .toArray(Table[]::new));
     }
 
     private static byte[] workbook(String name, String[] headings, List<Object[]> rows, Object[] totals) {

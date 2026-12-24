@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!-- the snacks Sales tabs, in the same order as the café's -->
+<nav class="tabs" th:fragment="tabs(active)">
+  <a th:href="@{/snacks/sales/summary}" th:classappend="${active == 'summary'} ? 'active'">Summary</a>
+  <a th:href="@{/snacks/sales}" th:classappend="${active == 'bills'} ? 'active'">Bills</a>
+  <a th:href="@{/snacks/sales/trends}" th:classappend="${active == 'trends'} ? 'active'">Trends</a>
+</nav>
+</body>
+</html>
