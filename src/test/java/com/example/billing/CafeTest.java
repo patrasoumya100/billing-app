@@ -154,10 +154,10 @@ class CafeTest {
         billService.pay(wrong.getId(), "UPI");
         String today = LocalDate.now().toString();
 
-        mvc.perform(post("/cafe/bills/" + wrong.getId() + "/cancel").param("date", today))
+        mvc.perform(post("/cafe/bills/" + wrong.getId() + "/cancel").param("from", today).param("to", today))
                 .andExpect(content().string(containsString("Cancel this bill?")));
         assertEquals(true, wrong.isPaid());
-        mvc.perform(post("/cafe/bills/" + wrong.getId() + "/cancel").param("date", today)
+        mvc.perform(post("/cafe/bills/" + wrong.getId() + "/cancel").param("from", today).param("to", today)
                 .param("confirmed", "true"));
         assertEquals(true, wrong.isCancelled());
 
@@ -168,6 +168,17 @@ class CafeTest {
         assertEquals(new BigDecimal("20.00"), sales.taxes().get(0).taxable());
         mvc.perform(get("/cafe/bills")).andExpect(content().string(containsString(">Cancelled</span>")));
         mvc.perform(get("/cafe/sales")).andExpect(content().string(containsString("Cancelled bills: 1")));
+        String earlier = LocalDate.now().minusDays(7).toString();
+        mvc.perform(get("/cafe/bills").param("from", earlier).param("to", today))
+                .andExpect(content().string(containsString(">Cancelled</span>")));
+        mvc.perform(get("/cafe/bills").param("from", earlier).param("to", earlier))
+                .andExpect(content().string(containsString("No bills on these dates.")));
+        mvc.perform(get("/cafe/bills").param("from", today).param("to", earlier))
+                .andExpect(content().string(containsString("The end date is before the start date.")));
+        for (String url : new String[]{"/cafe/bills/download", "/cafe/sales/download", "/cafe/sales/trends/download"}) {
+            mvc.perform(get(url).param("from", earlier).param("to", today)).andExpect(status().isOk())
+                    .andExpect(header().string("Content-Disposition", containsString(".xlsx")));
+        }
         mvc.perform(get("/cafe/bills/" + wrong.getId() + "/receipt"))
                 .andExpect(content().string(containsString("CANCELLED")));
         var billsOnly = user("t").authorities(new SimpleGrantedAuthority(Screen.CAFE_BILLS.authority()));
@@ -315,12 +326,12 @@ class CafeTest {
         var factory = user("f").authorities(new SimpleGrantedAuthority(Screen.NEW_ORDER.authority()));
 
         mvc.perform(get("/").with(cafe))
-                .andExpect(content().string(containsString("<strong>Menu</strong>")))
-                .andExpect(content().string(not(containsString("<strong>New Order</strong>"))))
+                .andExpect(content().string(containsString("<strong>Items &amp; Stock</strong>")))
+                .andExpect(content().string(not(containsString("<strong>Billing</strong>"))))
                 .andExpect(content().string(not(containsString("section-title"))));
         mvc.perform(get("/").with(factory))
-                .andExpect(content().string(containsString("<strong>New Order</strong>")))
-                .andExpect(content().string(not(containsString("<strong>Menu</strong>"))))
+                .andExpect(content().string(containsString("<strong>Billing</strong>")))
+                .andExpect(content().string(not(containsString("<strong>Items &amp; Stock</strong>"))))
                 .andExpect(content().string(not(containsString("section-title"))));
         mvc.perform(get("/cafe/menu").with(factory)).andExpect(status().isForbidden());
         mvc.perform(get("/order-form").with(cafe)).andExpect(status().isForbidden());
@@ -410,5 +421,39 @@ class CafeTest {
 
         var tooMany = java.util.Map.of("quantity|" + cakeLine, "9", "price|" + cakeLine, "25");
         assertThrows(InvalidCafeException.class, () -> billService.correct(bill.getId(), tooMany));
+    }
+
+    @Test
+    void menuAndStockShareOneLinkWithoutWideningAccess() throws Exception {
+        var both = user("b").authorities(new SimpleGrantedAuthority(Screen.CAFE_MENU.authority()),
+                new SimpleGrantedAuthority(Screen.CAFE_STOCK.authority()));
+        mvc.perform(get("/cafe/stock").with(both))
+                .andExpect(content().string(containsString("href=\"/cafe/menu\">Items &amp; Stock</a>")))
+                .andExpect(content().string(not(containsString("href=\"/cafe/stock\">Items &amp; Stock</a>"))));
+        var stockOnly = user("s").authorities(new SimpleGrantedAuthority(Screen.CAFE_STOCK.authority()));
+        mvc.perform(get("/cafe/stock").with(stockOnly))
+                .andExpect(content().string(containsString("href=\"/cafe/stock\">Items &amp; Stock</a>")))
+                .andExpect(content().string(not(containsString("href=\"/cafe/menu\""))));
+        mvc.perform(get("/cafe/menu").with(stockOnly)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER")
+    void stockDownloadFollowsTheStatusPicked() throws Exception {
+        Long cake = menuItem("Cake", "20", "0");
+        menuItem("Pizza", "90", "5");
+        cleanUpStock.save(List.of(cake), Set.of(cake), java.util.Map.of("received|" + cake, "3"));
+        mvc.perform(get("/cafe/stock")).andExpect(content().string(containsString("data-status=\"Low\"")));
+
+        for (String status : new String[]{"", "Low"}) {
+            byte[] file = mvc.perform(get("/cafe/stock/download").param("status", status))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+            try (var book = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(file))) {
+                var sheet = book.getSheetAt(0);
+                assertEquals(status.isEmpty() ? 2 : 1, sheet.getLastRowNum());
+                assertEquals("Cake", sheet.getRow(1).getCell(0).getStringCellValue());
+                assertEquals(3.0, sheet.getRow(1).getCell(2).getNumericCellValue());
+            }
+        }
     }
 }

@@ -17,8 +17,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @Query("SELECT o.oldDue FROM Order o WHERE o.name = :name ORDER BY o.id DESC LIMIT 1")
     BigDecimal findOldDueByCustomerName(@Param("name") String name);
 
-    @Query("SELECT o FROM Order o WHERE o.name = :name AND o.date = :orderDate")
-    List<Order> findOrdersByNameAndDate(@Param("name") String name, @Param("orderDate") LocalDate orderDate);
+    List<Order> findByNameOrderByDateDescIdDesc(String name);
 
     @Query("SELECT new com.example.billing.dto.CustomerSales(o.name, SUM(o.totalAmount)) FROM Order o "
             + "WHERE o.date BETWEEN :startDate AND :endDate GROUP BY o.name HAVING SUM(o.totalAmount) > 0 ORDER BY SUM(o.totalAmount) DESC")

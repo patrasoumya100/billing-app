@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -54,8 +55,18 @@ public class OrderService {
         return due != null ? due : BigDecimal.ZERO;
     }
 
-    public List<Order> findOrders(String customerName, LocalDate date) {
-        return orderRepository.findOrdersByNameAndDate(customerName, date);
+    /** All of a customer's bills, newest first. */
+    public List<Order> findOrders(String customerName) {
+        return orderRepository.findByNameOrderByDateDescIdDesc(customerName);
+    }
+
+    /** Everyone's bills over the dates, oldest day first and by customer within a day. */
+    public List<Order> ordersBetween(LocalDate from, LocalDate to) {
+        return orderRepository.findByDateBetween(from, to).stream()
+                .sorted(Comparator.comparing(Order::getDate)
+                        .thenComparing(Order::getName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+                        .thenComparing(Order::getId))
+                .toList();
     }
 
     /** An order with its items, for viewing or reprinting. */

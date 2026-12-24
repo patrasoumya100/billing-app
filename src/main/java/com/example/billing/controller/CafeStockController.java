@@ -2,6 +2,10 @@ package com.example.billing.controller;
 
 import com.example.billing.service.CafeService;
 import com.example.billing.service.CafeStockService;
+import com.example.billing.service.ExcelService;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import com.example.billing.service.InvalidCafeException;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
@@ -19,8 +23,10 @@ public class CafeStockController {
 
     private final CafeStockService stockService;
     private final CafeService cafeService;
+    private final ExcelService excelService;
 
-    public CafeStockController(CafeStockService stockService, CafeService cafeService) {
+    public CafeStockController(CafeStockService stockService, CafeService cafeService, ExcelService excelService) {
+        this.excelService = excelService;
         this.stockService = stockService;
         this.cafeService = cafeService;
     }
@@ -31,6 +37,17 @@ public class CafeStockController {
         return "cafe/stock";
     }
 
+    /** The items with the status picked on screen, or all of them. */
+    @GetMapping("/download")
+    public ResponseEntity<byte[]> download(@RequestParam(defaultValue = "") String status) {
+        byte[] file = excelService.cafeStock(cafeService.menu().stream()
+                .filter(item -> status.isEmpty() || item.getStockStatus().equals(status)).toList());
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=cafe_stock_" + LocalDate.now() + ".xlsx")
+                .body(file);
+    }
+
     /** Without dates: everything up to today. */
     @GetMapping("/report")
     public String report(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -39,6 +56,8 @@ public class CafeStockController {
         LocalDate end = to != null ? to : LocalDate.now();
         LocalDate start = from != null ? from : LocalDate.of(2000, 1, 1);
         model.addAttribute("today", LocalDate.now());
+        model.addAttribute("base", "/cafe/stock");
+        model.addAttribute("itemsLabel", "Enter stock");
         model.addAttribute("from", from);
         model.addAttribute("to", end);
         if (end.isBefore(start)) {

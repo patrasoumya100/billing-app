@@ -8,7 +8,9 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -30,23 +32,31 @@ public class MenuAdvice {
         return screens(authentication).stream().map(Screen::name).collect(Collectors.toSet());
     }
 
-    /** The factory screens the user may see. Clean Up is left out: it is reached through Admin. */
-    @ModelAttribute("factoryScreens")
-    public List<Screen> factoryScreens(Authentication authentication) {
-        return screens(authentication).stream()
-                .filter(screen -> !screen.isCafe() && screen != Screen.CLEAN_UP).toList();
+    /**
+     * The menu links of each section the user may use, in order. Where screens share a link it opens the
+     * first one the user has. Clean Up is left out: it is reached through Admin.
+     */
+    @ModelAttribute("sections")
+    public Map<String, List<Screen>> sections(Authentication authentication) {
+        Map<String, Screen> links = new LinkedHashMap<>();
+        screens(authentication).stream()
+                .filter(screen -> screen != Screen.CLEAN_UP)
+                .forEach(screen -> links.putIfAbsent(screen.getSection() + "|" + screen.getMenuLabel(), screen));
+        return links.values().stream()
+                .collect(Collectors.groupingBy(Screen::getSection, LinkedHashMap::new, Collectors.toList()));
     }
 
-    @ModelAttribute("cafeScreens")
-    public List<Screen> cafeScreens(Authentication authentication) {
-        return screens(authentication).stream().filter(Screen::isCafe).toList();
-    }
-
-    /** Whether the menu shows the café's links: on a café page, or when the user has nothing else. */
-    @ModelAttribute("inCafe")
-    public boolean inCafe(Authentication authentication, HttpServletRequest request) {
-        return request.getRequestURI().startsWith(request.getContextPath() + "/cafe")
-                || (factoryScreens(authentication).isEmpty() && !cafeScreens(authentication).isEmpty());
+    /** The section whose links the menu shows: that of the page, or else the user's first. */
+    @ModelAttribute("section")
+    public String section(Authentication authentication, HttpServletRequest request) {
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        if (path.startsWith("/cafe")) {
+            return "Café";
+        }
+        if (path.startsWith("/snacks")) {
+            return "Snacks";
+        }
+        return sections(authentication).keySet().stream().findFirst().orElse("Factory");
     }
 
     @ModelAttribute("isOwner")

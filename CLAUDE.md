@@ -4,30 +4,43 @@ Spring Boot 3.2 (Maven, Thymeleaf, Spring Data JPA, H2, Java 21).
 
 ## Project map
 Java root: `src/main/java/com/example/billing/`
-- `controller/OrderController.java`: all routes and business logic
-- `config/SecurityConfig.java`: protected routes and the in-memory user
-- `model/`: `Order` (table `customer_order`), `OrderItem`, `Customer`, `Particular` (product and price), `ParticularListWrapper`
-- `repository/`: `OrderRepository`, `CustomerOrderRepository` (customer sales, also on `Order`), `OrderItemRepository` (item sales), `CustomerRepository`, `ParticularRepository`
-- `sql/insert.sql`: sample data
+- `controller/`: `Home`, `Order`, `Customer`, `Particular`, `Report` controllers (routes only)
+- `service/`: `OrderService` (billing rules), `ParticularService` (item rules), `CustomerService` (customer rules; orders match by name), `ReportService`, `DailyOrderService` (D.O), `StockService` (P.D leftover), `BillCorrectionService` (edit/cancel a bill), `InvalidOrderException`
+- `repository/`: `OrderRepository`, `OrderItemRepository`, `CustomerRepository`, `ParticularRepository`
+- `model/`: entities `Order` (table `customer_order`), `OrderItem`, `Customer`, `Particular` (product and price)
+- `dto/`: `CustomerSales`, `ParticularSales`, `ParticularForm`
+- Café (separate from the factory): `CafeController` (`/cafe/menu`, `/cafe/setup`, templates `cafe/`), `CafeService`, entities `CafeMenuItem`, `CafeTable`, `CafeSetting`; orders and billing: `CafeBillController` (`/cafe/tables`, `/cafe/bill/**`), `CafeBillService`, `CafeBill`, `CafeBillItem`; `CafeReportController` (`/cafe/bills`, `/cafe/sales`), `CafeReportService`. Café bills are cancelled, never deleted, except by Clean Up (`CafeCleanUpService`; stock history it removes is carried forward as `CARRIED`); counted stock: `CafeStockController` (`/cafe/stock`), `CafeStockService` (ordering takes stock; a counted item with none left cannot be ordered); screens under `/cafe` show under the Café heading
+- Factory production: `ProductionController` (`/production` daily figures, `/production/recipes`, `/production/materials`, templates `production/`), `ProductionService`, entities `Recipe`, `ProductionBatch` (a day's pieces and the material they took), `RawMaterial`, `RawMaterialEntry`; pieces made take their recipe's material from stock; used and left are valued at the average purchase price
+- Factory Setup: `FactorySetupController` (`/setup`, `admin/factory-setup.html`), `FactorySettingService` (company details and GSTIN on factory bills); its menu also holds the Customers and Items tabs
+- Snacks (separate from factory and café): `SnackController` (`/snacks/billing`, `/snacks/items` = Items & Stock, `/snacks/sales`, `/snacks/setup`, templates `snacks/`), `SnackBillService` (cart in the session, bill and stock on payment), `SnackItemService` (barcodes, stock, bill details), entities `SnackItem`, `SnackBill`, `SnackBillItem`, `SnackStockEntry`, `SnackSetting`
+- Shared by café and snacks: `StockLedger`, `SalesExportService` (Download on their Sales tabs), `SalesTrends`, `CafeTax.inside`, `TrendPeriod`, templates `cafe/trends.html`, `cafe/stock-report.html`, `fragments/payment.html`, `fragments/receipt-script.html`
+- Java Flyway migrations are in `src/main/java/db/migration/`
+- `config/SecurityConfig.java`: public routes and per-screen access; `model/Screen` lists screens and their routes; logins and roles in `service/AccessService` (`/users`, owner only)
 
 Templates in `src/main/resources/templates/`:
 | Route | Template |
 |---|---|
-| `/` | `home.html` |
-| `/order-form`, POST `/submit`, `/get-old-due` | `order-form.html` |
-| `/view-order`, `/fetch-orders` | `view-order.html` |
-| `/customers/new`, POST `/customers/save` | `add-customer.html` |
-| `/items/new`, POST `/items` | `add-item.html` |
-| `/particulars`, POST `/particulars/update` | `particulars-list.html` |
-| `/customer-sales` | `customer-sales.html` |
-| `/particular-sales` | `particular-sales.html` |
-| `/login` | `login.html` |
+| `/`, `/login` | `home.html`, `login.html` |
+| `/order-form`, POST `/submit`, `/get-old-due` | `order/order-form.html` |
+| `/view-order`, `/fetch-orders` | `order/view-order.html` |
+| `/daily-orders` (D.O), `/daily-totals` (P.D), tables `orders` and `daily_totals` | `daily/*.html` |
+| `/customers`, POST `/customers/update` | `customer/customer-list.html` |
+| `/opening-balance`, POST `/opening-balance/update` | `customer/opening-balance.html` |
+| `/particulars`, POST `/particulars/update` | `particular/particulars-list.html` |
+| `/customer-sales` | `report/customer-sales.html` |
+| `/particular-sales` | `report/particular-sales.html` |
+| `/trends` | `report/trends.html` |
+| `/clean` | `admin/clean-up.html` |
+| `/view-order-details/{id}` | `order/order-details.html` |
+| `/download-customer-sales`, `/download-particular-sales` | Excel, `ExcelService` |
 
-Config: `src/main/resources/application.properties`.
+Config: `src/main/resources/application.properties` (client database at `C:/TRIBENI/mydb`). On a Mac run with `--spring.profiles.active=mac` to use `./data`. Sample data: `src/main/resources/db/sample-data.sql`.
+Tests: `src/test/java/com/example/billing/` (in-memory H2).
 
 ## Working rules
 - Go straight to the files in the map and read only what you need.
-- A new protected route must also be added to `SecurityConfig`.
+- A new route belongs to a `Screen`, or only the owner can open it; list public ones in `SecurityConfig`.
 - Never edit `data/`, `target/` or `.idea/`.
-- Compile check (`mvn` is not on PATH):
-  `"/Applications/IntelliJ IDEA CE.app/Contents/plugins/maven/lib/maven3/bin/mvn" -q compile`
+- Business rules go in `service/`; add or update tests with every change.
+- Run tests (`mvn` is not on PATH):
+  `"/Applications/IntelliJ IDEA CE.app/Contents/plugins/maven/lib/maven3/bin/mvn" -q test`

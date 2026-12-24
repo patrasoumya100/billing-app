@@ -97,8 +97,14 @@ class BillingApplicationTest {
                         .param("items[0].particular", "Bread").param("items[0].quantity", "2"))
                 .andExpect(redirectedUrlPattern("/view-order-details/*?print=true"));
 
-        mvc.perform(get("/fetch-orders").param("name", "Asha").param("orderDate", today))
+        mvc.perform(get("/fetch-orders").param("name", "Asha"))
                 .andExpect(content().string(containsString("<td>80.00</td>")));
+        mvc.perform(get("/view-order").param("view", "date"))
+                .andExpect(content().string(containsString("<td>Asha</td>")))
+                .andExpect(content().string(containsString("Total (1 bills)")));
+        String earlier = LocalDate.now().minusDays(9).toString();
+        mvc.perform(get("/view-order").param("view", "date").param("from", earlier).param("to", earlier))
+                .andExpect(content().string(containsString("No Records")));
         mvc.perform(get("/customer-sales").param("startDate", today).param("endDate", today))
                 .andExpect(content().string(containsString("100.00")));
         mvc.perform(get("/particular-sales"))
@@ -353,11 +359,11 @@ class BillingApplicationTest {
 
         // the home page offers the same screens as the menu
         mvc.perform(get("/").with(user(ravi)))
-                .andExpect(content().string(containsString("<strong>Daily Totals (P.D)</strong>")))
-                .andExpect(content().string(not(containsString("<strong>New Order</strong>"))));
+                .andExpect(content().string(containsString("<strong>Production Demand</strong>")))
+                .andExpect(content().string(not(containsString("<strong>Billing</strong>"))));
         mvc.perform(get("/").with(user("boss").roles("OWNER")))
-                .andExpect(content().string(containsString("<strong>New Order</strong>")))
-                .andExpect(content().string(containsString("<strong>Price List</strong>")));
+                .andExpect(content().string(containsString("<strong>Billing</strong>")))
+                .andExpect(content().string(containsString("<strong>Setup</strong>")));
         mvc.perform(get("/daily-orders").with(user(ravi))).andExpect(status().isOk())
                 .andExpect(content().string(containsString("href=\"/daily-totals\"")))
                 .andExpect(content().string(not(containsString("href=\"/particulars\""))));
@@ -553,5 +559,77 @@ class BillingApplicationTest {
                 }
             }
         }
+    }
+
+    @Test
+    void theSalesReportsShareOneLinkWithoutWideningAccess() throws Exception {
+        var reports = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("r")
+                .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("SCREEN_ITEM_SALES"),
+                        new org.springframework.security.core.authority.SimpleGrantedAuthority("SCREEN_TRENDS"));
+        mvc.perform(get("/trends").with(reports))
+                .andExpect(content().string(containsString("href=\"/particular-sales\">Sales</a>")))
+                .andExpect(content().string(containsString(">Items</a>")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("href=\"/customer-sales\""))));
+        mvc.perform(get("/customer-sales").with(reports)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER")
+    void aBalanceEditedOnTheCustomerListIsConfirmedFirst() throws Exception {
+        Customer customer = new Customer();
+        customer.setName("Asha");
+        String id = customerRepository.save(customer).getId().toString();
+        var edit = post("/customers/update").param("customers[0].id", id).param("customers[0].name", "Asha")
+                .param("shown|0", "0").param("balance|0", "100");
+        mvc.perform(edit).andExpect(content().string(containsString("Asha: balance ₹0 → ₹100")));
+        assertEquals(0, orderRepository.count()); // nothing saved until confirmed
+        mvc.perform(edit.param("confirmed", "true")).andExpect(redirectedUrl("/customers"));
+        mvc.perform(get("/customers")).andExpect(content().string(containsString("value=\"100.00\"")));
+
+        // the page still shows 0, but 100 is owed now
+        mvc.perform(post("/customers/update").param("customers[0].id", id).param("customers[0].name", "Asha")
+                        .param("shown|0", "0").param("balance|0", "50").param("confirmed", "true"))
+                .andExpect(content().string(containsString("changed while this page was open")));
+
+        var clerk = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("c")
+                .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("SCREEN_CUSTOMERS"));
+        mvc.perform(get("/customers").with(clerk))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("name=\"balance|"))));
+        long before = orderRepository.count();
+        mvc.perform(post("/customers/update").with(clerk).param("customers[0].id", id).param("customers[0].name", "Asha")
+                .param("shown|0", "100").param("balance|0", "1").param("confirmed", "true"));
+        assertEquals(before, orderRepository.count());
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER")
+    void customerOrdersShowsAllTheirBills() throws Exception {
+        Customer customer = new Customer();
+        customer.setName("Asha");
+        customerRepository.save(customer);
+        particularRepository.save(new Particular("Bread", new BigDecimal("11.33")));
+        String old = LocalDate.now().minusDays(40).toString();
+        order("Asha", old, "2");
+        order("Asha", LocalDate.now().toString(), "2");
+
+        mvc.perform(get("/view-order"))
+                .andExpect(content().string(containsString("<td>" + old + "</td>")))
+                .andExpect(content().string(containsString("<td>" + LocalDate.now() + "</td>")))
+                .andExpect(content().string(not(containsString("id=\"orderDate\""))));
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER")
+    void factorySetupDetailsAreKeptAndCheckedAlongsideTheLists() throws Exception {
+        mvc.perform(post("/setup").param("companyName", "Tribeni Foods").param("gstin", "21abcde1234f1z5")
+                .param("address", "Main Road").param("phone", "12345"));
+        mvc.perform(get("/setup"))
+                .andExpect(content().string(containsString("21ABCDE1234F1Z5")))
+                .andExpect(content().string(containsString("href=\"/customers\"")))
+                .andExpect(content().string(containsString("href=\"/particulars\"")));
+        mvc.perform(post("/setup").param("companyName", "Other").param("gstin", "123")
+                .param("address", "").param("phone", ""))
+                .andExpect(flash().attributeExists("error"));
+        mvc.perform(get("/setup")).andExpect(content().string(containsString("Tribeni Foods")));
     }
 }

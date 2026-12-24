@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!-- the factory's Sales: each user gets the tabs of the reports they may open -->
+<nav class="tabs" th:fragment="tabs(active)">
+  <a th:if="${allowed.contains('CUSTOMER_SALES')}" th:href="@{/customer-sales}" th:classappend="${active == 'customers'} ? 'active'">Customers</a>
+  <a th:if="${allowed.contains('ITEM_SALES')}" th:href="@{/particular-sales}" th:classappend="${active == 'items'} ? 'active'">Items</a>
+  <a th:if="${allowed.contains('TRENDS')}" th:href="@{/trends}" th:classappend="${active == 'trends'} ? 'active'">Trends</a>
+</nav>
+</body>
+</html>

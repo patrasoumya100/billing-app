@@ -33,7 +33,7 @@ public class CafeStockService {
     public void requireStock(Long menuItemId) {
         CafeMenuItem item = menuItemId == null ? null : menuRepository.findById(menuItemId).orElse(null);
         if (item != null && item.isTrackStock() && item.getStockQuantity() <= 0) {
-            throw new InvalidCafeException(item.getName() + " is out of stock. Enter what arrived on the Stock screen.");
+            throw new InvalidCafeException(item.getName() + " is out of stock. Enter what arrived under Items & Stock.");
         }
     }
 
@@ -86,57 +86,11 @@ public class CafeStockService {
     public CafeStockReport report(LocalDate from, LocalDate to) {
         Map<Long, String> names = menuRepository.findAll().stream()
                 .collect(Collectors.toMap(CafeMenuItem::getId, CafeMenuItem::getName));
-        Map<String, Integer> stock = new HashMap<>();
-        Map<String, CafeStockReport.Row> items = new TreeMap<>();
-        Map<LocalDate, Map<String, CafeStockReport.Row>> days = new TreeMap<>(Comparator.reverseOrder());
-
-        for (CafeStockEntry entry : entryRepository.findByRecordedAtBeforeOrderByRecordedAt(to.plusDays(1).atStartOfDay())) {
-            String item = names.getOrDefault(entry.getMenuItemId(), entry.getItemName());
-            if (CafeStockEntry.CARRIED.equals(entry.getType())) {
-                // not a movement: it only shifts what was there, so a row already started moves with it
-                int quantity = entry.getQuantity();
-                stock.merge(item, quantity, Integer::sum);
-                items.computeIfPresent(item, (name, row) -> new CafeStockReport.Row(row.date(), name,
-                        row.opening() + quantity, row.received(), row.sold(), row.wasted(), row.closing() + quantity));
-                continue;
-            }
-            LocalDate date = entry.getRecordedAt().toLocalDate();
-            int received = of(entry, CafeStockEntry.RECEIVED);
-            int sold = of(entry, CafeStockEntry.SOLD);
-            int wasted = of(entry, CafeStockEntry.WASTED);
-            int before = stock.getOrDefault(item, 0);
-            int after = before + received - sold - wasted;
-            stock.put(item, after);
-            if (!date.isBefore(from)) {
-                CafeStockReport.Row row = new CafeStockReport.Row(date, item, before, received, sold, wasted, after);
-                items.merge(item, row, CafeStockService::join);
-                days.computeIfAbsent(date, d -> new TreeMap<>()).merge(item, row, CafeStockService::join);
-            }
-        }
-        // items with stock but no movement in the period still have it
-        stock.forEach((item, quantity) -> {
-            if (quantity != 0) {
-                items.putIfAbsent(item, new CafeStockReport.Row(null, item, quantity, 0, 0, 0, quantity));
-            }
-        });
-
-        CafeStockReport.Row total = items.values().stream().reduce(
-                new CafeStockReport.Row(null, "Total", 0, 0, 0, 0, 0),
-                (a, b) -> new CafeStockReport.Row(null, "Total", a.opening() + b.opening(),
-                        a.received() + b.received(), a.sold() + b.sold(), a.wasted() + b.wasted(),
-                        a.closing() + b.closing()));
-        return new CafeStockReport(List.copyOf(items.values()), total,
-                days.values().stream().flatMap(day -> day.values().stream()).toList());
-    }
-
-    /** Two movements of the same item, the earlier one first. */
-    private static CafeStockReport.Row join(CafeStockReport.Row first, CafeStockReport.Row then) {
-        return new CafeStockReport.Row(first.date(), first.item(), first.opening(), first.received() + then.received(),
-                first.sold() + then.sold(), first.wasted() + then.wasted(), then.closing());
-    }
-
-    private static int of(CafeStockEntry entry, String type) {
-        return entry.getType().equals(type) ? entry.getQuantity() : 0;
+        return StockLedger.report(entryRepository.findByRecordedAtBeforeOrderByRecordedAt(to.plusDays(1).atStartOfDay())
+                .stream()
+                .map(entry -> new StockLedger.Movement(names.getOrDefault(entry.getMenuItemId(), entry.getItemName()),
+                        entry.getType(), entry.getQuantity(), entry.getRecordedAt()))
+                .toList(), from);
     }
 
     private void record(CafeMenuItem item, String type, int quantity) {

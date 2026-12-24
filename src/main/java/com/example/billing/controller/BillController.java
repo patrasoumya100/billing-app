@@ -74,7 +74,6 @@ public class BillController {
             Order order = billCorrectionService.cancel(id);
             redirect.addFlashAttribute("message", "Bill " + order.getInvoiceNo() + " cancelled.");
             redirect.addAttribute("name", order.getName());
-            redirect.addAttribute("orderDate", order.getDate().toString());
             return "redirect:/fetch-orders";
         } catch (InvalidOrderException e) {
             redirect.addFlashAttribute("error", e.getMessage());

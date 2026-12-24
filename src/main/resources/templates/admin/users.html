@@ -25,10 +25,10 @@
     <form th:action="@{/users/roles/save}" method="post">
       <input type="hidden" name="id" th:value="${role.id}">
       <div class="field"><label>Role name</label><input type="text" name="name" th:value="${role.name}" required></div>
-      <th:block th:each="cafe : ${ {false, true} }">
-        <p class="group" th:text="${cafe} ? 'Café' : 'Factory'">Section</p>
+      <th:block th:each="part : ${ {'Factory', 'Café', 'Snacks'} }">
+        <p class="group" th:text="${part}">Section</p>
         <div class="ticks">
-          <label th:each="s : ${allScreens}" th:if="${s.isCafe() == cafe}"><input type="checkbox" name="screen" th:value="${s.name()}" th:checked="${role.screens.contains(s)}"><span th:text="${s.label}"></span></label>
+          <label th:each="s : ${allScreens}" th:if="${s.section == part}"><input type="checkbox" name="screen" th:value="${s.name()}" th:checked="${role.screens.contains(s)}"><span th:text="${s.label}"></span></label>
         </div>
       </th:block>
       <button type="submit" class="btn">Save role</button>
@@ -38,10 +38,10 @@
   <div class="card">
     <form th:action="@{/users/roles/save}" method="post">
       <div class="field"><label for="newRole">New role</label><input type="text" id="newRole" name="name" placeholder="e.g. Retail counter" required></div>
-      <th:block th:each="cafe : ${ {false, true} }">
-        <p class="group" th:text="${cafe} ? 'Café' : 'Factory'">Section</p>
+      <th:block th:each="part : ${ {'Factory', 'Café', 'Snacks'} }">
+        <p class="group" th:text="${part}">Section</p>
         <div class="ticks">
-          <label th:each="s : ${allScreens}" th:if="${s.isCafe() == cafe}"><input type="checkbox" name="screen" th:value="${s.name()}"><span th:text="${s.label}"></span></label>
+          <label th:each="s : ${allScreens}" th:if="${s.section == part}"><input type="checkbox" name="screen" th:value="${s.name()}"><span th:text="${s.label}"></span></label>
         </div>
       </th:block>
       <button type="submit" class="btn">Add role</button>

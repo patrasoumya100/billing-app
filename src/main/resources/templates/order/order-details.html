@@ -23,6 +23,14 @@
 <main class="page">
   <p th:if="${message}" th:text="${message}" class="success no-print center"></p>
   <div class="card receipt">
+    <!-- from Setup, Company details: only what is filled in prints -->
+    <div class="center" th:unless="${#strings.isEmpty(setting.companyName) and #strings.isEmpty(setting.address) and #strings.isEmpty(setting.phone) and #strings.isEmpty(setting.gstin)}">
+      <th:block th:unless="${#strings.isEmpty(setting.companyName)}"><strong th:text="${setting.companyName}">Company</strong><br/></th:block>
+      <th:block th:unless="${#strings.isEmpty(setting.address)}"><span th:text="${setting.address}">Address</span><br/></th:block>
+      <th:block th:unless="${#strings.isEmpty(setting.phone)}"><span th:text="|Phone: ${setting.phone}|">Phone</span><br/></th:block>
+      <th:block th:unless="${#strings.isEmpty(setting.gstin)}"><span th:text="|GSTIN: ${setting.gstin}|">GSTIN</span><br/></th:block>
+      <hr/>
+    </div>
     <strong>Name:</strong> <span th:text="${order.name}">Name</span><br/>
     <p><strong>
       Date: <span th:text="${#temporals.format(order.date, 'dd/MM/yyyy')}">Date</span>
@@ -64,8 +72,8 @@
   </div>
   <div class="actions no-print" style="justify-content: center;">
     <button type="button" class="btn" onclick="window.print()">Print Invoice</button>
-    <a class="btn btn-secondary" th:href="@{/order-form}">New Order</a>
-    <a class="btn btn-secondary" th:if="${canCorrectBills}" th:href="@{/fetch-orders(name=${order.name}, orderDate=${order.date})}">Back</a>
+    <a class="btn btn-secondary" th:href="@{/order-form}">Billing</a>
+    <a class="btn btn-secondary" th:if="${canCorrectBills}" th:href="@{/fetch-orders(name=${order.name})}">Back</a>
     <a class="btn btn-secondary" th:if="${canCorrectBills and order.totalItems > 0}" th:href="@{/edit-order/{id}(id=${order.id})}">Edit</a>
     <form th:if="${canCorrectBills and order.totalItems > 0}" th:action="@{/cancel-order/{id}(id=${order.id})}" method="post" style="display: inline;">
       <button type="submit" class="btn btn-secondary">Cancel bill</button>

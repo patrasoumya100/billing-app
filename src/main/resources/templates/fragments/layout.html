@@ -2,15 +2,14 @@
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
 <body>
 <header class="topbar" th:fragment="topbar">
-  <a class="brand" th:href="@{/}"><img th:src="@{/images/triveni_logo.jpg}" alt="">TRIBENI BAKERY</a>
+  <a class="brand" th:href="@{/}"><img th:src="@{/images/triveni_logo.jpg}" alt=""><span th:text="${section == 'Café' or section == 'Snacks'} ? 'TRIBENI SNACKS' : 'TRIBENI BAKERY'">TRIBENI BAKERY</span></a>
+  <nav class="sections" th:if="${sections != null and sections.size() > 1}">
+    <a th:each="part : ${sections}" th:href="@{${part.value[0].page}}" th:text="${part.key}" th:classappend="${part.key == section} ? 'active'">Factory</a>
+  </nav>
   <nav class="nav">
-    <th:block th:if="${factoryScreens != null and !factoryScreens.isEmpty() and !cafeScreens.isEmpty()}">
-      <span class="sections">
-        <a th:href="@{${factoryScreens[0].page}}" th:classappend="${inCafe} ? '' : 'active'">Factory</a>
-        <a th:href="@{${cafeScreens[0].page}}" th:classappend="${inCafe} ? 'active'">Café</a>
-      </span>
+    <th:block th:if="${sections != null}">
+      <a th:each="screen : ${sections.get(section)}" th:href="@{${screen.page}}" th:text="${screen.menuLabel}">Screen</a>
     </th:block>
-    <a th:each="screen : ${inCafe ? cafeScreens : factoryScreens}" th:href="@{${screen.page}}" th:text="${screen.label}">Screen</a>
     <a th:if="${isOwner or allowed.contains('CLEAN_UP')}" th:href="@{/admin}">Admin</a>
     <form th:action="@{/logout}" method="post"><button type="submit" class="btn btn-secondary">Logout</button></form>
   </nav>

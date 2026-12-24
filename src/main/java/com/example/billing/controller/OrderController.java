@@ -1,5 +1,6 @@
 package com.example.billing.controller;
 
+import com.example.billing.service.FactorySettingService;
 import com.example.billing.model.Order;
 import com.example.billing.model.Particular;
 import com.example.billing.repository.CustomerRepository;
@@ -32,8 +33,12 @@ public class OrderController {
     private final CustomerRepository customerRepository;
     private final ParticularRepository particularRepository;
 
+    private final FactorySettingService settingService;
+
+
     public OrderController(OrderService orderService, CustomerRepository customerRepository,
-                           ParticularRepository particularRepository, DailyOrderService dailyOrderService) {
+                           ParticularRepository particularRepository, DailyOrderService dailyOrderService, FactorySettingService settingService) {
+        this.settingService = settingService;
         this.dailyOrderService = dailyOrderService;
         this.orderService = orderService;
         this.customerRepository = customerRepository;
@@ -73,18 +78,47 @@ public class OrderController {
         return "redirect:/order-form";
     }
 
+    /** All of one customer's bills, or with view=date everyone's bills over chosen dates. */
     @GetMapping("/view-order")
-    public String showViewOrder(Model model) {
-        model.addAttribute("names", customerRepository.findAllCustomerNames());
+    public String showViewOrder(@RequestParam(defaultValue = "") String view,
+                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                Model model) {
+        if (view.equals("date")) {
+            return byDate(from, to, model);
+        }
+        List<String> names = customerRepository.findAllCustomerNames();
+        model.addAttribute("names", names);
+        // opens on the bills of the first customer in the list
+        if (!names.isEmpty()) {
+            model.addAttribute("orders", orderService.findOrders(names.get(0)));
+        }
+        return "order/view-order";
+    }
+
+    private String byDate(LocalDate from, LocalDate to, Model model) {
+        LocalDate end = to != null ? to : LocalDate.now();
+        LocalDate start = from != null ? from : end;
+        model.addAttribute("byDate", true);
+        model.addAttribute("from", start);
+        model.addAttribute("to", end);
+        if (end.isBefore(start)) {
+            model.addAttribute("error", "The end date is before the start date.");
+            return "order/view-order";
+        }
+        List<Order> orders = orderService.ordersBetween(start, end);
+        model.addAttribute("orders", orders);
+        model.addAttribute("totalItems", orders.stream().mapToInt(Order::getTotalItems).sum());
+        model.addAttribute("totalAmount", orders.stream().map(Order::getTotalAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add));
+        model.addAttribute("totalPaid", orders.stream().map(Order::getPaid).reduce(BigDecimal.ZERO, BigDecimal::add));
         return "order/view-order";
     }
 
     @GetMapping("/fetch-orders")
-    public String fetchOrders(@RequestParam String name,
-                              @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate orderDate,
-                              Model model) {
+    public String fetchOrders(@RequestParam String name, Model model) {
         model.addAttribute("names", customerRepository.findAllCustomerNames());
-        model.addAttribute("orders", orderService.findOrders(name, orderDate));
+        model.addAttribute("orders", orderService.findOrders(name));
         return "order/view-order";
     }
 
@@ -94,6 +128,7 @@ public class OrderController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such order"));
         model.addAttribute("order", order);
         model.addAttribute("previousDue", orderService.previousDue(order));
+        model.addAttribute("setting", settingService.setting());
         return "order/order-details";
     }
 

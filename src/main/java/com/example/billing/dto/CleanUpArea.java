@@ -3,13 +3,17 @@ package com.example.billing.dto;
 /** A kind of dated record that clean up can delete. */
 public enum CleanUpArea {
     BILLS("Factory", "Factory bills (customer orders)",
-            "Also removes them from Customer Orders, Customer Sales, Item Sales and Trends"),
-    DAILY("Factory", "Factory D.O and P.D daily records", "What customers ordered for each day, and the daily totals"),
-    STOCK("Factory", "Factory P.D leftover stock", "Stock carried to later days starts again from zero"),
+            "Also removes them from Orders, Customer Sales, Item Sales and Trends"),
+    DAILY("Factory", "Factory Daily Orders and Production Demand records", "What customers ordered for each day, and the production demand"),
+    STOCK("Factory", "Factory Production Demand leftover stock", "Stock carried to later days starts again from zero"),
+    RAW_MATERIAL("Factory", "Factory raw material and daily production",
+            "Purchases, spoiled and used history. Materials, recipes and what is in stock now stay the same"),
     CAFE_BILLS("Café", "Café bills (paid and cancelled)",
-            "Also removes them from Today's Bills and Café Sales, with the record of removed items. "
+            "Also removes them from café Sales and Bills, with the record of removed items. "
                     + "Open table bills are kept and bill numbers carry on"),
-    CAFE_STOCK("Café", "Café stock records", "Received, sold and wasted history. What is in stock now stays the same");
+    CAFE_STOCK("Café", "Café stock records", "Received, sold and wasted history. What is in stock now stays the same"),
+    SNACK_BILLS("Snacks", "Snacks bills", "Also removes them from snacks Sales. Bill numbers carry on"),
+    SNACK_STOCK("Snacks", "Snacks stock records", "Received, sold and wasted history. What is in stock now stays the same");
 
     private final String group;
     private final String label;

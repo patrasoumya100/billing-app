@@ -3,28 +3,60 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>View Customer Order | Tribeni Bakery</title>
+  <title>Orders | Tribeni Bakery</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>
+    /* ten columns: keep each value on one line and the buttons side by side */
+    .orders th, .orders td { padding: 10px 12px; vertical-align: middle; }
+    .orders td { white-space: nowrap; }
+    .orders .row-actions .btn { min-width: 0; padding: 7px 12px; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
+    .find { display: flex; align-items: flex-end; gap: 12px; }
+    .find input { width: 320px; max-width: 100%; margin: 0; }
+    .toolbar select, .toolbar input, .toolbar .btn { height: 42px; }
+    .find .hint { margin: 0 0 10px; }
+    .orders th button { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-transform: inherit;
+                        letter-spacing: inherit; cursor: pointer; white-space: nowrap; }
+    .orders th button::after { content: " \2195"; opacity: .35; }
+    .orders th[aria-sort="ascending"] button::after { content: " \25B2"; opacity: 1; }
+    .orders th[aria-sort="descending"] button::after { content: " \25BC"; opacity: 1; }
+  </style>
 </head>
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
-<main class="page">
-  <h1>View Customer Order</h1>
-  <p class="subtitle">Choose a customer and date</p>
+<main class="page page-wide">
+  <h1>Orders</h1>
+  <nav class="chips">
+    <a th:href="@{/view-order}" th:classappend="${byDate != true} ? 'active'">By customer</a>
+    <a th:href="@{/view-order(view='date')}" th:classappend="${byDate == true} ? 'active'">By date</a>
+  </nav>
+  <p class="subtitle" th:text="${byDate == true} ? 'Every customer billed on these dates' : 'Choose a customer to see all their bills'">Choose a customer to see all their bills</p>
   <p th:if="${message}" th:text="${message}" class="success"></p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
-  <div class="card">
-    <form class="filters" th:action="@{/fetch-orders}" method="get">
+  <!-- the picker and the search box share one line -->
+  <div class="card toolbar">
+    <form class="filters" th:if="${byDate == true}" th:action="@{/view-order}" method="get">
+      <input type="hidden" name="view" value="date">
+      <div><label for="from">From</label><input type="date" name="from" id="from" th:value="${from}" required></div>
+      <div><label for="to">To</label><input type="date" name="to" id="to" th:value="${to}" required></div>
+      <button type="submit" class="btn">Show</button>
+    </form>
+    <form class="filters" th:unless="${byDate == true}" th:action="@{/fetch-orders}" method="get">
       <div><label for="name">Customer</label>
         <select name="name" id="name" required>
           <option th:each="name : ${names}" th:value="${name}" th:text="${name}" th:selected="${name == param.name?.toString()}">Name</option>
         </select>
       </div>
-      <div><label for="orderDate">Date</label><input type="date" name="orderDate" id="orderDate" th:value="${param.orderDate}" required></div>
     </form>
+    <div class="find" th:if="${orders != null and !orders.isEmpty()}">
+      <div><label for="find">Search</label>
+        <input type="search" id="find" placeholder="Name, date, invoice no, amount…" autocomplete="off">
+      </div>
+      <span class="hint" id="shown" aria-live="polite"></span>
+    </div>
   </div>
   <div th:if="${orders != null}" class="card card-flush">
-    <table>
+    <table class="orders">
       <thead>
       <tr><th>Order ID</th><th>Name</th><th>Order Date</th><th>Invoice No</th><th>Total Items</th><th>Balance Due</th><th>Total Amount</th><th>Total Payable</th><th>Paid</th><th></th></tr>
       </thead>
@@ -40,25 +72,87 @@
         <td th:text="${order.totalAmount}">Total Amt</td>
         <td th:text="${order.totalPayable}">Payable</td>
         <td th:text="${order.paid}">Paid</td>
-        <td><a class="btn btn-secondary" th:href="@{/view-order-details/{id}(id=${order.id})}">Details / Print</a>
-          <a class="btn btn-secondary" th:if="${canCorrectBills and order.totalItems > 0}" th:href="@{/edit-order/{id}(id=${order.id})}">Edit</a>
-          <form th:if="${canCorrectBills and order.totalItems > 0}" th:action="@{/cancel-order/{id}(id=${order.id})}" method="post" style="display: inline;">
-            <button type="submit" class="btn btn-secondary">Cancel bill</button>
-          </form></td>
+        <td>
+          <div class="row-actions">
+            <a class="btn btn-secondary" th:href="@{/view-order-details/{id}(id=${order.id})}">Details / Print</a>
+            <a class="btn btn-secondary" th:if="${canCorrectBills and order.totalItems > 0}" th:href="@{/edit-order/{id}(id=${order.id})}">Edit</a>
+            <form th:if="${canCorrectBills and order.totalItems > 0}" th:action="@{/cancel-order/{id}(id=${order.id})}" method="post">
+              <button type="submit" class="btn btn-secondary">Cancel bill</button>
+            </form>
+          </div>
+        </td>
       </tr>
       </tbody>
+      <tfoot th:if="${byDate == true and !orders.isEmpty()}">
+      <tr>
+        <th colspan="4" th:text="|Total (${orders.size()} bills)|">Total</th>
+        <th th:text="${totalItems}">0</th>
+        <th></th>
+        <th th:text="${totalAmount}">0</th>
+        <th></th>
+        <th th:text="${totalPaid}">0</th>
+        <th></th>
+      </tr>
+      </tfoot>
     </table>
   </div>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 <script>
-  // show the bills as soon as a date is picked, and again when the customer changes
-  const date = document.getElementById('orderDate');
-  function show() {
-    if (date.value >= '2000') date.form.submit(); // ignores an empty or half-typed date
+  // show the bills as soon as a customer is picked (there is no picker on the By date view)
+  const customer = document.getElementById('name');
+  customer?.addEventListener('change', () => customer.form.submit());
+
+  // sorting by any heading, and searching, on the bills already on the page
+  const table = document.querySelector('.orders');
+  const find = document.getElementById('find');
+  if (table && find) {
+    const body = table.tBodies[0];
+    const rows = [...body.rows];
+    const headings = [...table.tHead.rows[0].cells].slice(0, -1); // the last column holds the buttons
+    const text = (row, i) => row.cells[i].textContent.trim();
+    const none = document.createElement('tr');
+    none.innerHTML = '<td colspan="10">No bill matches the search</td>';
+
+    headings.forEach((heading, i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = heading.textContent;
+      heading.replaceChildren(button);
+      button.addEventListener('click', () => {
+        const up = heading.getAttribute('aria-sort') !== 'ascending';
+        headings.forEach(other => other.removeAttribute('aria-sort'));
+        heading.setAttribute('aria-sort', up ? 'ascending' : 'descending');
+        // numbers in order of size, so 9 comes before 10
+        rows.sort((a, b) => (up ? 1 : -1) * text(a, i).localeCompare(text(b, i), undefined, {numeric: true, sensitivity: 'base'}));
+        rows.forEach(row => body.appendChild(row));
+      });
+    });
+
+    find.addEventListener('input', () => {
+      const words = find.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const shown = rows.filter(row => {
+        const all = headings.map((heading, i) => text(row, i)).join(' ').toLowerCase();
+        const match = words.every(word => all.includes(word));
+        row.hidden = !match;
+        return match;
+      });
+      shown.length ? none.remove() : body.appendChild(none);
+      document.getElementById('shown').textContent = words.length ? shown.length + ' of ' + rows.length + ' bills' : '';
+      total(shown);
+    });
+
+    // the totals row of the By date view follows what is shown
+    function total(shown) {
+      const foot = table.tFoot && table.tFoot.rows[0].cells;
+      if (!foot) return;
+      const sum = i => shown.reduce((all, row) => all + Math.round(Number(text(row, i)) * 100), 0) / 100;
+      foot[0].textContent = 'Total (' + shown.length + ' bills)';
+      foot[1].textContent = sum(4);
+      foot[3].textContent = sum(6).toFixed(2);
+      foot[5].textContent = sum(8).toFixed(2);
+    }
   }
-  date.addEventListener('change', show);
-  document.getElementById('name').addEventListener('change', show);
 </script>
 </body>
 </html>

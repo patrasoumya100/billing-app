@@ -3,13 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Item Sales Report | Tribeni Bakery</title>
+  <title>Item Sales | Tribeni Bakery</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <main class="page">
-  <h1>Item Sales Report</h1>
+  <h1>Sales</h1>
+  <th:block th:replace="~{fragments/sales-tabs :: tabs('items')}"></th:block>
   <p class="subtitle">Shows the last year unless you pick dates. Point at or click a quantity to see who took it.</p>
   <div class="card">
     <form class="filters" th:action="@{/particular-sales}" method="get">

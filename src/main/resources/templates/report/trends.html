@@ -9,13 +9,14 @@
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <main class="page">
-  <h1>Sales Trends</h1>
+  <h1>Sales</h1>
+  <th:block th:replace="~{fragments/sales-tabs :: tabs('trends')}"></th:block>
   <p class="subtitle">Which items sell most and which customers buy most</p>
 
-  <nav class="tabs">
-    <a th:href="@{/trends}" th:classappend="${view == 'overall'} ? 'active'">Overall trends</a>
-    <a th:href="@{/trends(view='customers')}" th:classappend="${view == 'customers'} ? 'active'">Customer trends</a>
-    <a th:href="@{/trends(view='items')}" th:classappend="${view == 'items'} ? 'active'">Item trends</a>
+  <nav class="chips">
+    <a th:href="@{/trends}" th:classappend="${view == 'overall'} ? 'active'">Overall</a>
+    <a th:href="@{/trends(view='customers')}" th:classappend="${view == 'customers'} ? 'active'">By customer</a>
+    <a th:href="@{/trends(view='items')}" th:classappend="${view == 'items'} ? 'active'">By item</a>
   </nav>
 
   <div class="actions" style="justify-content: flex-end; margin-bottom: 12px;">

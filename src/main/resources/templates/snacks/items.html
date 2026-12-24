@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Items & Stock | Tribeni Bakery</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>
+    .filters .grow { flex: 1; min-width: 220px; }
+    .filters a.btn, td a.btn { text-decoration: none; }
+    .entry { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 16px; }
+    .tick { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+    .tick input { width: auto; }
+    th select { width: auto; font: inherit; }
+  </style>
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Items &amp; Stock</h1>
+  <nav class="tabs">
+    <a th:href="@{/snacks/items}" class="active">Items</a>
+    <a th:href="@{/snacks/items/report}">Stock report</a>
+  </nav>
+  <p th:if="${message}" th:text="${message}" class="success"></p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+
+  <div class="card">
+    <form class="filters" th:action="@{/snacks/items}" method="get">
+      <div class="grow"><label for="code">Scan a barcode</label>
+        <input type="text" id="code" name="code" maxlength="64" autocomplete="off" placeholder="Scan a packet" th:autofocus="${item == null and !adding}"></div>
+      <button type="submit" class="btn">Find</button>
+      <a class="btn btn-secondary" th:href="@{/snacks/items(add=true)}">Add without barcode</a>
+    </form>
+  </div>
+
+  <form class="card" th:if="${item != null or adding}" th:action="@{/snacks/items/save}" method="post">
+    <h2 th:text="${item != null} ? ${item.name} : 'New item'">New item</h2>
+    <p class="hint" th:if="${item != null}" th:text="|In stock: ${item.stockQuantity}|">In stock</p>
+    <input type="hidden" name="id" th:value="${item.id}" th:if="${item != null}">
+    <div class="entry">
+      <div class="field"><label for="barcode">Barcode</label><input type="text" id="barcode" name="barcode" maxlength="64" autocomplete="off" th:value="${item != null ? item.barcode : newCode}"></div>
+      <div class="field"><label for="name">Name</label><input type="text" id="name" name="name" maxlength="100" th:value="${item != null ? item.name : ''}" required th:autofocus="${adding}"></div>
+      <div class="field"><label for="price">Price with GST (₹)</label><input type="number" id="price" name="price" min="0" max="100000" step="0.01" th:value="${item != null ? item.price : ''}" required></div>
+      <div class="field"><label for="gstRate">GST %</label><input type="number" id="gstRate" name="gstRate" min="0" max="40" step="0.01" th:value="${item != null ? item.gstRate : 0}" required></div>
+      <div class="field"><label for="received">Add received</label><input type="number" id="received" name="received" min="0" max="100000" th:autofocus="${item != null}"></div>
+      <div class="field"><label for="wasted">Wasted</label><input type="number" id="wasted" name="wasted" min="0" max="100000"></div>
+    </div>
+    <label class="tick"><input type="checkbox" name="available" value="true" th:checked="${item == null or item.available}"> On sale</label>
+    <div class="actions">
+      <a class="btn btn-secondary" th:href="@{/snacks/items}">Cancel</a>
+      <button type="submit" class="btn">Save</button>
+    </div>
+  </form>
+
+  <div class="actions" style="justify-content: flex-end; margin-bottom: 12px;" th:unless="${items.isEmpty()}">
+    <a class="btn btn-secondary" style="text-decoration: none;" id="download" th:href="@{/snacks/items/download}">Download</a>
+  </div>
+  <p th:if="${items.isEmpty()}">No items yet. Scan a packet to add the first one.</p>
+  <div class="card card-flush" th:unless="${items.isEmpty()}">
+    <table>
+      <thead><tr><th>Item</th><th>Barcode</th><th>Price (₹)</th><th>GST %</th><th>In stock</th>
+        <th>
+          <select id="status" aria-label="Show status">
+            <option value="">Status: All</option>
+            <option>Out of stock</option><option>Low</option><option>OK</option>
+          </select></th><th></th></tr></thead>
+      <tbody>
+      <tr th:each="one : ${items}" th:data-status="${one.stockStatus}">
+        <td><span th:text="${one.name}">Item</span> <small class="hint" th:unless="${one.available}">not on sale</small></td>
+        <td th:text="${one.barcode != null ? one.barcode : '-'}">890</td>
+        <td th:text="${one.price}">0</td>
+        <td th:text="${one.gstRate}">0</td>
+        <td><strong th:text="${one.stockQuantity}" th:classappend="${one.stockQuantity <= 5} ? 'unsent'">0</strong></td>
+        <td><span th:text="${one.stockStatus}" th:classappend="${one.stockStatus == 'OK'} ? 'success' : (${one.stockStatus == 'Low'} ? 'unsent' : 'error')">OK</span></td>
+        <td><a class="btn btn-secondary" th:href="@{/snacks/items(id=${one.id})}">Open</a></td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="hint" id="none" hidden>No item has this status.</p>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/status-filter :: script}"></th:block>
+</body>
+</html>

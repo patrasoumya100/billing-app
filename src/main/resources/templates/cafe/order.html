@@ -15,10 +15,10 @@
 
   <div class="order-layout">
     <div>
-      <p th:if="${menu.isEmpty()}">The menu is empty. Add items on the Menu screen.</p>
+      <p th:if="${menu.isEmpty()}">The menu is empty. Add them under Items &amp; Stock.</p>
       <th:block th:each="group : ${menu}">
-        <h2 class="section-title" th:text="${group.key}">Coffee</h2>
-        <div class="dishes">
+        <h2 class="section-title compact" th:text="${group.key}">Coffee</h2>
+        <div class="dishes rows">
           <form th:each="item : ${group.value}" th:action="@{/cafe/tables/add}" method="post">
             <input type="hidden" name="itemId" th:value="${item.id}">
             <input type="hidden" name="billId" th:value="${bill != null ? bill.id : null}" th:disabled="${bill == null}">
@@ -63,33 +63,11 @@
     </aside>
   </div>
 
-  <dialog id="confirm-payment" class="popup" th:if="${bill != null}" aria-labelledby="confirm-title">
-    <h2 id="confirm-title">Payment received?</h2>
-    <p class="popup-amount" th:text="|₹${bill.total}|">₹0</p>
-    <p><span th:text="${title}">T1</span> · by <strong id="confirm-way">Cash</strong></p>
-    <form method="dialog" class="popup-actions">
-      <button class="btn btn-secondary" autofocus>No, go back</button>
-      <button type="button" class="btn" id="confirm-yes">Yes, received</button>
-    </form>
-  </dialog>
+  <th:block th:if="${bill != null}">
+    <th:block th:replace="~{fragments/payment :: confirm(${bill.total}, ${title})}"></th:block>
+  </th:block>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
-<script>
-  // one more tap before the table is closed
-  const dialog = document.getElementById('confirm-payment');
-  let chosen = null;
-  document.querySelector('.pay')?.addEventListener('submit', event => {
-    if (event.target.dataset.confirmed) return;
-    event.preventDefault();
-    chosen = event.submitter;
-    document.getElementById('confirm-way').textContent = chosen.value;
-    dialog.showModal();
-  });
-  document.getElementById('confirm-yes')?.addEventListener('click', () => {
-    dialog.close();
-    chosen.form.dataset.confirmed = 'true';
-    chosen.form.requestSubmit(chosen);
-  });
-</script>
+<th:block th:replace="~{fragments/payment :: script}"></th:block>
 </body>
 </html>

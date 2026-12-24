@@ -25,7 +25,7 @@ public class SecurityConfig {
                         screen.getPaths().forEach(path ->
                                 auth.requestMatchers(antMatcher(path)).hasAnyAuthority(OWNER, screen.authority()));
                     }
-                    // a bill opens after ordering as well as from Customer Orders
+                    // a bill opens after ordering as well as from Orders
                     auth.requestMatchers(antMatcher("/view-order-details/**")).hasAnyAuthority(
                             OWNER, Screen.NEW_ORDER.authority(), Screen.CUSTOMER_ORDERS.authority());
                     auth.requestMatchers(antMatcher("/admin")).hasAnyAuthority(OWNER, Screen.CLEAN_UP.authority());

@@ -9,7 +9,8 @@
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <main class="page">
-  <h1>Price List</h1>
+  <h1>Setup</h1>
+  <th:block th:replace="~{fragments/lists-tabs :: tabs('prices')}"></th:block>
   <p class="subtitle">Edit, add or remove items, then save. Reload the page to undo unsaved changes.</p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
   <form th:action="@{/particulars/update}" method="post">

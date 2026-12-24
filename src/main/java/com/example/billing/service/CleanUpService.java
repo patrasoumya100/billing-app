@@ -5,6 +5,7 @@ import com.example.billing.dto.CleanUpPreview;
 import com.example.billing.dto.CleanUpPreview.BalanceChange;
 import com.example.billing.model.CafeBill;
 import com.example.billing.model.Order;
+import com.example.billing.model.SnackBill;
 import com.example.billing.repository.DailyOrderRepository;
 import com.example.billing.repository.DailyTotalRepository;
 import com.example.billing.repository.OrderRepository;
@@ -29,10 +30,18 @@ public class CleanUpService {
     private final DailyTotalRepository dailyTotalRepository;
     private final StockService stockService;
     private final CafeCleanUpService cafeCleanUpService;
+    private final SnackBillService snackBillService;
+    private final SnackItemService snackItemService;
+    private final ProductionService productionService;
 
     public CleanUpService(OrderRepository orderRepository, DailyOrderRepository dailyOrderRepository,
                           DailyTotalRepository dailyTotalRepository, StockService stockService,
-                          CafeCleanUpService cafeCleanUpService) {
+                          CafeCleanUpService cafeCleanUpService,
+                          SnackBillService snackBillService, SnackItemService snackItemService,
+                          ProductionService productionService) {
+        this.productionService = productionService;
+        this.snackBillService = snackBillService;
+        this.snackItemService = snackItemService;
         this.cafeCleanUpService = cafeCleanUpService;
         this.stockService = stockService;
         this.dailyOrderRepository = dailyOrderRepository;
@@ -58,11 +67,17 @@ public class CleanUpService {
         records.put(CleanUpArea.DAILY, dailyOrderRepository.findByOrderDateBetween(start, end).size()
                 + dailyTotalRepository.findByOrderDateBetween(start, end).size());
         records.put(CleanUpArea.STOCK, stockService.countsBetween(start, end));
+        records.put(CleanUpArea.RAW_MATERIAL, productionService.recordsBetween(start, end));
         List<CafeBill> cafeBills = cafeCleanUpService.closedBills(start, end);
         records.put(CleanUpArea.CAFE_BILLS, cafeBills.size());
         records.put(CleanUpArea.CAFE_STOCK, cafeCleanUpService.stockEntries(start, end).size());
+        List<SnackBill> snackBills = snackBillService.billsBetween(start, end);
+        records.put(CleanUpArea.SNACK_BILLS, snackBills.size());
+        records.put(CleanUpArea.SNACK_STOCK, snackItemService.entriesBetween(start, end).size());
+        BigDecimal snackSales = snackBills.stream().filter(SnackBill::isPaid).map(SnackBill::getTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
         return new CleanUpPreview(start, end, orders.size(), total, changes, cafeCleanUpService.sales(cafeBills),
-                records);
+                snackSales, records);
     }
 
     /**
@@ -78,6 +93,15 @@ public class CleanUpService {
         CleanUpPreview preview = preview(start, end);
         boolean bills = areas.contains(CleanUpArea.BILLS);
         boolean daily = areas.contains(CleanUpArea.DAILY);
+        if (areas.contains(CleanUpArea.RAW_MATERIAL)) {
+            productionService.deleteRecords(start, end);
+        }
+        if (areas.contains(CleanUpArea.SNACK_BILLS)) {
+            snackBillService.delete(start, end);
+        }
+        if (areas.contains(CleanUpArea.SNACK_STOCK)) {
+            snackItemService.deleteEntries(start, end);
+        }
         if (areas.contains(CleanUpArea.CAFE_BILLS)) {
             cafeCleanUpService.deleteBills(start, end);
         }

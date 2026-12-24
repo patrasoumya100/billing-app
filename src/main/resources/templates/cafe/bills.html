@@ -3,28 +3,33 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Café Bills | Tribeni Bakery</title>
+  <title>Bills | Tribeni Bakery</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <main class="page">
-  <h1>Today's Bills</h1>
-  <p class="subtitle">Reprint or edit a bill, or cancel a wrong one. Cancelled bills stay on record. Pick a date to see an earlier day.</p>
+  <h1>Sales</h1>
+  <nav th:replace="~{fragments/cafe-sales-tabs :: tabs('bills')}"></nav>
+  <p class="subtitle">Reprint or edit a bill, or cancel a wrong one. Cancelled bills stay on record. Pick two dates to see earlier days.</p>
   <p th:if="${message}" th:text="${message}" class="success"></p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
   <div class="card">
     <form class="filters" th:action="@{/cafe/bills}" method="get">
-      <div><label for="date">Date</label><input type="date" id="date" name="date" th:value="${date}" onchange="this.form.submit()"></div>
+      <div><label for="from">From</label><input type="date" id="from" name="from" th:value="${from}" required></div>
+      <div><label for="to">To</label><input type="date" id="to" name="to" th:value="${to}" required></div>
+      <button type="submit" class="btn">Show</button>
+      <button type="submit" class="btn btn-secondary" th:formaction="@{/cafe/bills/download}">Download</button>
     </form>
   </div>
-  <p th:if="${bills.isEmpty()}">No bills on this day.</p>
-  <div class="card card-flush" th:unless="${bills.isEmpty()}">
+  <p th:if="${bills != null and bills.isEmpty()}">No bills on these dates.</p>
+  <div class="card card-flush" th:if="${bills != null and !bills.isEmpty()}">
     <table>
-      <thead><tr><th>Bill No.</th><th>Time</th><th>Table</th><th>Items</th><th>Total (₹)</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th>Bill No.</th><th>Date</th><th>Time</th><th>Table</th><th>Items</th><th>Total (₹)</th><th>Status</th><th></th></tr></thead>
       <tbody>
       <tr th:each="bill : ${bills}">
         <td th:text="${bill.billNo != null ? bill.billNo : '-'}">1</td>
+        <td style="white-space: nowrap" th:text="${#temporals.format(bill.paidAt != null ? bill.paidAt : bill.openedAt, 'dd-MM-yyyy')}">01-01-2026</td>
         <td th:text="${#temporals.format(bill.paidAt != null ? bill.paidAt : bill.openedAt, 'HH:mm')}">10:00</td>
         <td th:text="${bill.tableName}">T1</td>
         <td th:text="${#strings.listJoin(bill.items.![quantity + ' × ' + name], ', ')}">Items</td>
@@ -39,7 +44,8 @@
             <a class="btn btn-secondary" th:if="${bill.billNo != null}" th:href="@{/cafe/bills/{id}/receipt(id=${bill.id})}">Reprint</a>
             <a class="btn btn-secondary" th:if="${bill.paid}" th:href="@{/cafe/bills/{id}/edit(id=${bill.id})}">Edit</a>
             <form th:unless="${bill.cancelled}" th:action="@{/cafe/bills/{id}/cancel(id=${bill.id})}" method="post">
-              <input type="hidden" name="date" th:value="${date}">
+              <input type="hidden" name="from" th:value="${from}">
+              <input type="hidden" name="to" th:value="${to}">
               <button type="submit" class="btn btn-secondary">Cancel</button>
             </form>
           </div>

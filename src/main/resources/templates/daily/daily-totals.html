@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Daily Totals | Tribeni Bakery</title>
+  <title>Production Demand | Tribeni Bakery</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <link rel="stylesheet" th:href="@{/css/receipt.css}">
 </head>
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <main class="page" style="max-width: 720px;">
-  <h1>Daily Totals (P.D)</h1>
+  <h1>Production Demand</h1>
   <p class="subtitle"><span th:text="|What to send to production on ${date}.|">Totals</span>
     <span class="no-print">Correct the Left figure after checking the shelf.</span></p>
   <p th:if="${message}" th:text="${message}" class="success"></p>
