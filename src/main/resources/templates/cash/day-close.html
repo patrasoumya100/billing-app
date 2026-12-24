@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="'Day Closing | ' + ${@brand.name}">Day Closing | Shop Billing</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/receipt.css}">
+  <style>
+    .slip { max-width: 440px; margin: 0 auto 20px; }
+    .slip td { padding: 6px 0; }
+    .slip td:last-child { text-align: right; }
+  </style>
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1 class="no-print">Day Closing</h1>
+  <p class="subtitle no-print">Count the cash in the drawer and check it against the day's bills and cash expenses.</p>
+  <p th:if="${message}" th:text="${message}" class="no-print"></p>
+  <p th:if="${error}" th:text="${error}" class="error no-print"></p>
+  <div class="card no-print">
+    <form class="filters" th:action="@{${counter.path + '/day-close'}}" method="get">
+      <div><label for="day">Date</label><input type="date" id="day" name="date" th:value="${date}" th:max="${today}" required></div>
+      <button type="submit" class="btn">Show</button>
+    </form>
+  </div>
+
+  <th:block th:if="${closed != null}">
+    <p th:if="${changed}" class="error no-print">Bills of this day were changed after it was closed. The figures below are those saved at closing.</p>
+    <div class="card slip">
+      <p><strong th:text="|Day closing, ${#temporals.format(closed.day, 'dd-MM-yyyy')}|">Day closing</strong><br>
+        <small th:text="|Closed ${#temporals.format(closed.closedAt, 'dd-MM-yyyy HH:mm')}|">Closed</small></p>
+      <table>
+        <tr><td>Opening cash</td><td th:text="|₹${closed.opening}|">0</td></tr>
+        <tr><td>Cash sales</td><td th:text="|₹${closed.cashSales}|">0</td></tr>
+        <tr th:if="${closed.cashCollected.signum() > 0}"><td>Pay later received in cash</td><td th:text="|₹${closed.cashCollected}|">0</td></tr>
+        <tr><td>Cash expenses</td><td th:text="|- ₹${closed.cashExpenses}|">0</td></tr>
+        <tr><td><strong>Cash expected</strong></td><td><strong th:text="|₹${closed.expected}|">0</strong></td></tr>
+        <tr><td>Cash counted</td><td th:text="|₹${closed.counted}|">0</td></tr>
+        <tr><td><strong th:text="${closed.difference.signum() < 0} ? 'Short' : (${closed.difference.signum() > 0} ? 'Over' : 'Difference')">Difference</strong></td>
+          <td><strong th:text="|₹${closed.difference.abs()}|">0</strong></td></tr>
+        <tr th:each="way : ${closed.sales}" th:if="${way.key != 'Cash' and way.value.signum() > 0}">
+          <td th:text="|${way.key} sales|">UPI sales</td><td th:text="|₹${way.value}|">0</td></tr>
+      </table>
+    </div>
+    <div class="actions no-print" style="justify-content: center;">
+      <button type="button" class="btn" onclick="window.print()">Print</button>
+      <form th:if="${isOwner}" th:action="@{${counter.path + '/day-close/reopen'}}" method="post" style="margin: 0;">
+        <input type="hidden" name="date" th:value="${date}">
+        <button type="submit" class="btn btn-secondary">Reopen day</button>
+      </form>
+    </div>
+  </th:block>
+
+  <th:block th:if="${closed == null and sales != null}">
+    <p th:if="${unpaid > 0}" class="error" th:text="|Orders not yet paid: ${unpaid}. They are not in these sales.|">Unpaid</p>
+    <div class="card slip">
+      <table>
+        <tr><td>Cash sales</td><td th:text="|₹${cashSales}|">0</td></tr>
+        <tr th:if="${collected.signum() > 0}"><td>Pay later received in cash</td><td th:text="|₹${collected}|">0</td></tr>
+        <tr><td>Cash expenses</td><td th:text="|- ₹${cashExpenses}|">0</td></tr>
+        <tr th:each="way : ${sales}" th:if="${way.key != 'Cash' and way.value.signum() > 0}">
+          <td th:text="|${way.key} sales (not in the drawer)|">UPI sales</td><td th:text="|₹${way.value}|">0</td></tr>
+      </table>
+      <form th:action="@{${counter.path + '/day-close'}}" method="post" id="close"
+            th:attr="data-sales=${cashSales}, data-spent=${cashExpenses}, data-collected=${collected}">
+        <input type="hidden" name="date" th:value="${date}">
+        <div class="field"><label for="opening">Opening cash (₹)</label><input type="number" id="opening" name="opening" min="0" step="0.01" th:value="${opening}" required></div>
+        <p>Cash expected: <strong id="expected"></strong></p>
+        <div class="field"><label for="counted">Cash counted (₹)</label><input type="number" id="counted" name="counted" min="0" step="0.01" required></div>
+        <p id="difference"></p>
+        <button type="submit" class="btn btn-block">Close day</button>
+      </form>
+    </div>
+    <script>
+      const form = document.getElementById('close');
+      function show() {
+        const expected = Number(form.elements.opening.value) + Number(form.dataset.sales) + Number(form.dataset.collected) - Number(form.dataset.spent);
+        document.getElementById('expected').textContent = '₹' + expected.toFixed(2);
+        const counted = form.elements.counted.value;
+        const difference = Math.round((Number(counted) - expected) * 100) / 100;
+        document.getElementById('difference').textContent = counted === '' ? ''
+          : difference === 0 ? 'The cash matches.' : (difference < 0 ? 'Short by ₹' : 'Over by ₹') + Math.abs(difference).toFixed(2);
+      }
+      form.addEventListener('input', show);
+      show();
+    </script>
+  </th:block>
+
+  <div class="card card-flush no-print" th:unless="${recent.isEmpty()}">
+    <table>
+      <thead><tr><th>Closed day</th><th>Expected (₹)</th><th>Counted (₹)</th><th>Difference (₹)</th></tr></thead>
+      <tbody>
+      <tr th:each="day : ${recent}">
+        <td><a th:href="@{${counter.path + '/day-close'}(date=${day.day})}" th:text="${#temporals.format(day.day, 'dd-MM-yyyy')}">Date</a></td>
+        <td th:text="${day.expected}">0</td><td th:text="${day.counted}">0</td><td th:text="${day.difference}">0</td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+<footer class="no-print" th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

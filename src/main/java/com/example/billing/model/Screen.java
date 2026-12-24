@@ -22,10 +22,16 @@ public enum Screen {
     CAFE_BILLS("Bills", "/cafe/bills", "/cafe/bills", "/cafe/bills/**"),
     CAFE_MENU("Menu", "/cafe/menu", "/cafe/menu", "/cafe/menu/**"),
     CAFE_STOCK("Stock", "/cafe/stock", "/cafe/stock", "/cafe/stock/**"),
+    CAFE_EXPENSES("Expenses", "/cafe/expenses", "/cafe/expenses", "/cafe/expenses/**"),
+    CAFE_DAY_CLOSE("Day Closing", "/cafe/day-close", "/cafe/day-close", "/cafe/day-close/**"),
+    CAFE_CUSTOMERS("Customers", "/cafe/customers", "/cafe/customers", "/cafe/customers/**"),
     CAFE_SETUP("Setup", "/cafe/setup", "/cafe/setup", "/cafe/setup/**"),
     SNACK_BILLING("Billing", "/snacks/billing", "/snacks/billing", "/snacks/billing/**"),
     SNACK_ITEMS("Items & Stock", "/snacks/items", "/snacks/items", "/snacks/items/**"),
     SNACK_SALES("Sales", "/snacks/sales/summary", "/snacks/sales", "/snacks/sales/**"),
+    SNACK_EXPENSES("Expenses", "/snacks/expenses", "/snacks/expenses", "/snacks/expenses/**"),
+    SNACK_DAY_CLOSE("Day Closing", "/snacks/day-close", "/snacks/day-close", "/snacks/day-close/**"),
+    SNACK_CUSTOMERS("Customers", "/snacks/customers", "/snacks/customers", "/snacks/customers/**"),
     SNACK_SETUP("Setup", "/snacks/setup", "/snacks/setup", "/snacks/setup/**");
 
     private final String label;

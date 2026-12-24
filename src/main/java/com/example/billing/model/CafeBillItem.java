@@ -7,7 +7,7 @@ import java.math.BigDecimal;
 /** A line on a café bill. Name, price and GST are copied, so later menu changes do not alter the bill. */
 @Entity
 @Table(name = "cafe_bill_item")
-public class CafeBillItem {
+public class CafeBillItem implements BillLine {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -36,6 +36,38 @@ public class CafeBillItem {
         this.price = item.getPrice();
         this.gstRate = item.getGstRate();
     }
+
+    @Column(length = 100)
+    private String note; // for the kitchen, such as "less sugar"
+
+    /** The same line, or part of it, on another bill. */
+    public CafeBillItem(CafeBill bill, CafeBillItem other) {
+        this.bill = bill;
+        this.menuItemId = other.menuItemId;
+        this.name = other.name;
+        this.price = other.price;
+        this.gstRate = other.gstRate;
+        this.note = other.note;
+        this.quantity = other.quantity;
+        this.stockTaken = other.stockTaken;
+        this.sentQuantity = other.sentQuantity;
+        this.lastSlip = other.lastSlip;
+    }
+
+    /** Names and prices the line by the variation and add-ons chosen. */
+    public void choose(String name, BigDecimal price) {
+        this.name = name;
+        this.price = price;
+    }
+
+    /** True when the two can be one line. */
+    public boolean sameAs(String otherName, BigDecimal otherPrice, BigDecimal otherGst, String otherNote) {
+        return name.equals(otherName) && price.compareTo(otherPrice) == 0 && gstRate.compareTo(otherGst) == 0
+                && java.util.Objects.equals(note, otherNote);
+    }
+
+    public String getNote() { return note; }
+    public void setNote(String note) { this.note = note; }
 
     public Long getId() { return id; }
     public Long getMenuItemId() { return menuItemId; }

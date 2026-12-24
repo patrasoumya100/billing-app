@@ -10,7 +10,7 @@
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <main class="page">
   <h1 th:text="|Edit Bill No. ${bill.billNo}|">Edit Bill</h1>
-  <p class="subtitle" th:text="|${bill.tableName}, paid by ${bill.payment}. Change the quantity or amount; 0 removes an item.|">Bill</p>
+  <p class="subtitle" th:text="|${bill.tableName}, paid by ${bill.paymentSummary}. Change the quantity or amount; 0 removes an item.|">Bill</p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
   <form class="card" th:action="@{/cafe/bills/{id}/edit(id=${bill.id})}" method="post">
     <table>

@@ -28,6 +28,10 @@ public final class LicenceTool {
             Map.entry(Screen.CAFE_BILLS, List.of(Screen.CAFE_TABLES)),
             Map.entry(Screen.CAFE_SALES, List.of(Screen.CAFE_TABLES)),
             Map.entry(Screen.CAFE_STOCK, List.of(Screen.CAFE_MENU)),
+            Map.entry(Screen.CAFE_DAY_CLOSE, List.of(Screen.CAFE_TABLES)),
+            Map.entry(Screen.SNACK_DAY_CLOSE, List.of(Screen.SNACK_BILLING)),
+            Map.entry(Screen.CAFE_CUSTOMERS, List.of(Screen.CAFE_TABLES)),
+            Map.entry(Screen.SNACK_CUSTOMERS, List.of(Screen.SNACK_BILLING)),
             Map.entry(Screen.SNACK_BILLING, List.of(Screen.SNACK_ITEMS, Screen.SNACK_SETUP)),
             Map.entry(Screen.SNACK_SALES, List.of(Screen.SNACK_BILLING)));
 

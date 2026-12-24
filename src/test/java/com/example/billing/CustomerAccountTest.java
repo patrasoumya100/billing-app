@@ -1,0 +1,153 @@
+package com.example.billing;
+
+import com.example.billing.dto.BillCustomer;
+import com.example.billing.dto.Discount;
+import com.example.billing.model.CafeBill;
+import com.example.billing.model.CafeMenuItem;
+import com.example.billing.model.Counter;
+import com.example.billing.model.DayClose;
+import com.example.billing.service.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+/** Pay later, reward points, the customer list and the WhatsApp link. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class CustomerAccountTest {
+
+    private static final String PHONE = "9876543210";
+    private static final BillCustomer ASHA = new BillCustomer("Asha", PHONE);
+
+    @Autowired
+    private MockMvc mvc;
+    @Autowired
+    private CafeService cafeService;
+    @Autowired
+    private CafeBillService billService;
+    @Autowired
+    private CafeCleanUpService cleanUp;
+    @Autowired
+    private CustomerAccountService accounts;
+    @Autowired
+    private DayCloseService closings;
+
+    private final LocalDate today = LocalDate.now();
+    private Long cake;
+
+    @BeforeEach
+    void menu() {
+        CafeMenuItem item = new CafeMenuItem();
+        item.setName("Cake");
+        item.setPrice(new BigDecimal("100"));
+        item.setGstRate(BigDecimal.ZERO);
+        item.setAvailable(true);
+        cafeService.saveMenu(List.of(item), List.of());
+        cake = cafeService.menu().stream().filter(i -> i.getName().equals("Cake")).findFirst().orElseThrow().getId();
+    }
+
+    private CafeBill buy(String payment, boolean usePoints) {
+        CafeBill bill = billService.add(null, null, cake);
+        return billService.pay(bill.getId(), payment, null, ASHA, Discount.NONE, usePoints);
+    }
+
+    private static void same(String expected, BigDecimal actual) {
+        assertEquals(0, new BigDecimal(expected).compareTo(actual), actual.toPlainString());
+    }
+
+    @Test
+    void payLaterIsOwedUntilReceivedAndCashGoesInTheDrawer() {
+        assertThrows(InvalidCafeException.class, () -> buy("Pay later", false)); // not switched on
+        accounts.saveSetting(true, "", "", true);
+        CafeBill bill = buy("Pay later", false);
+        assertEquals("Pay later", bill.getPaymentText());
+        same("100", accounts.owes(PHONE));
+        assertThrows(InvalidCashException.class, () -> accounts.collect(Counter.CAFE, PHONE, "101", "Cash"));
+        accounts.collect(Counter.CAFE, PHONE, "60", "Cash");
+        same("40", accounts.owes(PHONE));
+
+        DayClose closed = closings.close(Counter.CAFE, today, "0", "60");
+        same("60", closed.getExpected());
+        same("100", closed.getSales().get("Pay later"));
+        assertThrows(InvalidCashException.class, () -> accounts.collect(Counter.CAFE, PHONE, "10", "UPI"));
+        // what is owed comes from these bills, so clean up leaves them
+        assertTrue(cleanUp.closedBills(today, today).isEmpty());
+    }
+
+    @Test
+    void pointsAreEarnedUsedReturnedOnCancelAndKeptThroughCleanUp() {
+        accounts.saveSetting(false, "10", "1", true);
+        buy("Cash", false);
+        assertEquals(10, accounts.points(PHONE));
+        CafeBill second = buy("Cash", true);
+        same("90", second.getTotal());
+        assertEquals(9, accounts.points(PHONE)); // 10 used, 9 earned
+        billService.cancel(second.getId());
+        assertEquals(10, accounts.points(PHONE));
+
+        cleanUp.deleteBills(today, today);
+        assertEquals(10, accounts.points(PHONE));
+    }
+
+    @Test
+    void theWhatsappLinkCarriesTheBillAndCanBeSwitchedOff() {
+        CafeBill bill = buy("Cash", false);
+        var shop = new CustomerAccountService.Shop("My Cafe", "Main Road", "", null, false);
+        String link = accounts.whatsappLink(shop, bill, List.of());
+        assertTrue(link.startsWith("https://wa.me/919876543210?text=*My%20Cafe*%0AMain%20Road%0A"), link);
+        String message = java.net.URLDecoder.decode(link.substring(link.indexOf('=') + 1), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(message.contains("Item         Qty  Rate   Amt"), message);
+        assertTrue(message.contains("Cake           1 100.00 100.00"), message);
+        assertTrue(message.contains("G.TOTAL               100.00\n"), message);
+        assertTrue(message.contains("Paid by: Cash"), message);
+        assertFalse(message.contains("GST"), message);
+        if (Boolean.getBoolean("show")) System.out.println(message);
+        accounts.saveSetting(false, "", "", false);
+        assertNull(accounts.whatsappLink(shop, bill, List.of()));
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER")
+    void theScreensListTheCustomer() throws Exception {
+        accounts.saveSetting(true, "10", "1", true);
+        CafeBill bill = buy("Pay later", false);
+        mvc.perform(get("/cafe/customers")).andExpect(content().string(containsString(PHONE)))
+                .andExpect(content().string(containsString("Save settings")));
+        mvc.perform(get("/snacks/customers").param("phone", PHONE))
+                .andExpect(content().string(containsString("Receive a payment")));
+        mvc.perform(get("/cafe/bill/" + bill.getId() + "/receipt"))
+                .andExpect(content().string(containsString("Send on WhatsApp")))
+                .andExpect(content().string(containsString("To be paid later")));
+        mvc.perform(get("/cafe/bill/customer").param("phone", PHONE))
+                .andExpect(content().string(containsString("owes")));
+        CafeBill open = billService.add(null, null, cake);
+        mvc.perform(get("/cafe/bill/" + open.getId()))
+                .andExpect(content().string(containsString("Pay later")))
+                .andExpect(content().string(containsString("Use reward points")));
+        mvc.perform(get("/cafe/day-close")).andExpect(status().isOk());
+
+        var staff = user("staff").authorities(new SimpleGrantedAuthority("SCREEN_CAFE_CUSTOMERS"));
+        mvc.perform(get("/cafe/customers").with(staff))
+                .andExpect(content().string(not(containsString("Save settings"))));
+        mvc.perform(post("/cafe/customers/settings").with(staff)).andExpect(status().isForbidden());
+    }
+}

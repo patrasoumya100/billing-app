@@ -47,7 +47,7 @@ public class CafeReportService {
         Map<String, CafeSales.ItemSold> items = new TreeMap<>();
         Map<BigDecimal, CafeTax> taxes = new TreeMap<>();
         for (CafeBill bill : paid) {
-            byPayment.merge(bill.getPayment(), bill.getTotal(), BigDecimal::add);
+            bill.getPaidBy().forEach((way, amount) -> byPayment.merge(way, amount, BigDecimal::add));
             for (CafeBillItem line : bill.getItems()) {
                 items.merge(line.getName(), new CafeSales.ItemSold(line.getName(), line.getQuantity(), line.getAmount()),
                         (a, b) -> new CafeSales.ItemSold(a.name(), a.quantity() + b.quantity(), a.amount().add(b.amount())));
@@ -72,7 +72,12 @@ public class CafeReportService {
         List<CafeBill> paid = billRepository.findBetween(from.atStartOfDay(), to.plusDays(1).atStartOfDay())
                 .stream().filter(CafeBill::isPaid).toList();
 
-        return SalesTrends.of(sales, menuRepository.findAll().stream().map(CafeMenuItem::getName).toList(),
+        // a line with a variation or add-on has a longer name than its menu item, so go by the item
+        Set<Long> sold = paid.stream().flatMap(bill -> bill.getItems().stream()).map(CafeBillItem::getMenuItemId)
+                .collect(java.util.stream.Collectors.toSet());
+
+        return SalesTrends.of(sales, menuRepository.findAll().stream().filter(item -> !sold.contains(item.getId()))
+                        .map(CafeMenuItem::getName).toList(),
                 paid.stream().map(bill -> new SalesTrends.Visit(bill.getOpenedAt(), bill.getPaidAt(), bill.getTotal(),
                         bill.getCustomerName(), bill.getCustomerPhone()))
                         .toList(), from, to);

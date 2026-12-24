@@ -11,6 +11,8 @@
   <input type="tel" name="customerPhone" form="payForm" maxlength="17" autocomplete="off" placeholder="Phone number (optional)" aria-label="Phone number"
          pattern="(\+91[ \-]?)?[0-9]{5}[ \-]?[0-9]{5}" title="A 10 digit phone number">
   <input type="text" name="customerName" form="payForm" maxlength="60" autocomplete="off" placeholder="Customer name (optional)" aria-label="Customer name">
+  <p class="hint customer-note" aria-live="polite"></p>
+  <select name="usePoints" form="payForm" aria-label="Reward points" th:if="${pointsOn}"><option value="">Keep reward points</option><option value="yes">Use reward points</option></select>
 </div>
 <script th:fragment="script">
   const customer = document.querySelector('.customer');
@@ -20,7 +22,7 @@
     const inputs = [...customer.querySelectorAll('input, select')];
     const kept = JSON.parse(sessionStorage.getItem(key) || '{}');
     inputs.forEach(input => {
-      input.value = kept[input.name] || (input.tagName === 'SELECT' ? 'percent' : '');
+      input.value = kept[input.name] || (input.tagName === 'SELECT' ? input.options[0].value : '');
       input.addEventListener('input', () => sessionStorage.setItem(key, JSON.stringify(Object.fromEntries(inputs.map(one => [one.name, one.value])))));
       // Enter here must not take the payment
       input.addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
@@ -29,13 +31,19 @@
     const phone = customer.querySelector('[name=customerPhone]');
     const name = customer.querySelector('[name=customerName]');
     let filled = '';
+    let held = { points: 0, value: 0 }; // the reward points of the number typed
     phone.addEventListener('input', async () => {
       const number = phone.value.replace(/[ -]/g, '').replace(/^\+91(?=\d{10}$)/, '');
       let found = '';
+      let note = '';
+      let points = 0, pointValue = 0;
       if (/^\d{10}$/.test(number)) {
         const answer = await fetch(customer.dataset.lookup + '?phone=' + encodeURIComponent(number));
-        if (answer.ok) found = (await answer.json()).name;
+        if (answer.ok) ({ name: found, note, points = 0, pointValue = 0 } = await answer.json());
       }
+      held = { points: Number(points), value: Number(pointValue) };
+      discount();
+      customer.querySelector('.customer-note').textContent = note || '';
       if (name.value && name.value !== filled) return;
       name.value = filled = found;
       sessionStorage.setItem(key, JSON.stringify(Object.fromEntries(inputs.map(one => [one.name, one.value]))));
@@ -47,29 +55,41 @@
     const toPay = customer.querySelector('.to-pay');
     const subtotal = Number(customer.dataset.subtotal);
     const amountShown = document.querySelector('#confirm-payment .popup-amount');
+    const use = customer.querySelector('[name=usePoints]');
     function discount() {
       value.max = type.value === 'percent' ? 100 : subtotal;
       const typed = Math.max(0, Math.min(Number(value.value) || 0, Number(value.max)));
       const off = type.value === 'percent' ? Math.round(subtotal * typed + Number.EPSILON) / 100 : typed;
-      const total = (subtotal - off).toFixed(2);
-      toPay.hidden = !off;
-      toPay.querySelector('small').textContent = '(₹' + off.toFixed(2) + ' off)';
+      // whole points only, and no more than the bill: the same sum the server makes
+      let pointsOff = 0;
+      if (use && use.value === 'yes' && held.value > 0) {
+        const most = Math.floor(Math.round((subtotal - off) * 100) / Math.round(held.value * 100));
+        pointsOff = Math.min(held.points, most) * held.value;
+      }
+      const total = (subtotal - off - pointsOff).toFixed(2);
+      toPay.hidden = !off && !pointsOff;
+      toPay.querySelector('small').textContent = '(' + [off ? '₹' + off.toFixed(2) + ' off' : '',
+          pointsOff ? '₹' + pointsOff.toFixed(2) + ' points' : ''].filter(Boolean).join(', ') + ')';
       toPay.querySelector('.line-amount').textContent = '₹' + total;
       if (amountShown) amountShown.textContent = '₹' + total;
     }
+    use?.addEventListener('change', discount);
     value.addEventListener('input', discount);
     type.addEventListener('change', () => {
       sessionStorage.setItem(key, JSON.stringify(Object.fromEntries(inputs.map(one => [one.name, one.value]))));
       discount();
     });
     discount();
-    document.querySelector('#online form')?.addEventListener('submit', event => inputs.forEach(input => {
+    // a number kept from before the page reloaded brings its points again
+    if (phone.value) phone.dispatchEvent(new Event('input'));
+    // the other ways of paying have forms of their own, which take these along
+    document.querySelectorAll('#online form, #parts form, #later form').forEach(form => form.addEventListener('submit', event => inputs.forEach(input => {
       const copy = document.createElement('input');
       copy.type = 'hidden';
       copy.name = input.name;
       copy.value = input.value;
       event.target.appendChild(copy);
-    }));
+    })));
   }
 </script>
 </body>

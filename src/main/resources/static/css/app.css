@@ -197,3 +197,13 @@ th.status-pick select { width: auto; margin: 0; padding: 4px 6px; font: inherit;
 .customer .discount select { width: auto; margin: 0; }
 .customer .to-pay[hidden] { display: none; }
 td small.hint { display: block; margin: 0; }
+
+/* café order: options, kitchen notes, moving and splitting */
+.choice { display: flex; gap: 8px; align-items: center; justify-content: space-between; text-align: left; font-size: 15px; color: var(--ink); }
+.choice input[type="radio"], .choice input[type="checkbox"] { width: auto; }
+.choice input[type="number"] { width: 80px; }
+.choice input + span { flex: 1; }
+.line .note input { padding: 4px 8px; font-size: 13px; }
+.table-actions summary, .menu summary { cursor: pointer; font-weight: 600; }
+.table-actions form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+.table-actions select { flex: 1; width: auto; }

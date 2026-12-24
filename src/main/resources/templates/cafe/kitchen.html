@@ -22,7 +22,7 @@
       <thead><tr><th>Qty</th><th>Item</th></tr></thead>
       <tbody>
       <tr th:each="line : ${bill.items}" th:if="${line.lastSlip > 0}">
-        <td th:text="${line.lastSlip}">1</td><td th:text="${line.name}">Item</td>
+        <td th:text="${line.lastSlip}">1</td><td><span th:text="${line.name}">Item</span><br th:if="${line.note != null}"><em th:if="${line.note != null}" th:text="${line.note}">less sugar</em></td>
       </tr>
       </tbody>
     </table>

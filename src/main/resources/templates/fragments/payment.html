@@ -27,6 +27,19 @@
     chosen.form.requestSubmit(chosen);
   });
 </script>
+<!-- nothing is received now; the bill is added to what the customer owes -->
+<dialog id="later" class="popup" th:fragment="later(action)">
+  <h2>Pay later?</h2>
+  <p>The bill is added to what this customer owes. A phone number is needed.</p>
+  <form th:action="${action}" method="post">
+    <input type="hidden" name="payment" value="Pay later">
+    <div class="popup-actions">
+      <button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Cancel</button>
+      <button type="submit" class="btn">Save bill</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- an online order: the partner has the money, so only their order number is asked -->
 <th:block th:fragment="online(action, partners)">
   <th:block th:unless="${partners.isEmpty()}">

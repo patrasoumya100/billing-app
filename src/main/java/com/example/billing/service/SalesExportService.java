@@ -35,7 +35,7 @@ public class SalesExportService {
             return new Object[]{number(bill.getBillNo()), time.format(DATE), time.format(TIME), bill.getTableName(),
                     bill.getItems().stream().map(i -> i.getQuantity() + " x " + i.getName())
                             .collect(Collectors.joining(", ")),
-                    bill.getTotal(), status(bill.isPaid(), bill.isCancelled()), text(bill.getPayment()) + (bill.getPartnerOrderNo() != null ? " " + bill.getPartnerOrderNo() : ""),
+                    bill.getTotal(), status(bill.isPaid(), bill.isCancelled()), text(bill.getPaymentSummary()) + (bill.getPartnerOrderNo() != null ? " " + bill.getPartnerOrderNo() : ""),
                     text(bill.getCustomerName()), text(bill.getCustomerPhone()), bill.getDiscount()};
         }).toList();
         return excelService.sheets(List.of(new ExportSheet("Bills",

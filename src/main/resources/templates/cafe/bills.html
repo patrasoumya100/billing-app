@@ -31,7 +31,7 @@
       <thead><tr><th>Bill No.</th><th class="sortable" data-sort="when"><button type="button">Date</button></th><th>Time</th><th>Table</th><th>Items</th><th>Customer</th><th>Phone</th><th class="sortable" data-sort="total"><button type="button">Total (₹)</button></th><th class="status-pick"><th:block th:replace="~{fragments/bill-filter :: status}"></th:block></th><th></th></tr></thead>
       <tbody>
       <tr th:each="bill : ${bills}" th:data-when="${#temporals.format((bill.paidAt != null ? bill.paidAt : bill.openedAt), 'yyyyMMddHHmmss')}"
-          th:data-status="${bill.paid ? 'paid' : bill.cancelled ? 'cancelled' : 'open'}" th:data-payment="${bill.payment}" th:data-total="${bill.total}">
+          th:data-status="${bill.paid ? 'paid' : bill.cancelled ? 'cancelled' : 'open'}" th:data-payment="${bill.paymentWays}" th:data-total="${bill.total}">
         <td th:text="${bill.billNo != null ? bill.billNo : '-'}">1</td>
         <td style="white-space: nowrap" th:text="${#temporals.format(bill.paidAt != null ? bill.paidAt : bill.openedAt, 'dd-MM-yyyy')}">01-01-2026</td>
         <td th:text="${#temporals.format(bill.paidAt != null ? bill.paidAt : bill.openedAt, 'HH:mm')}">10:00</td>

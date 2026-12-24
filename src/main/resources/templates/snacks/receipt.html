@@ -16,6 +16,7 @@
   </div>
   <div class="actions no-print" style="justify-content: center;">
     <button type="button" class="btn" onclick="window.print()">Print</button>
+    <a class="btn btn-secondary" th:if="${whatsapp != null}" th:href="${whatsapp}" target="_blank" rel="noopener">Send on WhatsApp</a>
     <a class="btn btn-secondary" th:if="${allowed.contains('SNACK_BILLING')}" th:href="@{/snacks/billing}">Next bill</a>
     <a class="btn btn-secondary" th:if="${allowed.contains('SNACK_SALES')}" th:href="@{/snacks/sales}">Bills</a>
   </div>

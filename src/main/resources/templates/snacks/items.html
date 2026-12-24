@@ -53,6 +53,7 @@
       <div class="field"><label for="gstRate">GST %</label><input type="number" id="gstRate" name="gstRate" min="0" max="40" step="0.01" th:value="${item != null ? item.gstRate : 0}" required></div>
       <div class="field"><label for="received" id="receivedLabel">Add received</label><input type="number" id="received" name="received" min="0" max="100000" th:autofocus="${item != null}"></div>
       <div class="field"><label for="wasted" id="wastedLabel">Wasted</label><input type="number" id="wasted" name="wasted" min="0" max="100000"></div>
+      <div class="field"><label for="lowAt" id="lowAtLabel">Alert at or below</label><input type="number" id="lowAt" name="lowAt" min="0" max="100000" th:value="${item != null ? item.lowAtText : ''}"></div>
     </div>
     <label class="tick"><input type="checkbox" name="available" value="true" th:checked="${item == null or item.available}"> On sale</label>
     <div class="actions">
@@ -100,7 +101,8 @@
       document.getElementById('priceLabel').textContent = 'Price with GST (₹' + (priced ? ' per ' + priced : '') + ')';
       document.getElementById('receivedLabel').textContent = 'Add received' + (priced ? ' (' + priced + ')' : '');
       document.getElementById('wastedLabel').textContent = 'Wasted' + (priced ? ' (' + priced + ')' : '');
-      ['received', 'wasted'].forEach(id => document.getElementById(id).step = step);
+      document.getElementById('lowAtLabel').textContent = 'Alert at or below' + (priced ? ' (' + priced + ')' : '');
+      ['received', 'wasted', 'lowAt'].forEach(id => document.getElementById(id).step = step);
     };
     sold.addEventListener('change', show);
     show();

@@ -65,6 +65,8 @@
       <div th:if="${bill.discount.signum() > 0}">
         <strong th:text="${bill.discountRate != null} ? |Discount (${bill.discountRate}):| : 'Discount:'">Discount:</strong>
         <span th:text="|-${#numbers.formatDecimal(bill.discount, 1, 2)}|">0.00</span></div>
+      <div th:if="${bill.pointsAmount.signum() > 0}"><strong th:text="|Points used (${bill.pointsUsed}):|">Points used:</strong>
+        <span th:text="|-${#numbers.formatDecimal(bill.pointsAmount, 1, 2)}|">0.00</span></div>
       <div class="shop"><strong>G.TOTAL:</strong> <strong th:text="${#numbers.formatDecimal(bill.total, 1, 2)}">0.00</strong></div>
     </div>
   </div>
@@ -83,7 +85,8 @@
   <div class="rule">
     <strong>Terms &amp; Conditions:</strong>
     <p>1. Goods once sold will not be taken back or exchanged.</p>
-    <p th:if="${bill.paid and bill.partnerOrderNo == null}" th:text="|Paid: ${bill.payment}|">Paid:</p>
+    <p th:if="${bill.pointsEarned > 0}" th:text="|Reward points earned: ${bill.pointsEarned}|">Points</p>
+    <p th:if="${bill.paid and bill.partnerOrderNo == null}" th:text="${bill.payment == 'Pay later'} ? 'To be paid later' : |Paid: ${bill.paymentSummary}|">Paid:</p>
     <p th:if="${bill.paid and bill.partnerOrderNo != null}" th:text="${bill.paymentText}">Swiggy order</p>
   </div>
   <div class="meta" style="margin-top: 14px;">

@@ -5,6 +5,8 @@ import com.example.billing.dto.Discount;
 import com.example.billing.dto.CafeSales;
 import com.example.billing.dto.CafeTax;
 import com.example.billing.dto.CafeTrends;
+import com.example.billing.model.Counter;
+import com.example.billing.model.CustomerBill;
 import com.example.billing.model.SaleUnit;
 import com.example.billing.model.SnackBill;
 import com.example.billing.model.SnackBillItem;
@@ -31,8 +33,11 @@ public class SnackBillService {
 
     private final SnackBillRepository billRepository;
     private final SnackItemService itemService;
+    private final CustomerAccountService accounts;
 
-    public SnackBillService(SnackBillRepository billRepository, SnackItemService itemService) {
+    public SnackBillService(SnackBillRepository billRepository, SnackItemService itemService,
+                            CustomerAccountService accounts) {
+        this.accounts = accounts;
         this.billRepository = billRepository;
         this.itemService = itemService;
     }
@@ -155,11 +160,20 @@ public class SnackBillService {
 
     public SnackBill pay(Map<Long, Integer> cart, Map<Long, BigDecimal> charges, String payment, String orderNo,
                          BillCustomer customer, Discount discount) {
+        return pay(cart, charges, payment, orderNo, customer, discount, false);
+    }
+
+    public SnackBill pay(Map<Long, Integer> cart, Map<Long, BigDecimal> charges, String payment, String orderNo,
+                         BillCustomer customer, Discount discount, boolean usePoints) {
         if (!customer.phoneIsValid()) {
             throw new InvalidSnackException("Enter a 10 digit phone number, or leave it empty.");
         }
         boolean online = itemService.setting().getAllPartners().contains(payment);
-        if (!online && !PAYMENTS.contains(payment)) {
+        boolean later = CustomerBill.PAY_LATER.equals(payment) && accounts.payLater(Counter.SNACKS);
+        if (later && customer.phone().isEmpty()) {
+            throw new InvalidSnackException("Enter the customer's phone number to pay later.");
+        }
+        if (!online && !later && !PAYMENTS.contains(payment)) {
             throw new InvalidSnackException("Choose Cash, UPI or Card.");
         }
         String number = orderNo == null ? "" : orderNo.trim();
@@ -188,6 +202,13 @@ public class SnackBillService {
             throw new InvalidSnackException("The discount cannot be more than the bill.");
         }
         bill.setDiscount(discount);
+        if (usePoints && !online) {
+            int points = accounts.redeemable(Counter.SNACKS, customer.phone(), bill.getTotal());
+            if (points > 0) {
+                bill.usePoints(points, accounts.setting().getPointValue().multiply(BigDecimal.valueOf(points)));
+            }
+        }
+        bill.setPointsEarned(online ? 0 : accounts.earned(Counter.SNACKS, customer.phone(), bill.getTotal()));
         bill.setPaidAt(LocalDateTime.now());
         return billRepository.save(bill);
     }
@@ -258,6 +279,9 @@ public class SnackBillService {
                 line.setTypedAmount(correction.amount());
             }
         }
+        if (bill.getPointsEarned() > 0) {
+            bill.setPointsEarned(accounts.earned(Counter.SNACKS, bill.getCustomerPhone(), bill.getTotal()));
+        }
     }
 
     private SnackBill paidBill(Long id) {
@@ -327,8 +351,16 @@ public class SnackBillService {
         return units;
     }
 
+    /** The bills Clean Up may delete: pay-later ones stay, as what the customer owes comes from them. */
+    @Transactional(readOnly = true)
+    public List<SnackBill> closedBills(LocalDate from, LocalDate to) {
+        return billsBetween(from, to).stream().filter(bill -> !CustomerAccountService.onCredit(bill)).toList();
+    }
+
     /** Clean up. */
     public void delete(LocalDate from, LocalDate to) {
-        billRepository.deleteAll(billsBetween(from, to));
+        List<SnackBill> bills = closedBills(from, to);
+        accounts.carryPoints(bills);
+        billRepository.deleteAll(bills);
     }
 }

@@ -7,7 +7,7 @@ import java.math.BigDecimal;
 /** A line on a snacks bill. Name, price and GST are copied, so a new MRP does not alter old bills. */
 @Entity
 @Table(name = "snack_bill_item")
-public class SnackBillItem {
+public class SnackBillItem implements BillLine {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

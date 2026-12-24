@@ -33,14 +33,14 @@
     // the online partners are the shop's own, so they come from the bills, and from the choice being kept
     const chosen = status.dataset.chosen || '';
     const known = [...status.options].map(option => option.value);
-    new Set([...rows.map(row => row.dataset.payment), chosen]).forEach(name => {
+    new Set([...rows.flatMap(row => (row.dataset.payment || '').split('|')), chosen]).forEach(name => {
       if (name && !known.includes(name)) status.add(new Option(name, name), status.querySelector('option[value="open"]'));
     });
     status.value = chosen;
 
     // only offer what these dates have
     [...status.options].forEach(option => {
-      const used = rows.some(row => row.dataset.status === option.value || row.dataset.payment === option.value);
+      const used = rows.some(row => row.dataset.status === option.value || (row.dataset.payment || '').split('|').includes(option.value));
       if (option.value && !used && option.value !== chosen) option.remove();
     });
 
@@ -52,7 +52,7 @@
         const all = [...row.cells].slice(0, -1).map(cell => cell.textContent.trim()).join(' ').toLowerCase();
         const match = words.every(word => all.includes(word))
             && (!wanted || row.dataset.status === wanted
-                || (row.dataset.status === 'paid' && row.dataset.payment === wanted));
+                || (row.dataset.status === 'paid' && (row.dataset.payment || '').split('|').includes(wanted)));
         row.hidden = !match;
         if (match) count++;
       });

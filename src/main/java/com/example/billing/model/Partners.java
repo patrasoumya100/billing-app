@@ -14,7 +14,7 @@ public final class Partners {
     private static final int MOST_ADDED = 10;
     private static final Pattern NAME = Pattern.compile("[\\p{L}\\p{N} &.'-]{2,30}");
     // ways of paying, and the other words of the Status filter
-    private static final List<String> TAKEN = List.of("cash", "upi", "card", "paid", "open", "cancelled");
+    private static final List<String> TAKEN = List.of("cash", "upi", "card", "pay later", "paid", "open", "cancelled");
 
     private Partners() {
     }

@@ -20,6 +20,10 @@ public interface CafeBillRepository extends JpaRepository<CafeBill, Long> {
 
     Optional<CafeBill> findFirstByTableIdAndStatus(Long tableId, String status);
 
+    List<CafeBill> findByCustomerPhone(String customerPhone);
+
+    List<CafeBill> findByCustomerPhoneNotNull();
+
     boolean existsByPaymentAndPartnerOrderNoAndStatus(String payment, String partnerOrderNo, String status);
 
     java.util.Optional<CafeBill> findFirstByCustomerPhoneAndCustomerNameNotNullOrderByPaidAtDesc(String customerPhone);

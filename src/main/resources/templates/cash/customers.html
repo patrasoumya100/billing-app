@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="'Customers | ' + ${@brand.name}">Customers | Shop Billing</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Customers</h1>
+  <p th:if="${message}" th:text="${message}" class="success"></p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+
+  <th:block th:if="${one == null}">
+    <p class="subtitle">Everyone who gave a phone number on a café or snacks bill.</p>
+    <p th:if="${customers.isEmpty()}">No customers yet. Enter a phone number while billing.</p>
+    <th:block th:unless="${customers.isEmpty()}">
+      <div class="field"><input type="search" id="find" placeholder="Name or phone number" aria-label="Find a customer" autocomplete="off"></div>
+      <div class="card card-flush">
+        <table>
+          <thead><tr><th>Customer</th><th>Phone</th><th>Bills</th><th>Spent (₹)</th><th>Last visit</th><th>Owes (₹)</th><th>Points</th></tr></thead>
+          <tbody id="rows">
+          <tr th:each="customer : ${customers}">
+            <td th:text="${customer.name()}">Name</td>
+            <td><a th:href="@{${counter.path + '/customers'}(phone=${customer.phone()})}" th:text="${customer.phone()}">Phone</a></td>
+            <td th:text="${customer.visits()}">0</td>
+            <td th:text="${customer.spent()}">0</td>
+            <td th:text="${customer.lastVisit() != null} ? ${#temporals.format(customer.lastVisit(), 'dd-MM-yyyy')} : '-'">-</td>
+            <td><strong th:if="${customer.owes().signum() != 0}" th:text="${customer.owes()}">0</strong></td>
+            <td th:text="${customer.points()}">0</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </th:block>
+
+    <form class="card" th:if="${isOwner}" th:action="@{${counter.path + '/customers/settings'}}" method="post">
+      <h2>Settings</h2>
+      <p class="hint">These apply to café and snacks. Leave the points boxes empty for no reward points.</p>
+      <label class="choice"><span>Allow pay later</span><input type="checkbox" name="payLater" value="true" th:checked="${setting.payLater}"></label>
+      <label class="choice"><span>Show Send on WhatsApp on bills</span><input type="checkbox" name="whatsapp" value="true" th:checked="${!setting.whatsappOff}"></label>
+      <div class="filters">
+        <div><label for="rupeesPerPoint">Rupees spent for 1 point</label><input type="number" id="rupeesPerPoint" name="rupeesPerPoint" min="1" step="1" th:value="${setting.rupeesPerPoint}"></div>
+        <div><label for="pointValue">What 1 point is worth (₹)</label><input type="number" id="pointValue" name="pointValue" min="0.01" step="0.01" th:value="${setting.pointValue}"></div>
+      </div>
+      <div class="actions"><button type="submit" class="btn">Save settings</button></div>
+    </form>
+  </th:block>
+
+  <th:block th:if="${one != null}">
+    <p><a th:href="@{${counter.path + '/customers'}}">&larr; All customers</a></p>
+    <p class="subtitle" th:text="|${one.name()} ${one.phone()}|">Customer</p>
+    <div class="seats figures">
+      <div class="seat"><span>Spent</span><strong th:text="|₹${one.spent()}|">₹0</strong><small th:text="|${one.visits()} bills|">0 bills</small></div>
+      <div class="seat"><span>Owes</span><strong th:text="|₹${one.owes()}|">₹0</strong></div>
+      <div class="seat"><span>Reward points</span><strong th:text="${one.points()}">0</strong></div>
+    </div>
+
+    <div class="card" th:if="${one.owes().signum() > 0}">
+      <h2>Receive a payment</h2>
+      <form class="filters" th:action="@{${counter.path + '/customers/collect'}}" method="post" onsubmit="this.querySelector('button').disabled = true">
+        <input type="hidden" name="phone" th:value="${one.phone()}">
+        <div><label for="amount">Amount (₹)</label><input type="number" id="amount" name="amount" min="0.01" step="0.01" th:max="${one.owes()}" required></div>
+        <div><label for="way">Received by</label><select id="way" name="way"><option th:each="way : ${ways}" th:text="${way}">Cash</option></select></div>
+        <button type="submit" class="btn">Save</button>
+      </form>
+    </div>
+
+    <div class="card card-flush" th:unless="${payments.isEmpty()}">
+      <table>
+        <thead><tr><th>Payment received</th><th>By</th><th>Amount (₹)</th><th></th></tr></thead>
+        <tbody>
+        <tr th:each="payment : ${payments}">
+          <td th:text="${#temporals.format(payment.paidOn, 'dd-MM-yyyy')}">Date</td>
+          <td th:text="${payment.way}">Cash</td>
+          <td><s th:if="${payment.cancelled}" th:text="${payment.amount}">0</s><span th:unless="${payment.cancelled}" th:text="${payment.amount}">0</span></td>
+          <td>
+            <span th:if="${payment.cancelled}">Cancelled</span>
+            <form th:if="${!payment.cancelled and payment.counter == counter.name()}" style="margin: 0;" method="post"
+                  th:action="@{${counter.path + '/customers/payments/' + payment.id + '/cancel'}}">
+              <input type="hidden" name="phone" th:value="${one.phone()}">
+              <button type="submit" class="btn btn-secondary">Cancel</button>
+            </form>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card card-flush" th:unless="${visits.isEmpty()}">
+      <table>
+        <thead><tr><th>Date</th><th>Where</th><th>Bill No.</th><th>Total (₹)</th><th>Status</th></tr></thead>
+        <tbody>
+        <tr th:each="visit : ${visits}">
+          <td th:text="${#temporals.format(visit.bill().paidAt, 'dd-MM-yyyy HH:mm')}">Date</td>
+          <td th:text="${@brand.section(visit.counter().name() == 'CAFE' ? 'Café' : 'Snacks')}">Café</td>
+          <td th:text="${visit.bill().billNo}">1</td>
+          <td th:text="${visit.bill().total}">0</td>
+          <td th:text="${!visit.bill().paid} ? 'Cancelled' : ${visit.bill().payment}">Cash</td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </th:block>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<script>
+  document.getElementById('find')?.addEventListener('input', event => {
+    const words = event.target.value.trim().toLowerCase();
+    [...document.getElementById('rows').rows].forEach(row => row.hidden = !row.textContent.toLowerCase().includes(words));
+  });
+</script>
+</body>
+</html>

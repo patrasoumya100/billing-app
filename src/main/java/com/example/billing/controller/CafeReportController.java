@@ -65,7 +65,7 @@ public class CafeReportController {
                 CafeBill bill = billService.bill(id);
                 return Confirmation.ask(model, request, "Cancel this bill?", List.of(
                         bill.getTableName() + (bill.getBillNo() != null ? ", Bill No. " + bill.getBillNo() : ""),
-                        "Total ₹" + bill.getTotal() + (bill.isPaid() ? ", paid by " + bill.getPayment() : ", not paid")), "Yes, cancel the bill", back);
+                        "Total ₹" + bill.getTotal() + (bill.isPaid() ? ", paid by " + bill.getPaymentSummary() : ", not paid")), "Yes, cancel the bill", back);
             }
             billService.cancel(id);
             redirect.addFlashAttribute("message", "Bill cancelled.");
@@ -158,7 +158,7 @@ public class CafeReportController {
         }
         return ExcelDownload.of("cafe_bills_" + from + "_to_" + to,
                 exportService.cafeBills(reportService.billsBetween(from, to).stream()
-                        .filter(bill -> BillStatus.matches(status, bill.isPaid(), bill.isCancelled(), bill.getPayment()))
+                        .filter(bill -> BillStatus.matches(status, bill.isPaid(), bill.isCancelled(), bill.getPaymentWays()))
                         .toList()));
     }
 

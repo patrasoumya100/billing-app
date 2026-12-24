@@ -32,8 +32,8 @@
   <form th:action="@{/cafe/menu/save}" method="post">
     <div class="card card-flush">
       <table class="menu">
-        <thead><tr><th>Item</th><th>Category</th><th>Price (₹)</th><th>GST %</th><th>On sale</th>
-          <th:block th:if="${stock}"><th>Count stock</th><th>In stock</th><th>Received</th><th>Wasted</th><th>
+        <thead><tr><th>Item</th><th>Category</th><th>Price (₹)</th><th>GST %</th><th>On sale</th><th>Options</th>
+          <th:block th:if="${stock}"><th>Count stock</th><th>In stock</th><th>Alert at</th><th>Received</th><th>Wasted</th><th>
             <select id="status" aria-label="Show status">
               <option value="">Status: All</option>
               <option>Out of stock</option><option>Low</option><option>OK</option><option>Not counted</option><option>Check</option>
@@ -49,17 +49,22 @@
           <td><input type="number" step="0.01" min="0" aria-label="Price" required th:name="items[__${row.index}__].price" th:value="${item.price}"></td>
           <td><input type="number" step="0.01" min="0" max="100" aria-label="GST percent" required th:name="items[__${row.index}__].gstRate" th:value="${item.gstRate}"></td>
           <td><input type="checkbox" aria-label="On sale" style="width: auto;" value="true" th:name="items[__${row.index}__].available" th:checked="${item.available}"></td>
+          <td><details><summary th:text="${item.variations != null or item.addOns != null} ? 'Edit' : 'Add'">Add</summary>
+            <label>Variations<input type="text" maxlength="300" placeholder="Half:60, Full:100" th:name="items[__${row.index}__].variations" th:value="${item.variations}"></label>
+            <label>Add-ons<input type="text" maxlength="300" placeholder="Extra cheese:20" th:name="items[__${row.index}__].addOns" th:value="${item.addOns}"></label>
+          </details></td>
           <th:block th:if="${stock}">
             <td><input type="checkbox" value="true" th:name="items[__${row.index}__].counted" th:checked="${item.counted}" th:aria-label="|Count stock of ${item.name}|"></td>
             <td><strong th:text="${item.trackStock} ? ${item.stockQuantity} : '–'">0</strong></td>
+            <td><input type="number" min="0" step="1" placeholder="5" th:name="items[__${row.index}__].lowAt" th:value="${item.lowAt}" th:aria-label="|Alert at, ${item.name}|"></td>
             <td><input type="number" min="0" step="1" th:name="items[__${row.index}__].received" th:value="${item.received}" th:aria-label="|Received ${item.name}|"></td>
             <td><input type="number" min="0" step="1" th:name="items[__${row.index}__].wasted" th:value="${item.wasted}" th:aria-label="|Wasted ${item.name}|"></td>
             <td>
               <span class="hint" th:if="${!item.trackStock}">Not counted</span>
               <span class="error" th:if="${item.trackStock and item.stockQuantity < 0}">Check: more sold than entered</span>
               <span class="error" th:if="${item.trackStock and item.stockQuantity == 0}">Out of stock</span>
-              <span class="unsent" th:if="${item.trackStock and item.stockQuantity > 0 and item.stockQuantity <= 5}">Low</span>
-              <span class="success" th:if="${item.trackStock and item.stockQuantity > 5}">OK</span>
+              <span class="unsent" th:if="${item.stockQuantity > 0 and item.low}">Low</span>
+              <span class="success" th:if="${item.trackStock and item.stockQuantity > 0 and !item.low}">OK</span>
             </td>
           </th:block>
           <td><button type="button" class="btn btn-secondary remove-row">Remove</button></td>
@@ -87,9 +92,14 @@
       <td><input type="number" step="0.01" min="0" name="items[__i__].price" aria-label="Price" required></td>
       <td><input type="number" step="0.01" min="0" max="100" name="items[__i__].gstRate" aria-label="GST percent" value="5" required></td>
       <td><input type="checkbox" name="items[__i__].available" value="true" aria-label="On sale" style="width: auto;" checked></td>
+      <td><details><summary>Add</summary>
+        <label>Variations<input type="text" name="items[__i__].variations" maxlength="300" placeholder="Half:60, Full:100"></label>
+        <label>Add-ons<input type="text" name="items[__i__].addOns" maxlength="300" placeholder="Extra cheese:20"></label>
+      </details></td>
       <th:block th:if="${allowed.contains('CAFE_STOCK')}">
         <td><input type="checkbox" name="items[__i__].counted" value="true" aria-label="Count stock"></td>
         <td>–</td>
+        <td><input type="number" min="0" step="1" name="items[__i__].lowAt" placeholder="5" aria-label="Alert at"></td>
         <td><input type="number" min="0" step="1" name="items[__i__].received" aria-label="Received"></td>
         <td><input type="number" min="0" step="1" name="items[__i__].wasted" aria-label="Wasted"></td>
         <td></td>

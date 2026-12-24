@@ -14,6 +14,7 @@
   <p class="subtitle">Tap a table to take or add to its order. Orange is waiting, red is waiting 20 minutes or more, green is served and not yet paid.</p>
   <p th:if="${message}" th:text="${message}" class="success"></p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
+  <p th:if="${!lowStock.isEmpty()}" class="unsent" th:text="|Low stock: ${#strings.listJoin(lowStock, ', ')}|">Low stock</p>
 
   <div class="seats">
     <a th:each="table : ${tables}" th:with="open=${byTable.get(table.id)}" th:href="@{/cafe/tables/{id}(id=${table.id})}"
@@ -27,10 +28,10 @@
   </div>
 
   <th:block th:if="${!takeaways.isEmpty()}">
-    <h2 class="section-title">Unpaid takeaways</h2>
+    <h2 class="section-title">Unpaid takeaways and split bills</h2>
     <div class="seats">
       <a th:each="bill : ${takeaways}" class="seat" th:classappend="${bill.served} ? 'served' : (${minutes.get(bill.id) >= 20} ? 'late' : 'busy')" th:href="@{/cafe/bill/{id}(id=${bill.id})}">
-        <strong>Takeaway</strong><span th:text="|₹${bill.total}|">₹0</span>
+        <strong th:text="${bill.tableName}">Takeaway</strong><span th:text="|₹${bill.total}|">₹0</span>
         <small th:text="${bill.served} ? 'Served' : |${minutes.get(bill.id)} min|">0 min</small>
       </a>
     </div>

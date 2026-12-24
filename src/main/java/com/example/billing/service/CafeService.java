@@ -1,5 +1,6 @@
 package com.example.billing.service;
 
+import com.example.billing.dto.MenuOption;
 import com.example.billing.model.CafeBill;
 import com.example.billing.model.CafeMenuItem;
 import com.example.billing.model.CafeSetting;
@@ -93,12 +94,18 @@ public class CafeService implements ApplicationRunner {
             if (item.getGstRate() == null || item.getGstRate().signum() < 0 || item.getGstRate().compareTo(HUNDRED) > 0) {
                 throw new InvalidCafeException("Enter a GST rate between 0 and 100 for " + item.getName() + ".");
             }
+            item.setVariations(options(item.getVariations(), item));
+            item.setAddOns(options(item.getAddOns(), item));
+            if (item.getLowAt() != null && (item.getLowAt() < 0 || item.getLowAt() > 100_000)) {
+                throw new InvalidCafeException("Enter a whole number to alert at for " + item.getName() + ".");
+            }
         }
         // the Menu screen does not show stock, so saving it must not wipe the count
         items.stream().filter(item -> item.getId() != null).forEach(item ->
                 menuRepository.findById(item.getId()).ifPresent(saved -> {
                     item.setTrackStock(saved.isTrackStock());
                     item.setStockQuantity(saved.getStockQuantity());
+                    item.setLowAt(saved.getLowAt());
                 }));
         menuRepository.deleteAllById(removedIds);
         menuRepository.saveAll(items);
@@ -108,8 +115,20 @@ public class CafeService implements ApplicationRunner {
     @Transactional
     public void saveMenuAndStock(List<CafeMenuItem> rows, List<Long> removedIds) {
         List<CafeMenuItem> added = rows.stream().filter(item -> item.getId() == null).toList();
+        // saveMenu keeps the saved alert levels, so what was typed is set afterwards
+        Map<CafeMenuItem, Integer> levels = new IdentityHashMap<>();
+        rows.forEach(row -> levels.put(row, row.getLowAt()));
         try {
             saveMenu(rows, removedIds);
+            for (CafeMenuItem row : rows) {
+                Integer level = levels.get(row);
+                if (row.getId() != null && !removedIds.contains(row.getId())) {
+                    if (level != null && (level < 0 || level > 100_000)) {
+                        throw new InvalidCafeException("Enter a whole number to alert at for " + row.getName() + ".");
+                    }
+                    menuRepository.findById(row.getId()).ifPresent(saved -> saved.setLowAt(level));
+                }
+            }
             List<Long> shown = new ArrayList<>();
             Set<Long> counted = new HashSet<>();
             Map<String, String> fields = new HashMap<>();
@@ -128,6 +147,19 @@ public class CafeService implements ApplicationRunner {
         } catch (InvalidCafeException e) {
             added.forEach(item -> item.setId(null)); // nothing was saved, so they are still new
             throw e;
+        }
+    }
+
+    private static String options(String typed, CafeMenuItem item) {
+        try {
+            String text = MenuOption.text(MenuOption.parse(typed));
+            if (text != null && text.length() > 300) {
+                throw new IllegalArgumentException("too long");
+            }
+            return text;
+        } catch (IllegalArgumentException e) {
+            throw new InvalidCafeException("Write the options of " + item.getName() + " as name:price, "
+                    + "such as Half:60, Full:100.");
         }
     }
 

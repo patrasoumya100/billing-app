@@ -21,6 +21,11 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> {
                     auth.requestMatchers(antMatcher("/"), antMatcher("/login"), antMatcher("/first-run"), antMatcher("/images/**"),
                             antMatcher("/css/**"), antMatcher("/error")).permitAll();
+                    // reopening a closed day is the owner's alone, so it comes before the screens
+                    auth.requestMatchers(antMatcher("/cafe/day-close/reopen"), antMatcher("/snacks/day-close/reopen"))
+                            .hasAuthority(OWNER);
+                    auth.requestMatchers(antMatcher("/cafe/customers/settings"), antMatcher("/snacks/customers/settings"))
+                            .hasAuthority(OWNER);
                     // the owner opens everything, a role only the screens ticked for it
                     for (Screen screen : Screen.values()) {
                         screen.getPaths().forEach(path -> {

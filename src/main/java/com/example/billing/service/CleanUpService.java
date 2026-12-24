@@ -71,7 +71,7 @@ public class CleanUpService {
         List<CafeBill> cafeBills = cafeCleanUpService.closedBills(start, end);
         records.put(CleanUpArea.CAFE_BILLS, cafeBills.size());
         records.put(CleanUpArea.CAFE_STOCK, cafeCleanUpService.stockEntries(start, end).size());
-        List<SnackBill> snackBills = snackBillService.billsBetween(start, end);
+        List<SnackBill> snackBills = snackBillService.closedBills(start, end);
         records.put(CleanUpArea.SNACK_BILLS, snackBills.size());
         records.put(CleanUpArea.SNACK_STOCK, snackItemService.entriesBetween(start, end).size());
         BigDecimal snackSales = snackBills.stream().filter(SnackBill::isPaid).map(SnackBill::getTotal)

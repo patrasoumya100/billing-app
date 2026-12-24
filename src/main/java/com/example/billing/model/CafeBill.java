@@ -10,7 +10,7 @@ import java.util.List;
 /** One visit: what a table (or a takeaway) has ordered, until it is paid. */
 @Entity
 @Table(name = "cafe_bill")
-public class CafeBill {
+public class CafeBill implements CustomerBill {
     public static final String OPEN = "OPEN";
     public static final String PAID = "PAID";
     public static final String CANCELLED = "CANCELLED"; // kept, so bill numbers have no gaps
@@ -23,6 +23,11 @@ public class CafeBill {
     // plain text, so new statuses and payment types need no database change
     private String status = OPEN;
     private String payment; // Cash, UPI, Card or an online partner
+    private String secondPayment; // UPI or Card, when only part was paid in cash
+    private BigDecimal secondAmount;
+    private Integer pointsEarned;
+    private Integer pointsUsed;
+    private BigDecimal pointsAmount; // what the used points take off
     private String customerName;
     private String customerPhone;
     private BigDecimal discountValue; // a percentage or rupees; null for no discount
@@ -52,7 +57,36 @@ public class CafeBill {
     public void setPartnerOrderNo(String partnerOrderNo) { this.partnerOrderNo = partnerOrderNo; }
     /** "Paid by Cash", or "Swiggy order 1234". */
     public String getPaymentText() {
-        return partnerOrderNo != null ? payment + " order " + partnerOrderNo : "Paid by " + payment;
+        return PAY_LATER.equals(payment) ? PAY_LATER
+                : partnerOrderNo != null ? payment + " order " + partnerOrderNo : "Paid by " + getPaymentSummary();
+    }
+
+    /** What was paid by each way: one, or cash and another. Empty when not paid. */
+    public java.util.Map<String, BigDecimal> getPaidBy() {
+        java.util.Map<String, BigDecimal> paid = new java.util.LinkedHashMap<>();
+        if (payment != null && secondPayment != null) {
+            paid.put(payment, getTotal().subtract(secondAmount));
+            paid.put(secondPayment, secondAmount);
+        } else if (payment != null) {
+            paid.put(payment, getTotal());
+        }
+        return paid;
+    }
+
+    /** "Cash", or "Cash ₹60.00 and UPI ₹40.00". */
+    public String getPaymentSummary() {
+        return secondPayment == null ? payment : getPaidBy().entrySet().stream()
+                .map(way -> way.getKey() + " ₹" + way.getValue().setScale(2, java.math.RoundingMode.HALF_UP))
+                .collect(java.util.stream.Collectors.joining(" and "));
+    }
+
+    /** The ways of paying, for the Status filter. */
+    public String getPaymentWays() { return String.join("|", getPaidBy().keySet()); }
+
+    public BigDecimal getSecondAmount() { return secondAmount; }
+    public void setSecondPayment(String way, BigDecimal amount) {
+        this.secondPayment = way;
+        this.secondAmount = amount;
     }
     public void setPayment(String payment) { this.payment = payment; }
     public String getCustomerName() { return customerName; }
@@ -103,6 +137,14 @@ public class CafeBill {
         }
     }
 
+    /** Takes over the wait of an order joined to this one. */
+    public void join(CafeBill other) {
+        if (!other.isServed() && (isServed() || other.getWaitingFrom().isBefore(getWaitingFrom()))) {
+            served = false;
+            waitingSince = other.getWaitingFrom();
+        }
+    }
+
     public LocalDateTime getWaitingFrom() { return waitingSince != null ? waitingSince : openedAt; }
 
     public int getUnsent() {
@@ -139,14 +181,25 @@ public class CafeBill {
         return discountValue != null && discountPercent ? discountValue.stripTrailingZeros().toPlainString() + "%" : null;
     }
 
+    public int getPointsEarned() { return pointsEarned != null ? pointsEarned : 0; }
+    public void setPointsEarned(int points) { this.pointsEarned = points; }
+    public int getPointsUsed() { return pointsUsed != null ? pointsUsed : 0; }
+    public void usePoints(int points, BigDecimal amount) {
+        this.pointsUsed = points;
+        this.pointsAmount = amount;
+    }
+    /** What the used points take off in rupees. */
+    public BigDecimal getPointsAmount() { return pointsAmount != null ? pointsAmount : BigDecimal.ZERO; }
+
     /** What would be paid if the items came to this, keeping the bill's discount. */
     public BigDecimal totalFor(BigDecimal subtotal) {
-        return discountValue == null ? subtotal
+        BigDecimal left = discountValue == null ? subtotal
                 : subtotal.subtract(new com.example.billing.dto.Discount(discountValue, discountPercent).on(subtotal));
+        return left.subtract(getPointsAmount().min(left));
     }
 
     /** What the customer pays. */
     public BigDecimal getTotal() {
-        return getSubtotal().subtract(getDiscount());
+        return totalFor(getSubtotal());
     }
 }

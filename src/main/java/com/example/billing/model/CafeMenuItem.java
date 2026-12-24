@@ -22,6 +22,21 @@ public class CafeMenuItem {
     private Boolean trackStock;
     private Integer stockQuantity;
 
+    private Integer lowAt; // alert when this many or fewer are left; null for 5
+    @Column(length = 300)
+    private String variations; // "Half:60, Full:100", the price of each
+    @Column(length = 300)
+    private String addOns; // "Extra cheese:20", added to the price
+
+    public Integer getLowAt() { return lowAt; }
+    public void setLowAt(Integer lowAt) { this.lowAt = lowAt; }
+    public int getLowLevel() { return lowAt != null ? lowAt : 5; }
+    public boolean isLow() { return isTrackStock() && getStockQuantity() <= getLowLevel(); }
+    public String getVariations() { return variations; }
+    public void setVariations(String variations) { this.variations = variations; }
+    public String getAddOns() { return addOns; }
+    public void setAddOns(String addOns) { this.addOns = addOns; }
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getName() { return name; }
@@ -62,7 +77,7 @@ public class CafeMenuItem {
         if (getStockQuantity() == 0) {
             return "Out of stock";
         }
-        return getStockQuantity() <= 5 ? "Low" : "OK";
+        return isLow() ? "Low" : "OK";
     }
 
     public boolean isAvailable() { return available; }
