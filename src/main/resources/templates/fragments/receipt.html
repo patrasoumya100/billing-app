@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!-- the printed bill of café and snacks; needs setting, bill and taxes. The paper size is in receipt.css -->
+<th:block th:fragment="bill(shop, table, when)">
+  <style>
+    .receipt { max-width: 340px; margin: 0 auto; font-family: Arial, Helvetica, sans-serif; font-size: 12px; }
+    .receipt p { margin: 4px 0; }
+    .receipt .head { text-align: center; }
+    .receipt .shop { font-size: 16px; }
+    .receipt .rule { border-top: 1px solid #000; margin: 6px 0; padding-top: 4px; }
+    .receipt .meta { display: flex; justify-content: space-between; gap: 8px; }
+    .receipt table { width: 100%; }
+    .receipt th, .receipt td { padding: 2px; border: 0; text-align: right; vertical-align: top; }
+    .receipt th:nth-child(-n+2), .receipt td:nth-child(-n+2) { text-align: left; }
+    .receipt .lines thead th { border-bottom: 1px solid #000; }
+    .receipt .gst th:nth-child(2), .receipt .gst td:nth-child(2) { text-align: right; }
+    .receipt .totals { text-align: right; }
+    .receipt .thanks { text-align: center; font-family: "Snell Roundhand", "Segoe Script", cursive; font-size: 15px; }
+  </style>
+
+  <div class="head">
+    <strong th:text="${bill.cancelled} ? '*** CANCELLED ***' : ''"></strong>
+    <p><strong th:text="${setting.billOfSupply} ? 'BILL OF SUPPLY' : (${#strings.isEmpty(setting.gstin)} ? 'BILL' : 'TAX INVOICE')">BILL</strong></p>
+    <strong class="shop" th:text="${shop}">Shop</strong><br/>
+    <th:block th:unless="${#strings.isEmpty(setting.address)}"><span th:text="${setting.address}">Address</span><br/></th:block>
+    <th:block th:unless="${#strings.isEmpty(setting.phone)}"><span th:text="|Phone: ${setting.phone}|">Phone</span><br/></th:block>
+    <th:block th:unless="${#strings.isEmpty(setting.gstin)}"><span th:text="|GST NO: ${setting.gstin}|">GST NO</span><br/></th:block>
+  </div>
+
+  <div class="rule meta">
+    <div>
+      <div th:text="|Customer: ${bill.customerName ?: ''}|">Customer:</div>
+      <div th:text="|Mobile: ${bill.customerPhone ?: ''}|">Mobile:</div>
+      <div th:if="${table != null}" th:text="|Table: ${table}|">Table:</div>
+    </div>
+    <div>
+      <div th:text="|Bill No: ${bill.billNo ?: ''}|">Bill No:</div>
+      <div th:text="|Date: ${#temporals.format(when, 'dd/MM/yyyy')}|">Date:</div>
+      <div th:text="|Time: ${#temporals.format(when, 'HH:mm')}|">Time:</div>
+    </div>
+  </div>
+
+  <div class="rule">
+    <table class="lines">
+      <thead><tr><th>S.</th><th>Description</th><th>Qty</th><th>Rate</th><th>Amt</th></tr></thead>
+      <tbody>
+      <tr th:each="line, row : ${bill.items}">
+        <td th:text="${row.count}">1</td><td th:text="${line.name}">Item</td><td th:text="${line.quantityText}">1</td>
+        <td th:text="${line.rateText}">0.00</td><td th:text="${#numbers.formatDecimal(line.amount, 1, 2)}">0.00</td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="rule meta">
+    <div th:text="|Item Qty: ${bill.itemCount}|">Item Qty:</div>
+    <div class="totals">
+      <div><strong>SUB TOTAL:</strong> <span th:text="${#numbers.formatDecimal(bill.subtotal, 1, 2)}">0.00</span></div>
+      <div th:if="${bill.discount.signum() > 0}">
+        <strong th:text="${bill.discountRate != null} ? |Discount (${bill.discountRate}):| : 'Discount:'">Discount:</strong>
+        <span th:text="|-${#numbers.formatDecimal(bill.discount, 1, 2)}|">0.00</span></div>
+      <div class="shop"><strong>G.TOTAL:</strong> <strong th:text="${#numbers.formatDecimal(bill.total, 1, 2)}">0.00</strong></div>
+    </div>
+  </div>
+
+  <table class="gst" th:if="${!setting.billOfSupply and !#strings.isEmpty(setting.gstin) and !taxes.isEmpty()}">
+    <thead><tr><th>GST included</th><th>Taxable</th><th>CGST</th><th>SGST</th></tr></thead>
+    <tbody>
+    <tr th:each="tax : ${taxes}">
+      <td th:text="|${tax.halfRate().toPlainString()}% + ${tax.halfRate().toPlainString()}%|">2.5%</td>
+      <td th:text="${tax.taxable()}">0</td><td th:text="${tax.cgst()}">0</td><td th:text="${tax.sgst()}">0</td>
+    </tr>
+    </tbody>
+  </table>
+
+  <div class="rule"><span id="amountInWords" th:attr="data-amount=${bill.total}"></span></div>
+  <div class="rule">
+    <strong>Terms &amp; Conditions:</strong>
+    <p>1. Goods once sold will not be taken back or exchanged.</p>
+    <p th:if="${bill.paid and bill.partnerOrderNo == null}" th:text="|Paid: ${bill.payment}|">Paid:</p>
+    <p th:if="${bill.paid and bill.partnerOrderNo != null}" th:text="${bill.paymentText}">Swiggy order</p>
+  </div>
+  <div class="meta" style="margin-top: 14px;">
+    <span>E &amp; O.E</span><span th:text="|For &quot;${shop}&quot;|">For</span>
+  </div>
+  <p class="thanks">!!! Thanks !!! Visit Again !!!</p>
+</th:block>
+</body>
+</html>

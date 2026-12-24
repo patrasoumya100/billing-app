@@ -1,5 +1,7 @@
 package com.example.billing.service;
 
+import com.example.billing.dto.BillCustomer;
+import com.example.billing.dto.Discount;
 import com.example.billing.dto.CafeTax;
 import com.example.billing.model.*;
 import com.example.billing.repository.*;
@@ -79,6 +81,7 @@ public class CafeBillService {
             bill.getItems().add(line);
         }
         line.setQuantity(line.getQuantity() + 1);
+        bill.ordered(LocalDateTime.now());
         if (stockService.take(item.getId())) {
             line.setStockTaken(line.getStockTaken() + 1);
         }
@@ -114,6 +117,9 @@ public class CafeBillService {
             line.setSentQuantity(quantity);
             line.setLastSlip(Math.min(line.getLastSlip(), quantity));
         }
+        if (by > 0) {
+            bill.ordered(LocalDateTime.now());
+        }
         if (quantity > 0) {
             line.setQuantity(quantity);
         } else if (bill.getItems().size() > 1) {
@@ -122,6 +128,13 @@ public class CafeBillService {
             billRepository.delete(bill);
             return null;
         }
+        return bill;
+    }
+
+    /** Everything ordered has reached the table. */
+    public CafeBill serve(Long billId) {
+        CafeBill bill = openBill(billId);
+        bill.serve();
         return bill;
     }
 
@@ -153,12 +166,43 @@ public class CafeBillService {
     }
 
     public CafeBill pay(Long billId, String payment) {
-        if (!PAYMENTS.contains(payment)) {
+        return pay(billId, payment, null);
+    }
+
+    /** {@code orderNo} is the partner's number, for an online order only. */
+    public CafeBill pay(Long billId, String payment, String orderNo) {
+        return pay(billId, payment, orderNo, BillCustomer.NONE);
+    }
+
+    public CafeBill pay(Long billId, String payment, String orderNo, BillCustomer customer) {
+        return pay(billId, payment, orderNo, customer, Discount.NONE);
+    }
+
+    public CafeBill pay(Long billId, String payment, String orderNo, BillCustomer customer, Discount discount) {
+        if (!customer.phoneIsValid()) {
+            throw new InvalidCafeException("Enter a 10 digit phone number, or leave it empty.");
+        }
+        boolean online = settingRepository.findById(CafeSetting.ID).orElseGet(CafeSetting::new).getAllPartners().contains(payment);
+        if (!online && !PAYMENTS.contains(payment)) {
             throw new InvalidCafeException("Choose Cash, UPI or Card.");
         }
+        String number = orderNo == null ? "" : orderNo.trim();
+        if (online && (number.isEmpty() || number.length() > 40)) {
+            throw new InvalidCafeException("Enter the " + payment + " order number.");
+        }
+        // one online order is billed once
+        if (online && billRepository.existsByPaymentAndPartnerOrderNoAndStatus(payment, number, CafeBill.PAID)) {
+            throw new InvalidCafeException(payment + " order " + number + " is already billed.");
+        }
         CafeBill bill = openBill(billId);
+        if (!discount.fits(bill.getSubtotal())) {
+            throw new InvalidCafeException("The discount cannot be more than the bill.");
+        }
+        bill.setDiscount(discount);
         number(bill);
+        bill.setPartnerOrderNo(online ? number : null);
         bill.setPayment(payment);
+        bill.setCustomer(customer);
         bill.setStatus(CafeBill.PAID);
         bill.setPaidAt(LocalDateTime.now());
         return bill;
@@ -236,6 +280,11 @@ public class CafeBillService {
     public List<CafeTax> taxes(CafeBill bill) {
         Map<BigDecimal, BigDecimal> amounts = new TreeMap<>();
         bill.getItems().forEach(item -> amounts.merge(item.getGstRate(), item.getAmount(), BigDecimal::add));
+        // GST is on what was charged: a discount is shared over the rates by value
+        BigDecimal subtotal = bill.getSubtotal(), total = bill.getTotal();
+        if (total.compareTo(subtotal) != 0) {
+            amounts.replaceAll((rate, amount) -> amount.multiply(total).divide(subtotal, 6, java.math.RoundingMode.HALF_UP));
+        }
         return CafeTax.inside(amounts);
     }
 

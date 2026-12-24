@@ -31,6 +31,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -92,16 +93,23 @@ class CafeTest {
         assertEquals("UPI", bill.getPayment());
         assertEquals(1L, bill.getBillNo());
         mvc.perform(get("/cafe/bill/" + bill.getId() + "/receipt"))
-                .andExpect(content().string(containsString("Sl.No: <span>1</span>")))
+                .andExpect(content().string(containsString("Bill No: 1<")))
                 .andExpect(content().string(not(containsString("CGST")))); // no GSTIN yet
         mvc.perform(get("/cafe/bill/" + bill.getId() + "/receipt"))
                 .andExpect(content().string(containsString("SHOP BILLING CAFÉ"))); // until a name is given
-        cafeService.saveSetting("Campus Brew", "21ABCDE1234F1Z5", "", "");
+        cafeService.saveSetting("Campus Brew", "21ABCDE1234F1Z5", "", "", false);
         mvc.perform(get("/cafe/bill/" + bill.getId() + "/receipt"))
                 .andExpect(content().string(containsString(">Campus Brew</strong>")));
         mvc.perform(get("/cafe/bill/" + bill.getId() + "/receipt"))
-                .andExpect(content().string(containsString("Tax Invoice")))
+                .andExpect(content().string(containsString("TAX INVOICE")))
                 .andExpect(content().string(containsString("CGST")));
+        // chosen in Setup: a Bill of Supply shows no GST lines
+        mvc.perform(post("/cafe/setup/details").param("companyName", "Campus Brew").param("gstin", "21ABCDE1234F1Z5")
+                .param("address", "").param("phone", "").param("billOfSupply", "true"));
+        mvc.perform(get("/cafe/bill/" + bill.getId() + "/receipt"))
+                .andExpect(content().string(containsString("BILL OF SUPPLY")))
+                .andExpect(content().string(containsString("G.TOTAL")))
+                .andExpect(content().string(not(containsString("CGST"))));
 
         assertEquals(0, billService.openBills().size());
         // a paid bill cannot be changed
@@ -271,7 +279,7 @@ class CafeTest {
         assertEquals(2, next.total().closing());
         assertEquals(0, next.days().size());
         mvc.perform(get("/cafe/stock/report")).andExpect(content().string(containsString("Day by day")));
-        mvc.perform(get("/cafe/stock")).andExpect(content().string(containsString("name=\"received|" + cake + "\"")));
+        mvc.perform(get("/cafe/menu")).andExpect(content().string(containsString("name=\"items[0].received\"")));
     }
 
     @Test
@@ -395,6 +403,152 @@ class CafeTest {
 
     @Test
     @WithMockUser(roles = "OWNER")
+    void anOnlineOrderKeepsThePartnersNumber() throws Exception {
+        Long cake = menuItem("Cake", "118", "18");
+        Long table = tableRepository.findAll().get(0).getId();
+        mvc.perform(post("/cafe/tables/add").param("tableId", "" + table).param("itemId", "" + cake));
+        CafeBill bill = billService.openBillAt(table).orElseThrow();
+        mvc.perform(get("/cafe/bill/" + bill.getId())).andExpect(content().string(containsString("data-partner=\"Zomato\"")));
+
+        // without the number it stays open
+        mvc.perform(post("/cafe/bill/" + bill.getId() + "/pay").param("payment", "Zomato"));
+        assertEquals(1, billService.openBills().size());
+        mvc.perform(post("/cafe/bill/" + bill.getId() + "/pay").param("payment", "Zomato").param("orderNo", "ZM55"));
+        assertEquals("Zomato order ZM55", billService.bill(bill.getId()).getPaymentText());
+        for (String page : new String[]{"/cafe/bill/" + bill.getId() + "/receipt", "/cafe/bills"}) {
+            mvc.perform(get(page)).andExpect(content().string(containsString("Zomato order ZM55")));
+        }
+        mvc.perform(get("/cafe/sales")).andExpect(content().string(containsString("to be received")));
+
+        mvc.perform(post("/cafe/setup/partners"));
+        mvc.perform(post("/cafe/tables/add").param("tableId", "" + table).param("itemId", "" + cake));
+        Long next = billService.openBillAt(table).orElseThrow().getId();
+        mvc.perform(get("/cafe/bill/" + next)).andExpect(content().string(not(containsString("data-partner"))));
+        mvc.perform(post("/cafe/setup/partners").param("partner", "Swiggy").param("partner", "Zomato"));
+
+        // the shop's own partner works like the built-in ones
+        mvc.perform(post("/cafe/setup/partners/add").param("name", " Magic  pin "));
+        mvc.perform(post("/cafe/setup/partners/add").param("name", "cash"))
+                .andExpect(flash().attribute("error", "cash is already there."));
+        mvc.perform(get("/cafe/setup")).andExpect(content().string(containsString("value=\"Magic pin\"")));
+        mvc.perform(get("/cafe/bill/" + next)).andExpect(content().string(containsString("data-partner=\"Magic pin\"")));
+        mvc.perform(post("/cafe/bill/" + next + "/pay").param("payment", "Magic pin").param("orderNo", "MP1"));
+        mvc.perform(post("/cafe/setup/partners")); // unticked: the old bill keeps its name and number
+        assertEquals("Magic pin order MP1", billService.bill(next).getPaymentText());
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER")
+    void aBillKeepsTheCustomersNameAndPhone() throws Exception {
+        Long tea = menuItem("Tea", "20", "5");
+        CafeBill bill = billService.add(null, null, tea);
+        String pay = "/cafe/bill/" + bill.getId() + "/pay";
+        mvc.perform(post(pay).param("payment", "Cash").param("customerPhone", "12345"))
+                .andExpect(redirectedUrl("/cafe/bill/" + bill.getId()));
+        assertEquals(1, billService.openBills().size());
+        mvc.perform(post(pay).param("payment", "Cash").param("customerName", " Asha ").param("customerPhone", "+91 98765-43210"));
+        assertEquals("Asha, 9876543210", billService.bill(bill.getId()).getCustomerText());
+        mvc.perform(get("/cafe/bill/" + bill.getId() + "/receipt"))
+                .andExpect(content().string(containsString("Customer: Asha<")))
+                .andExpect(content().string(containsString("Mobile: 9876543210<")));
+        // the number brings the name while billing
+        mvc.perform(get("/cafe/bill/customer").param("phone", "98765 43210"))
+                .andExpect(content().string("{\"name\":\"Asha\"}"));
+        mvc.perform(get("/snacks/billing/customer").param("phone", "9876543210"))
+                .andExpect(content().string("{\"name\":\"Asha\"}"));
+        mvc.perform(get("/cafe/bill/customer").param("phone", "9000000000"))
+                .andExpect(content().string("{\"name\":\"\"}"));
+
+        // a second visit without the name still counts for the same customer
+        CafeBill again = billService.add(null, null, tea);
+        billService.pay(again.getId(), "Cash", null, new com.example.billing.dto.BillCustomer("", "9876543210"));
+        var buyer = reportService.trends(LocalDate.now(), LocalDate.now()).buyers().get(0);
+        assertEquals("Asha", buyer.name());
+        assertEquals(2, buyer.visits());
+        mvc.perform(get("/cafe/sales/trends")).andExpect(content().string(containsString("9876543210")));
+        mvc.perform(get("/cafe/bills")).andExpect(content().string(containsString(">Asha</td>")))
+                .andExpect(content().string(containsString(">9876543210</td>")));
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER")
+    void aDiscountLowersWhatIsPaidAndTheGstInIt() throws Exception {
+        Long cake = menuItem("Cake", "100", "5");
+        CafeBill bill = billService.add(null, null, cake);
+        billService.add(bill.getId(), null, cake);
+        String pay = "/cafe/bill/" + bill.getId() + "/pay";
+        mvc.perform(post(pay).param("payment", "Cash").param("discountValue", "500").param("discountType", "rupees"))
+                .andExpect(flash().attribute("error", "The discount cannot be more than the bill."));
+        mvc.perform(post(pay).param("payment", "Cash").param("discountValue", "10").param("discountType", "percent"));
+        CafeBill paid = billService.bill(bill.getId());
+        assertEquals(0, new BigDecimal("180").compareTo(paid.getTotal()));
+        var tax = billService.taxes(paid).get(0);
+        assertEquals(0, new BigDecimal("180").compareTo(tax.taxable().add(tax.cgst()).add(tax.sgst())));
+        var sales = reportService.sales(LocalDate.now(), LocalDate.now());
+        assertEquals(0, new BigDecimal("180").compareTo(sales.total()));
+        assertEquals(0, new BigDecimal("20").compareTo(sales.discounts()));
+        mvc.perform(get("/cafe/bill/" + bill.getId() + "/receipt")).andExpect(content().string(containsString("Discount (10%):")));
+        mvc.perform(get("/cafe/bills")).andExpect(content().string(containsString("20.00 off")));
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER")
+    void aTableTurnsRedWhenLateAndGreenWhenServed() throws Exception {
+        Long tea = menuItem("Tea", "20", "5");
+        Long table = tableRepository.findAll().get(0).getId();
+        CafeBill bill = billService.add(null, table, tea);
+        mvc.perform(get("/cafe/tables")).andExpect(content().string(containsString("seat busy")));
+        bill.setOpenedAt(java.time.LocalDateTime.now().minusMinutes(21));
+        mvc.perform(get("/cafe/tables")).andExpect(content().string(containsString("seat late")));
+        mvc.perform(post("/cafe/bill/" + bill.getId() + "/served")).andExpect(redirectedUrl("/cafe/tables"));
+        mvc.perform(get("/cafe/tables")).andExpect(content().string(containsString("seat served")));
+        // ordering more starts a new wait
+        billService.add(bill.getId(), null, tea);
+        mvc.perform(get("/cafe/tables")).andExpect(content().string(containsString("seat busy")));
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER")
+    void itemsAndStockAreSavedTogether() throws Exception {
+        // a new item can be given its opening stock at once
+        mvc.perform(post("/cafe/menu/save").param("items[0].name", "Kitkat").param("items[0].price", "50")
+                .param("items[0].gstRate", "5").param("items[0].received", "12"));
+        CafeMenuItem item = cafeService.menu().get(0);
+        assertTrue(item.isTrackStock());
+        assertEquals(12, item.getStockQuantity());
+
+        mvc.perform(get("/cafe/stock")).andExpect(redirectedUrl("/cafe/menu"));
+    }
+
+    // outside the test's own transaction, so that the rollback really happens
+    @Test
+    @WithMockUser(roles = "OWNER")
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void aWrongStockFigureSavesNothing() throws Exception {
+        Long id = menuItem("Ladoo", "50", "5");
+        try {
+            mvc.perform(post("/cafe/menu/save").param("items[0].id", "" + id).param("items[0].name", "Ladoo")
+                            .param("items[0].price", "60").param("items[0].gstRate", "5").param("items[0].wasted", "99")
+                            .param("items[1].name", "Barfi").param("items[1].price", "10").param("items[1].gstRate", "5"))
+                    .andExpect(content().string(containsString("There is not that much Ladoo to waste.")));
+            assertEquals(1, cafeService.menu().size());
+            assertEquals(0, new BigDecimal("50").compareTo(cafeService.menu().get(0).getPrice()));
+        } finally {
+            cafeService.saveMenu(java.util.List.of(), java.util.List.of(id));
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER")
+    void theCategoryBoxOffersTheShopsOwnCategories() throws Exception {
+        mvc.perform(post("/cafe/menu/save").param("items[0].name", "Kitkat").param("items[0].category", "Chocolate")
+                .param("items[0].price", "50").param("items[0].gstRate", "5"));
+        mvc.perform(get("/cafe/menu")).andExpect(content().string(containsString("<option value=\"Chocolate\">")))
+                .andExpect(content().string(containsString("<option value=\"Coffee\">")));
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER")
     void aPaidBillCanBeCorrected() throws Exception {
         Long cake = menuItem("Cake", "20", "0");
         Long coke = menuItem("Coke", "50", "0");
@@ -427,7 +581,7 @@ class CafeTest {
     void menuAndStockShareOneLinkWithoutWideningAccess() throws Exception {
         var both = user("b").authorities(new SimpleGrantedAuthority(Screen.CAFE_MENU.authority()),
                 new SimpleGrantedAuthority(Screen.CAFE_STOCK.authority()));
-        mvc.perform(get("/cafe/stock").with(both))
+        mvc.perform(get("/cafe/menu").with(both))
                 .andExpect(content().string(containsString("href=\"/cafe/menu\">Items &amp; Stock</a>")))
                 .andExpect(content().string(not(containsString("href=\"/cafe/stock\">Items &amp; Stock</a>"))));
         var stockOnly = user("s").authorities(new SimpleGrantedAuthority(Screen.CAFE_STOCK.authority()));
@@ -443,7 +597,7 @@ class CafeTest {
         Long cake = menuItem("Cake", "20", "0");
         menuItem("Pizza", "90", "5");
         cleanUpStock.save(List.of(cake), Set.of(cake), java.util.Map.of("received|" + cake, "3"));
-        mvc.perform(get("/cafe/stock")).andExpect(content().string(containsString("data-status=\"Low\"")));
+        mvc.perform(get("/cafe/menu")).andExpect(content().string(containsString("data-status=\"Low\"")));
 
         for (String status : new String[]{"", "Low"}) {
             byte[] file = mvc.perform(get("/cafe/stock/download").param("status", status))

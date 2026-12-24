@@ -11,7 +11,7 @@ public enum Screen {
     CUSTOMER_ORDERS("Orders", "/view-order", "/view-order", "/fetch-orders", "/edit-order/**", "/cancel-order/**"),
     CUSTOMER_SALES("Customer Sales", "/customer-sales", "/customer-sales", "/download-customer-sales"),
     ITEM_SALES("Item Sales", "/particular-sales", "/particular-sales", "/download-particular-sales"),
-    TRENDS("Trends", "/trends", "/trends", "/download-trends"),
+    TRENDS("Trending", "/trends", "/trends", "/download-trends"),
     FACTORY_SETUP("Setup", "/setup", "/setup", "/setup/**"),
     CUSTOMERS("Customers", "/customers", "/customers", "/customers/**"),
     OPENING_BALANCE("Balance Due", "/opening-balance", "/opening-balance", "/opening-balance/**"),
@@ -58,7 +58,7 @@ public enum Screen {
             case PRICE_LIST -> "items";
             case CUSTOMER_SALES -> "by customer";
             case ITEM_SALES -> "by item";
-            case CAFE_SALES -> "summary, trends";
+            case CAFE_SALES -> "summary, trending";
             default -> label.toLowerCase(java.util.Locale.ROOT);
         };
     }

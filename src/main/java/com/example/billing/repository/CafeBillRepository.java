@@ -19,4 +19,8 @@ public interface CafeBillRepository extends JpaRepository<CafeBill, Long> {
     List<CafeBill> findBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     Optional<CafeBill> findFirstByTableIdAndStatus(Long tableId, String status);
+
+    boolean existsByPaymentAndPartnerOrderNoAndStatus(String payment, String partnerOrderNo, String status);
+
+    java.util.Optional<CafeBill> findFirstByCustomerPhoneAndCustomerNameNotNullOrderByPaidAtDesc(String customerPhone);
 }

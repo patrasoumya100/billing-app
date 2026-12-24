@@ -3,6 +3,7 @@ package com.example.billing;
 import com.example.billing.dto.CleanUpArea;
 import com.example.billing.model.Screen;
 import com.example.billing.model.SnackBill;
+import com.example.billing.model.SaleUnit;
 import com.example.billing.model.SnackItem;
 import com.example.billing.service.CleanUpService;
 import com.example.billing.service.InvalidSnackException;
@@ -47,8 +48,94 @@ class SnackTest {
     @Autowired
     private CleanUpService cleanUpService;
 
+    @Test
+    void itemsAreGroupedByTheShopsOwnCategories() {
+        itemService.save(null, "", "Kaju katli", "20", "0", true, "5", "", "Sweets");
+        SnackItem second = itemService.save(null, "", "Rasgulla", "10", "0", true, "5", "", "  sweets ");
+        item("", "Chips", "20", "2");
+        assertEquals("Sweets", second.getCategory());
+        assertEquals(java.util.List.of("Sweets"), itemService.categories());
+        // correcting the spelling on one of its items renames the whole category
+        itemService.save(second.getId(), "", "Rasgulla", "10", "0", true, "", "", "SWEETS");
+        assertEquals(java.util.List.of("SWEETS"), itemService.categories());
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER")
+    void sweetsAreSoldByWeightAndMilkByVolume() throws Exception {
+        // 5 kg at 800 a kg
+        SnackItem katli = itemService.save(null, "", "Kaju katli", "800", "0", true, "5", "", "Sweets", SaleUnit.WEIGHT);
+        assertEquals(5000, katli.getStockQuantity());
+        assertEquals("5 kg", katli.getStockText());
+
+        var cart = new java.util.LinkedHashMap<Long, Integer>();
+        var charges = new java.util.HashMap<Long, BigDecimal>();
+        billService.addMeasured(cart, charges, katli.getId(), "250", null);
+        assertEquals(0, new BigDecimal("200").compareTo(billService.lines(cart, charges).get(0).amount()));
+        // 100 rupees more is 125 g, charged exactly 100
+        billService.addMeasured(cart, charges, katli.getId(), null, "100");
+        assertEquals(375, cart.get(katli.getId()));
+        SnackBill bill = billService.pay(cart, charges, "Cash");
+        assertEquals(0, new BigDecimal("300").compareTo(billService.bill(bill.getId()).getTotal()));
+        assertEquals("4.625 kg", itemService.item(katli.getId()).getStockText());
+        assertEquals("375 g Kaju katli", billService.bill(bill.getId()).getItems().get(0).getSummary());
+
+        // once it has stock, how it is sold stays
+        assertThrows(InvalidSnackException.class, () -> itemService.save(katli.getId(), "", "Kaju katli", "800", "0",
+                true, "", "", "Sweets", SaleUnit.PIECE));
+        assertThrows(InvalidSnackException.class, () -> billService.add(cart, katli.getId()));
+        assertThrows(InvalidSnackException.class,
+                () -> billService.addMeasured(new java.util.LinkedHashMap<>(), charges, katli.getId(), "9000", null));
+        mvc.perform(get("/snacks/billing")).andExpect(content().string(containsString("800/kg")));
+        mvc.perform(get("/snacks/items")).andExpect(content().string(containsString("4.625 kg")));
+        for (String page : new String[]{"/snacks/sales", "/snacks/sales/summary", "/snacks/sales/trends",
+                "/snacks/items/report", "/snacks/billing/receipt/" + bill.getId(),
+                "/snacks/sales/edit/" + bill.getId()}) {
+            mvc.perform(get(page)).andExpect(status().isOk()).andExpect(content().string(containsString("Kaju katli")));
+        }
+    }
+
+    @Test
+    void packetsAreCountedAndGramsAreWeighed() {
+        SnackItem chips = item("890900", "Chips", "20", "10");
+        // a count can be renamed even with stock
+        SnackItem packet = itemService.save(chips.getId(), "890900", "Chips", "20", "0", true, "", "", "", SaleUnit.PACKET);
+        assertEquals("10 packets", packet.getStockText());
+        assertEquals("₹20/packet", packet.getPriceText().replace(".00", ""));
+        var cart = new java.util.LinkedHashMap<Long, Integer>();
+        billService.add(cart, packet.getId());
+        billService.add(cart, packet.getId());
+        assertEquals("2 packets Chips", billService.pay(cart, "Cash").getItems().get(0).getSummary());
+
+        // priced and received in grams
+        SnackItem saffron = itemService.save(null, "", "Saffron", "300", "0", true, "20", "", "", SaleUnit.GRAM);
+        assertEquals("20 g", saffron.getStockText());
+        var weighed = new java.util.LinkedHashMap<Long, Integer>();
+        billService.addMeasured(weighed, new java.util.HashMap<>(), saffron.getId(), "2", null);
+        assertEquals(0, new BigDecimal("600").compareTo(billService.lines(weighed).get(0).amount()));
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER")
+    void onlineOrdersKeepThePartnersNumberAndAreBilledOnce() throws Exception {
+        SnackItem chips = item("890100", "Chips", "20", "5");
+        var cart = new java.util.LinkedHashMap<Long, Integer>();
+        billService.add(cart, chips.getId());
+        assertThrows(InvalidSnackException.class, () -> billService.pay(cart, java.util.Map.of(), "Swiggy", " "));
+        SnackBill bill = billService.pay(cart, java.util.Map.of(), "Swiggy", "SW-77");
+        assertEquals("Swiggy order SW-77", bill.getPaymentText());
+        assertThrows(InvalidSnackException.class, () -> billService.pay(cart, java.util.Map.of(), "Swiggy", "SW-77"));
+        for (String page : new String[]{"/snacks/sales", "/snacks/billing/receipt/" + bill.getId()}) {
+            mvc.perform(get(page)).andExpect(content().string(containsString("Swiggy order SW-77")));
+        }
+        mvc.perform(get("/snacks/sales/summary")).andExpect(content().string(containsString("to be received")));
+        // a partner the shop does not use has no button
+        itemService.savePartners(java.util.List.of("Zomato"));
+        assertEquals(java.util.List.of("Zomato"), itemService.setting().getPartners());
+    }
+
     private SnackItem item(String barcode, String name, String price, String received) {
-        return itemService.save(null, barcode, name, price, "18", true, received, "");
+        return itemService.save(null, barcode, name, price, "18", true, received, "", "");
     }
 
     @Test
@@ -98,7 +185,7 @@ class SnackTest {
         assertEquals(0, chips.getStockQuantity());
         mvc.perform(get("/snacks/billing/receipt/" + bill.getId()))
                 .andExpect(content().string(containsString("SHOP BILLING SNACKS")))
-                .andExpect(content().string(containsString("(UPI)")));
+                .andExpect(content().string(containsString("Paid: UPI")));
         // the bill is not taken twice
         mvc.perform(post("/snacks/billing/pay").session(session).param("payment", "UPI"))
                 .andExpect(flash().attribute("error", "Scan an item first."));
@@ -175,8 +262,8 @@ class SnackTest {
                 var sheet = book.getSheetAt(0);
                 assertEquals(status.isEmpty() ? 2 : 1, sheet.getLastRowNum());
                 var row = sheet.getRow(1);
-                assertEquals(status.isEmpty() ? "890100" : "890200", row.getCell(1).getStringCellValue());
-                assertEquals(status.isEmpty() ? "Low" : "Out of stock", row.getCell(5).getStringCellValue());
+                assertEquals(status.isEmpty() ? "890100" : "890200", row.getCell(2).getStringCellValue());
+                assertEquals(status.isEmpty() ? "Low" : "Out of stock", row.getCell(6).getStringCellValue());
             }
         }
     }

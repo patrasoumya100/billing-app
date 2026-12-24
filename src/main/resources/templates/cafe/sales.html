@@ -24,8 +24,9 @@
   <th:block th:if="${sales != null}">
     <div class="seats figures">
       <div class="seat"><span>Sales</span><strong th:text="|₹${sales.total()}|">₹0</strong><small th:text="|${sales.bills()} bills|">0 bills</small></div>
-      <div class="seat" th:each="way : ${sales.byPayment()}"><span th:text="${way.key}">Cash</span><strong th:text="|₹${way.value}|">₹0</strong></div>
+      <div class="seat" th:each="way : ${sales.byPayment()}"><span th:text="${way.key}">Cash</span><strong th:text="|₹${way.value}|">₹0</strong><small th:unless="${way.key == 'Cash' or way.key == 'UPI' or way.key == 'Card'}">to be received</small></div>
     </div>
+    <p th:if="${sales.discounts().signum() > 0}" th:text="|Discounts given: ₹${sales.discounts()}. Item amounts below are before discount.|">Discounts</p>
     <p th:if="${sales.cancelled() > 0}" th:text="|Cancelled bills: ${sales.cancelled()}|">Cancelled</p>
 
     <div class="card card-flush" th:unless="${sales.items().isEmpty()}">

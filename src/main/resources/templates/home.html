@@ -20,7 +20,7 @@
     <a th:if="${allowed.contains('NEW_ORDER')}" class="tile" th:href="@{/order-form}"><strong>Billing</strong><span>Create and print a bill</span></a>
     <a th:if="${allowed.contains('DAILY_ORDERS')}" class="tile" th:href="@{/daily-orders}"><strong>Daily Orders</strong><span>Enter the day's orders</span></a>
     <a th:if="${allowed.contains('DAILY_TOTALS')}" class="tile" th:href="@{/daily-totals}"><strong>Production Demand</strong><span>Quantity of each item due</span></a>
-    <a th:if="${allowed.contains('PRODUCTION')}" class="tile" th:href="@{/production}"><strong>Raw Material</strong><span>Daily production, recipes and stock</span></a>
+    <a th:if="${allowed.contains('PRODUCTION')}" class="tile" th:href="@{/production}"><strong>Raw Material</strong><span>Calculator, recipes and stock</span></a>
     <a th:if="${allowed.contains('CUSTOMER_ORDERS')}" class="tile" th:href="@{/view-order}"><strong>Orders</strong><span>Look up orders by customer and date</span></a>
     <a th:if="${allowed.contains('CUSTOMER_SALES') or allowed.contains('ITEM_SALES') or allowed.contains('TRENDS')}" class="tile" th:href="${allowed.contains('CUSTOMER_SALES')} ? @{/customer-sales} : (${allowed.contains('ITEM_SALES')} ? @{/particular-sales} : @{/trends})"><strong>Sales</strong><span>By customer, by item and trends</span></a>
     <a th:if="${allowed.contains('FACTORY_SETUP') or allowed.contains('CUSTOMERS') or allowed.contains('OPENING_BALANCE') or allowed.contains('PRICE_LIST')}" class="tile" th:href="${allowed.contains('FACTORY_SETUP')} ? @{/setup} : (${allowed.contains('CUSTOMERS')} ? @{/customers} : (${allowed.contains('OPENING_BALANCE')} ? @{/opening-balance} : @{/particulars}))"><strong>Setup</strong><span>Company details, customers and items</span></a>

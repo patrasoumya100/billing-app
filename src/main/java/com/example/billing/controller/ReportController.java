@@ -101,7 +101,7 @@ public class ReportController {
             @RequestParam(defaultValue = "overall") String view) {
         Trends trends = reportService.trends(month, YearMonth.now());
         if (!view.equals("customers") && !view.equals("items")) {
-            return excel("overall_trends.xlsx", excelService.overallTrends(trends));
+            return excel("overall_trending.xlsx", excelService.overallTrends(trends));
         }
         boolean customers = view.equals("customers");
         List<Series> series = customers ? trends.customerTrends() : trends.itemTrends();
@@ -114,10 +114,10 @@ public class ReportController {
                     .toList();
         }
         return customers
-                ? excel("customer_trends.xlsx", excelService.seriesTrends(
-                        "Customer Trends", "Customer (Rs)", trends.months(), series))
-                : excel("item_trends.xlsx", excelService.seriesTrends(
-                        "Item Trends", "Item (quantity)", trends.months(), series));
+                ? excel("customer_trending.xlsx", excelService.seriesTrends(
+                        "Customer Trending", "Customer (Rs)", trends.months(), series))
+                : excel("item_trending.xlsx", excelService.seriesTrends(
+                        "Item Trending", "Item (quantity)", trends.months(), series));
     }
 
     @GetMapping("/download-customer-sales")

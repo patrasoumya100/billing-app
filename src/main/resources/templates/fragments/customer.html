@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!-- optional name, phone and discount, sent with the form #payForm and with an online order -->
+<div class="customer" th:fragment="fields(key, subtotal, lookup)" th:data-lookup="${lookup}" th:data-key="${key}" th:data-subtotal="${subtotal}">
+  <div class="discount">
+    <input type="number" name="discountValue" form="payForm" min="0" step="0.01" placeholder="Discount (optional)" aria-label="Discount">
+    <select name="discountType" form="payForm" aria-label="Discount in"><option value="percent">%</option><option value="rupees">₹</option></select>
+  </div>
+  <div class="line total to-pay" hidden><span class="line-name">To pay <small></small></span><span class="line-amount"></span></div>
+  <input type="tel" name="customerPhone" form="payForm" maxlength="17" autocomplete="off" placeholder="Phone number (optional)" aria-label="Phone number"
+         pattern="(\+91[ \-]?)?[0-9]{5}[ \-]?[0-9]{5}" title="A 10 digit phone number">
+  <input type="text" name="customerName" form="payForm" maxlength="60" autocomplete="off" placeholder="Customer name (optional)" aria-label="Customer name">
+</div>
+<script th:fragment="script">
+  const customer = document.querySelector('.customer');
+  if (customer) {
+    // what was typed is still there after another item is added, which reloads the page
+    const key = customer.dataset.key;
+    const inputs = [...customer.querySelectorAll('input, select')];
+    const kept = JSON.parse(sessionStorage.getItem(key) || '{}');
+    inputs.forEach(input => {
+      input.value = kept[input.name] || (input.tagName === 'SELECT' ? 'percent' : '');
+      input.addEventListener('input', () => sessionStorage.setItem(key, JSON.stringify(Object.fromEntries(inputs.map(one => [one.name, one.value])))));
+      // Enter here must not take the payment
+      input.addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
+    });
+    // a known number brings its name; a name typed by hand is never written over
+    const phone = customer.querySelector('[name=customerPhone]');
+    const name = customer.querySelector('[name=customerName]');
+    let filled = '';
+    phone.addEventListener('input', async () => {
+      const number = phone.value.replace(/[ -]/g, '').replace(/^\+91(?=\d{10}$)/, '');
+      let found = '';
+      if (/^\d{10}$/.test(number)) {
+        const answer = await fetch(customer.dataset.lookup + '?phone=' + encodeURIComponent(number));
+        if (answer.ok) found = (await answer.json()).name;
+      }
+      if (name.value && name.value !== filled) return;
+      name.value = filled = found;
+      sessionStorage.setItem(key, JSON.stringify(Object.fromEntries(inputs.map(one => [one.name, one.value]))));
+    });
+
+    // what the customer pays once the discount is taken off
+    const value = customer.querySelector('[name=discountValue]');
+    const type = customer.querySelector('[name=discountType]');
+    const toPay = customer.querySelector('.to-pay');
+    const subtotal = Number(customer.dataset.subtotal);
+    const amountShown = document.querySelector('#confirm-payment .popup-amount');
+    function discount() {
+      value.max = type.value === 'percent' ? 100 : subtotal;
+      const typed = Math.max(0, Math.min(Number(value.value) || 0, Number(value.max)));
+      const off = type.value === 'percent' ? Math.round(subtotal * typed + Number.EPSILON) / 100 : typed;
+      const total = (subtotal - off).toFixed(2);
+      toPay.hidden = !off;
+      toPay.querySelector('small').textContent = '(₹' + off.toFixed(2) + ' off)';
+      toPay.querySelector('.line-amount').textContent = '₹' + total;
+      if (amountShown) amountShown.textContent = '₹' + total;
+    }
+    value.addEventListener('input', discount);
+    type.addEventListener('change', () => {
+      sessionStorage.setItem(key, JSON.stringify(Object.fromEntries(inputs.map(one => [one.name, one.value]))));
+      discount();
+    });
+    discount();
+    document.querySelector('#online form')?.addEventListener('submit', event => inputs.forEach(input => {
+      const copy = document.createElement('input');
+      copy.type = 'hidden';
+      copy.name = input.name;
+      copy.value = input.value;
+      event.target.appendChild(copy);
+    }));
+  }
+</script>
+</body>
+</html>

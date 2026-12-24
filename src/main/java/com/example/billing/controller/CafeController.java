@@ -1,5 +1,9 @@
 package com.example.billing.controller;
 
+import java.util.stream.Collectors;
+import java.util.Set;
+import java.util.Map;
+import com.example.billing.model.Screen;
 import com.example.billing.dto.CafeMenuForm;
 import com.example.billing.model.CafeMenuItem;
 import com.example.billing.model.CafeTable;
@@ -26,7 +30,10 @@ public class CafeController {
 
     @GetMapping("/menu")
     public String menu(Model model) {
-        model.addAttribute("items", cafeService.menu());
+        List<CafeMenuItem> items = cafeService.menu();
+        items.forEach(item -> item.setCounted(item.isTrackStock()));
+        model.addAttribute("items", items);
+        model.addAttribute("categories", cafeService.categories());
         return "cafe/menu";
     }
 
@@ -34,6 +41,7 @@ public class CafeController {
     public String saveMenu(@ModelAttribute CafeMenuForm form,
                            @RequestParam(required = false) List<Long> removedIds,
                            @RequestParam(defaultValue = "false") boolean confirmed,
+                           @ModelAttribute("allowed") Set<String> allowed,
                            HttpServletRequest request, Model model, RedirectAttributes redirect) {
         List<Long> removed = removedIds != null ? removedIds : List.of();
         if (!removed.isEmpty() && !confirmed) {
@@ -42,14 +50,28 @@ public class CafeController {
             return Confirmation.ask(model, request, "Remove from the menu?", names, "Yes, save", "/cafe/menu");
         }
         try {
-            cafeService.saveMenu(form.getItems(), removed);
+            // stock typed by someone who may not enter it is ignored
+            if (allowed.contains(Screen.CAFE_STOCK.name())) {
+                cafeService.saveMenuAndStock(form.getItems(), removed);
+            } else {
+                cafeService.saveMenu(form.getItems(), removed);
+            }
             redirect.addFlashAttribute("message", "Menu saved.");
         } catch (InvalidCafeException e) {
             // show what was typed again, so nothing has to be entered twice
             model.addAttribute("error", e.getMessage());
-            model.addAttribute("items", form.getItems().stream()
-                    .filter(item -> item.getId() != null || item.getName() != null).toList());
+            List<CafeMenuItem> typed = form.getItems().stream()
+                    .filter(item -> item.getId() != null || item.getName() != null).toList();
+            // the count itself is not on the form
+            Map<Long, CafeMenuItem> saved = cafeService.menu().stream()
+                    .collect(Collectors.toMap(CafeMenuItem::getId, item -> item));
+            typed.stream().filter(item -> saved.containsKey(item.getId())).forEach(item -> {
+                item.setTrackStock(saved.get(item.getId()).isTrackStock());
+                item.setStockQuantity(saved.get(item.getId()).getStockQuantity());
+            });
+            model.addAttribute("items", typed);
             model.addAttribute("removedIds", removed);
+            model.addAttribute("categories", cafeService.categories());
             return "cafe/menu";
         }
         return "redirect:/cafe/menu";
@@ -64,8 +86,20 @@ public class CafeController {
 
     @PostMapping("/setup/details")
     public String saveDetails(@RequestParam String companyName, @RequestParam String gstin, @RequestParam String address, @RequestParam String phone,
+                              @RequestParam(defaultValue = "false") boolean billOfSupply,
                               RedirectAttributes redirect) {
-        return change(redirect, "Bill details saved.", () -> cafeService.saveSetting(companyName, gstin, address, phone));
+        return change(redirect, "Bill details saved.", () -> cafeService.saveSetting(companyName, gstin, address, phone, billOfSupply));
+    }
+
+    @PostMapping("/setup/partners")
+    public String savePartners(@RequestParam(required = false) List<String> partner, RedirectAttributes redirect) {
+        return change(redirect, "Online partners saved.",
+                () -> cafeService.savePartners(partner != null ? partner : List.of()));
+    }
+
+    @PostMapping("/setup/partners/add")
+    public String addPartner(@RequestParam String name, RedirectAttributes redirect) {
+        return change(redirect, "Online partner added.", () -> cafeService.addPartner(name));
     }
 
     @PostMapping("/setup/tables/add")

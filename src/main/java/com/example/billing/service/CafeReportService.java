@@ -62,7 +62,8 @@ public class CafeReportService {
                 items.values().stream().sorted(Comparator.comparing(CafeSales.ItemSold::amount).reversed()).toList(),
                 List.copyOf(taxes.values()),
                 (int) all.stream().filter(CafeBill::isCancelled).count(),
-                removalRepository.findByRemovedAtBetweenOrderById(from.atStartOfDay(), to.plusDays(1).atStartOfDay()));
+                removalRepository.findByRemovedAtBetweenOrderById(from.atStartOfDay(), to.plusDays(1).atStartOfDay()),
+                paid.stream().map(CafeBill::getDiscount).reduce(BigDecimal.ZERO, BigDecimal::add));
     }
 
     /** Best sellers, menu items nobody bought, and takings by day and by hour, from paid bills. */
@@ -72,7 +73,8 @@ public class CafeReportService {
                 .stream().filter(CafeBill::isPaid).toList();
 
         return SalesTrends.of(sales, menuRepository.findAll().stream().map(CafeMenuItem::getName).toList(),
-                paid.stream().map(bill -> new SalesTrends.Visit(bill.getOpenedAt(), bill.getPaidAt(), bill.getTotal()))
+                paid.stream().map(bill -> new SalesTrends.Visit(bill.getOpenedAt(), bill.getPaidAt(), bill.getTotal(),
+                        bill.getCustomerName(), bill.getCustomerPhone()))
                         .toList(), from, to);
     }
 

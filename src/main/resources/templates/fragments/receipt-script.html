@@ -17,8 +17,8 @@
   const total = Math.round(Number(target.dataset.amount) * 100);
   const rupees = Math.floor(total / 100);
   const paise = total % 100;
-  target.textContent = (rupees === 0 ? "Zero" : words(rupees)) + " Rupees"
-    + (paise ? " and " + words(paise) + " Paise" : "") + " Only";
+  target.textContent = "Rs. " + (rupees === 0 ? "Zero" : words(rupees))
+    + (paise ? " and " + words(paise) + " Paise" : "") + " only";
 
   // print once when arriving from taking payment, not again on reload
   if (new URLSearchParams(location.search).has('print')) {

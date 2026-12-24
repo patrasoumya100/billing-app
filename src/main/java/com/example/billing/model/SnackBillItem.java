@@ -19,7 +19,10 @@ public class SnackBillItem {
     private BigDecimal price;
     @Column(precision = 5, scale = 2)
     private BigDecimal gstRate;
-    private int quantity;
+    private int quantity; // pieces, grams or millilitres
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private SaleUnit unit;
     @Column(precision = 12, scale = 2)
     private BigDecimal typedAmount; // charged in place of price x quantity, when typed on Edit Bill
 
@@ -33,6 +36,18 @@ public class SnackBillItem {
         this.price = item.getPrice();
         this.gstRate = item.getGstRate();
         this.quantity = quantity;
+        this.unit = item.getUnit();
+    }
+
+    public SaleUnit getUnit() { return unit != null ? unit : SaleUnit.PIECE; }
+    public String getQuantityText() { return getUnit().show(quantity); }
+    /** "60.00", or "500.00/kg" for what is weighed or poured. */
+    public String getRateText() {
+        return price.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString() + getUnit().getPriceSuffix();
+    }
+    /** "2 × Samosa", "250 g Kaju katli" or "2 packets Chips". */
+    public String getSummary() {
+        return getQuantityText() + (getUnit() == SaleUnit.PIECE ? " × " : " ") + name;
     }
 
     public Long getId() { return id; }
@@ -45,7 +60,7 @@ public class SnackBillItem {
     public void setQuantity(int quantity) { this.quantity = quantity; }
 
     public BigDecimal getAmount() {
-        return typedAmount != null ? typedAmount : price.multiply(BigDecimal.valueOf(quantity));
+        return typedAmount != null ? typedAmount : getUnit().amount(price, quantity);
     }
 
     public boolean isTyped() { return typedAmount != null; }

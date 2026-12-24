@@ -1,6 +1,7 @@
 package com.example.billing.service;
 
 import com.example.billing.dto.CafeStockReport;
+import com.example.billing.model.SaleUnit;
 import com.example.billing.model.SnackItem;
 import com.example.billing.model.SnackSetting;
 import com.example.billing.model.SnackStockEntry;
@@ -24,6 +25,7 @@ public class SnackItemService {
 
     private static final Pattern GSTIN = Pattern.compile("\\d{2}[A-Z]{5}\\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]");
     private static final int MOST = 100_000;
+    private static final BigDecimal MOST_MEASURED = new BigDecimal("10000"); // kg or litres
 
     private final SnackItemRepository itemRepository;
     private final SnackStockEntryRepository entryRepository;
@@ -39,6 +41,13 @@ public class SnackItemService {
     @Transactional(readOnly = true)
     public List<SnackItem> items() {
         return itemRepository.findAllByOrderByNameAsc();
+    }
+
+    /** The categories in use, in order. */
+    @Transactional(readOnly = true)
+    public List<String> categories() {
+        return itemRepository.findAll().stream().map(SnackItem::getCategory).filter(Objects::nonNull)
+                .distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
     }
 
     @Transactional(readOnly = true)
@@ -57,7 +66,13 @@ public class SnackItemService {
      * A blank quantity means none.
      */
     public SnackItem save(Long id, String barcode, String name, String price, String gstRate, boolean available,
-                          String received, String wasted) {
+                          String received, String wasted, String category) {
+        return save(id, barcode, name, price, gstRate, available, received, wasted, category, null);
+    }
+
+    /** With how it is sold; null keeps what it was. Stock of a weighed item is entered in kg or litres. */
+    public SnackItem save(Long id, String barcode, String name, String price, String gstRate, boolean available,
+                          String received, String wasted, String category, SaleUnit soldBy) {
         String code = clean(barcode);
         String title = clean(name);
         if (title.isEmpty()) {
@@ -79,13 +94,36 @@ public class SnackItemService {
                 });
         BigDecimal amount = decimal(price, "100000", "Enter a price.");
         BigDecimal gst = decimal(gstRate, "40", "Enter the GST %, or 0 for none.");
-        int in = quantity(received);
-        int out = quantity(wasted);
+        SaleUnit unit = soldBy != null ? soldBy : item.getUnit();
+        // 10 pieces must not turn into 10 grams
+        if (id != null && unit != item.getUnit() && (unit.isMeasured() || item.getUnit().isMeasured())
+                && (item.getStockQuantity() != 0 || entryRepository.existsByItemId(id))) {
+            throw new InvalidSnackException(item.getName() + " already has stock or sales, so how it is sold cannot "
+                    + "change. Add a new item instead.");
+        }
+        int in = quantity(received, unit);
+        int out = quantity(wasted, unit);
         if (out > item.getStockQuantity() + in) {
             throw new InvalidSnackException("There is not that much " + title + " to waste.");
         }
+        String group = clean(category);
+        if (group.length() > 40) {
+            throw new InvalidSnackException("Keep the category name under 40 letters.");
+        }
+        String before = item.getCategory();
+        if (before != null && before.equalsIgnoreCase(group) && !before.equals(group)) {
+            // the spelling of this item's own category was changed: the whole category takes it
+            String typed = group;
+            itemRepository.findAll().stream().filter(other -> typed.equalsIgnoreCase(other.getCategory()))
+                    .forEach(other -> other.setCategory(typed));
+        } else {
+            // one spelling for a category, however it is typed
+            group = categories().stream().filter(group::equalsIgnoreCase).findFirst().orElse(group);
+        }
+        item.setCategory(group.isEmpty() ? null : group);
         item.setBarcode(code.isEmpty() ? null : code);
         item.setName(title);
+        item.setUnit(unit);
         item.setPrice(amount);
         item.setGstRate(gst);
         item.setAvailable(available);
@@ -105,7 +143,7 @@ public class SnackItemService {
         if (quantity > 0 && quantity > item.getStockQuantity()) {
             throw new InvalidSnackException(item.getStockQuantity() <= 0
                     ? item.getName() + " is out of stock. Enter what arrived under Items & Stock."
-                    : "Only " + item.getStockQuantity() + " " + item.getName() + " in stock.");
+                    : "Only " + item.getStockText() + " " + item.getName() + " in stock.");
         }
         item.setStockQuantity(item.getStockQuantity() - quantity);
         entryRepository.save(new SnackStockEntry(itemId, item.getName(), StockLedger.SOLD, quantity, LocalDateTime.now()));
@@ -154,7 +192,7 @@ public class SnackItemService {
         return settingRepository.findById(SnackSetting.ID).orElseGet(SnackSetting::new);
     }
 
-    public void saveSetting(String companyName, String gstin, String address, String phone) {
+    public void saveSetting(String companyName, String gstin, String address, String phone, boolean billOfSupply) {
         String number = clean(gstin).toUpperCase(Locale.ROOT);
         if (!number.isEmpty() && !GSTIN.matcher(number).matches()) {
             throw new InvalidSnackException("That GSTIN does not look right. It has 15 characters, like 21ABCDE1234F1Z5.");
@@ -162,8 +200,25 @@ public class SnackItemService {
         SnackSetting setting = setting();
         setting.setCompanyName(clean(companyName));
         setting.setGstin(number);
+        setting.setBillOfSupply(billOfSupply);
         setting.setAddress(clean(address));
         setting.setPhone(clean(phone));
+        settingRepository.save(setting);
+    }
+
+    public void savePartners(List<String> chosen) {
+        SnackSetting setting = setting();
+        setting.setPartners(chosen);
+        settingRepository.save(setting);
+    }
+
+    public void addPartner(String name) {
+        SnackSetting setting = setting();
+        try {
+            setting.addPartner(name);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidSnackException(e.getMessage());
+        }
         settingRepository.save(setting);
     }
 
@@ -182,19 +237,25 @@ public class SnackItemService {
         }
     }
 
-    private static int quantity(String value) {
+    /** A count, or a weight or volume as grams or millilitres. */
+    private static int quantity(String value, SaleUnit unit) {
         if (value == null || value.isBlank()) {
             return 0;
         }
         try {
-            int number = Integer.parseInt(value.trim());
-            if (number >= 0 && number <= MOST) {
-                return number;
+            BigDecimal number = new BigDecimal(value.trim());
+            // up to 10,000 kg or litres, however it is entered
+            BigDecimal most = unit.isMeasured()
+                    ? MOST_MEASURED.multiply(BigDecimal.valueOf(1000 / unit.getPer())) : BigDecimal.valueOf(MOST);
+            if (number.signum() >= 0 && number.compareTo(most) <= 0) {
+                return number.multiply(BigDecimal.valueOf(unit.getPer())).intValueExact();
             }
-        } catch (NumberFormatException e) {
+        } catch (NumberFormatException | ArithmeticException e) {
             // reported below; a barcode scanned into a quantity box ends up here
         }
-        throw new InvalidSnackException("Enter a whole number for the quantity.");
+        throw new InvalidSnackException(unit.getPer() > 1
+                ? "Enter the quantity in " + unit.getPriced() + ", with at most 3 decimals."
+                : "Enter a whole number for the quantity.");
     }
 
     private static BigDecimal decimal(String value, String most, String message) {

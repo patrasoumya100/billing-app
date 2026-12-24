@@ -1,5 +1,8 @@
 package com.example.billing.controller;
 
+import com.example.billing.service.CustomerLookupService;
+import com.example.billing.dto.BillCustomer;
+import com.example.billing.dto.Discount;
 import com.example.billing.model.CafeBill;
 import com.example.billing.model.CafeMenuItem;
 import com.example.billing.service.CafeBillService;
@@ -23,7 +26,10 @@ public class CafeBillController {
     private final CafeBillService billService;
     private final CafeService cafeService;
 
-    public CafeBillController(CafeBillService billService, CafeService cafeService) {
+    private final CustomerLookupService customerLookup;
+    public CafeBillController(CafeBillService billService, CafeService cafeService,
+                          CustomerLookupService customerLookup) {
+        this.customerLookup = customerLookup;
         this.billService = billService;
         this.cafeService = cafeService;
     }
@@ -34,7 +40,7 @@ public class CafeBillController {
         Map<Long, CafeBill> byTable = open.stream().filter(bill -> bill.getTableId() != null)
                 .collect(Collectors.toMap(CafeBill::getTableId, bill -> bill, (first, second) -> first));
         Map<Long, Long> minutes = open.stream().collect(Collectors.toMap(CafeBill::getId,
-                bill -> Duration.between(bill.getOpenedAt(), LocalDateTime.now()).toMinutes()));
+                bill -> Duration.between(bill.getWaitingFrom(), LocalDateTime.now()).toMinutes()));
         model.addAttribute("tables", cafeService.tables());
         model.addAttribute("byTable", byTable);
         model.addAttribute("takeaways", open.stream().filter(bill -> bill.getTableId() == null).toList());
@@ -95,6 +101,24 @@ public class CafeBillController {
         }
     }
 
+    /** The name that goes with a phone number, to fill it in while billing. */
+    @GetMapping("/bill/customer")
+    @ResponseBody
+    public Map<String, String> customer(@RequestParam String phone) {
+        return Map.of("name", customerLookup.name(phone));
+    }
+
+    @PostMapping("/bill/{id}/served")
+    public String served(@PathVariable Long id, RedirectAttributes redirect) {
+        try {
+            CafeBill bill = billService.serve(id);
+            redirect.addFlashAttribute("message", bill.getTableName() + " served.");
+            return "redirect:/cafe/tables";
+        } catch (InvalidCafeException e) {
+            return backToTables(redirect, e);
+        }
+    }
+
     @PostMapping("/bill/{id}/kitchen")
     public String sendToKitchen(@PathVariable Long id, RedirectAttributes redirect) {
         try {
@@ -122,14 +146,23 @@ public class CafeBillController {
     }
 
     @PostMapping("/bill/{id}/pay")
-    public String pay(@PathVariable Long id, @RequestParam String payment, RedirectAttributes redirect) {
+    public String pay(@PathVariable Long id, @RequestParam String payment,
+                      @RequestParam(required = false) String orderNo,
+                      @RequestParam(defaultValue = "") String customerName,
+                      @RequestParam(defaultValue = "") String customerPhone,
+                      @RequestParam(defaultValue = "") String discountValue,
+                      @RequestParam(defaultValue = "") String discountType, RedirectAttributes redirect) {
         try {
-            CafeBill bill = billService.pay(id, payment);
+            CafeBill bill = billService.pay(id, payment, orderNo, new BillCustomer(customerName, customerPhone),
+                    Discount.of(discountValue, discountType));
             redirect.addFlashAttribute("message",
-                    bill.getTableName() + ": ₹" + bill.getTotal() + " received by " + payment + ".");
+                    bill.getTableName() + ": ₹" + bill.getTotal() + (bill.getPartnerOrderNo() != null
+                            ? " to be received: " + bill.getPaymentText() : " received by " + payment) + ".");
             return "redirect:/cafe/bill/" + id + "/receipt?print=true";
         } catch (InvalidCafeException e) {
-            return backToTables(redirect, e);
+            // back to the order, to put it right
+            redirect.addFlashAttribute("error", e.getMessage());
+            return "redirect:/cafe/bill/" + id;
         }
     }
 
@@ -162,6 +195,7 @@ public class CafeBillController {
         model.addAttribute("stock", cafeService.menu().stream().filter(CafeMenuItem::isTrackStock)
                 .collect(Collectors.toMap(CafeMenuItem::getId, CafeMenuItem::getStockQuantity)));
         model.addAttribute("payments", CafeBillService.PAYMENTS);
+        model.addAttribute("partners", cafeService.setting().getPartners());
         return "cafe/order";
     }
 

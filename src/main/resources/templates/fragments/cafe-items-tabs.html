@@ -4,7 +4,7 @@
 <!-- the café's Items & Stock: each user gets the tabs of the screens they may open -->
 <nav class="tabs" th:fragment="tabs(active)">
   <a th:if="${allowed.contains('CAFE_MENU')}" th:href="@{/cafe/menu}" th:classappend="${active == 'items'} ? 'active'">Items</a>
-  <a th:if="${allowed.contains('CAFE_STOCK')}" th:href="@{/cafe/stock}" th:classappend="${active == 'stock'} ? 'active'">Enter stock</a>
+  <a th:if="${allowed.contains('CAFE_STOCK') and !allowed.contains('CAFE_MENU')}" th:href="@{/cafe/stock}" th:classappend="${active == 'stock'} ? 'active'">Enter stock</a>
   <a th:if="${allowed.contains('CAFE_STOCK')}" th:href="@{/cafe/stock/report}" th:classappend="${active == 'report'} ? 'active'">Stock report</a>
 </nav>
 </body>

@@ -8,34 +8,41 @@
 </head>
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
-<main class="page">
+<main class="page page-wide">
   <h1>Sales</h1>
   <nav th:replace="~{fragments/cafe-sales-tabs :: tabs('bills')}"></nav>
   <p class="subtitle">Reprint or edit a bill, or cancel a wrong one. Cancelled bills stay on record. Pick two dates to see earlier days.</p>
   <p th:if="${message}" th:text="${message}" class="success"></p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
   <div class="card">
-    <form class="filters" th:action="@{/cafe/bills}" method="get">
+    <form id="billFilters" class="filters bill-filters" th:action="@{/cafe/bills}" method="get">
       <div><label for="from">From</label><input type="date" id="from" name="from" th:value="${from}" required></div>
       <div><label for="to">To</label><input type="date" id="to" name="to" th:value="${to}" required></div>
+      <th:block th:replace="~{fragments/bill-filter :: controls}"></th:block>
       <button type="submit" class="btn">Show</button>
       <button type="submit" class="btn btn-secondary" th:formaction="@{/cafe/bills/download}">Download</button>
     </form>
   </div>
   <p th:if="${bills != null and bills.isEmpty()}">No bills on these dates.</p>
+  <p class="hint" id="shown" aria-live="polite"></p>
+  <p id="none" hidden>No bill matches.</p>
   <div class="card card-flush" th:if="${bills != null and !bills.isEmpty()}">
-    <table>
-      <thead><tr><th>Bill No.</th><th>Date</th><th>Time</th><th>Table</th><th>Items</th><th>Total (₹)</th><th>Status</th><th></th></tr></thead>
+    <table class="bills">
+      <thead><tr><th>Bill No.</th><th class="sortable" data-sort="when"><button type="button">Date</button></th><th>Time</th><th>Table</th><th>Items</th><th>Customer</th><th>Phone</th><th class="sortable" data-sort="total"><button type="button">Total (₹)</button></th><th class="status-pick"><th:block th:replace="~{fragments/bill-filter :: status}"></th:block></th><th></th></tr></thead>
       <tbody>
-      <tr th:each="bill : ${bills}">
+      <tr th:each="bill : ${bills}" th:data-when="${#temporals.format((bill.paidAt != null ? bill.paidAt : bill.openedAt), 'yyyyMMddHHmmss')}"
+          th:data-status="${bill.paid ? 'paid' : bill.cancelled ? 'cancelled' : 'open'}" th:data-payment="${bill.payment}" th:data-total="${bill.total}">
         <td th:text="${bill.billNo != null ? bill.billNo : '-'}">1</td>
         <td style="white-space: nowrap" th:text="${#temporals.format(bill.paidAt != null ? bill.paidAt : bill.openedAt, 'dd-MM-yyyy')}">01-01-2026</td>
         <td th:text="${#temporals.format(bill.paidAt != null ? bill.paidAt : bill.openedAt, 'HH:mm')}">10:00</td>
         <td th:text="${bill.tableName}">T1</td>
         <td th:text="${#strings.listJoin(bill.items.![quantity + ' × ' + name], ', ')}">Items</td>
-        <td th:text="${bill.total}">0</td>
+        <td th:text="${bill.customerName != null} ? ${bill.customerName} : '-'">-</td>
+        <td th:text="${bill.customerPhone != null} ? ${bill.customerPhone} : '-'">-</td>
+        <td><span th:text="${bill.total}">0</span>
+          <small class="hint" th:if="${bill.discount.signum() > 0}" th:text="|₹${bill.discount} off|">off</small></td>
         <td>
-          <span th:if="${bill.paid}" th:text="|Paid by ${bill.payment}|">Paid</span>
+          <span th:if="${bill.paid}" th:text="${bill.paymentText}">Paid</span>
           <span th:if="${bill.open}">Not paid</span>
           <span class="error" th:if="${bill.cancelled}">Cancelled</span>
         </td>
@@ -56,5 +63,6 @@
   </div>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/bill-filter :: script}"></th:block>
 </body>
 </html>

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title th:text="'Daily Production | ' + ${@brand.name}">Daily Production | Shop Billing</title>
+  <title th:text="'Material Calculator | ' + ${@brand.name}">Material Calculator | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
     .row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 120px; gap: 10px; margin-bottom: 10px; }
@@ -12,10 +12,6 @@
     #lines { margin-top: 16px; }
     .need { margin-top: 18px; }
     .need td, .need th { padding-top: 7px; padding-bottom: 7px; }
-    .batches td { vertical-align: top; line-height: 26px; }
-    .batches .actions-cell { width: 1%; white-space: nowrap; }
-    .batches .row-actions { margin: -7px 0; justify-content: flex-end; }
-    .day-total td { font-weight: 700; background: #f9fafb; }
   </style>
 </head>
 <body>
@@ -26,80 +22,31 @@
   <p th:if="${message}" th:text="${message}" class="success"></p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
   <p th:if="${recipes.isEmpty()}">First save what each item needs under <a th:href="@{/production/recipes}">Recipes</a>.</p>
-  <form class="card" th:action="@{/production/save}" method="post" th:unless="${recipes.isEmpty()}"
-        onsubmit="this.querySelector('.save').disabled = true">
-    <h2 th:text="${form.id() == null} ? 'Units made' : 'Edit production'">Units made</h2>
-    <input type="hidden" name="id" th:value="${form.id()}" th:if="${form.id() != null}">
-    <div class="filters">
-      <div><label for="date">Date</label><input type="date" id="date" name="date" th:value="${form.date()}" th:max="${today}" required></div>
-    </div>
+  <div class="card" th:unless="${recipes.isEmpty()}">
+    <h2>Units made</h2>
+    <p class="hint">Works out the raw material needed. Nothing is saved and stock does not change.</p>
     <div id="lines">
-      <div class="row" th:each="line : ${form.lines()}">
-        <select name="product" aria-label="Item">
+      <div class="row">
+        <select aria-label="Item">
           <option value="">Choose item</option>
-          <option th:each="recipe : ${recipes}" th:value="${recipe.product}" th:selected="${recipe.product == line.product()}" th:text="${recipe.product}">Bread</option>
+          <option th:each="recipe : ${recipes}" th:value="${recipe.product}" th:text="${recipe.product}">Bread</option>
         </select>
-        <input type="number" name="pieces" min="0" step="1" aria-label="Units made" placeholder="Units made" th:value="${line.pieces()}">
+        <input type="number" min="0" step="1" aria-label="Units made" placeholder="Units made">
         <button type="button" class="btn btn-secondary drop">Remove</button>
       </div>
     </div>
     <button type="button" class="btn btn-secondary more">+ Add item</button>
 
     <table class="need">
-      <thead><tr><th>Raw material</th><th th:text="${form.id() == null} ? 'In stock' : 'In stock now'">In stock</th><th>Needed</th><th>Should be left</th></tr></thead>
+      <thead><tr><th>Raw material</th><th>Needed</th></tr></thead>
       <tbody>
-      <tr th:each="material : ${materials}" th:data-id="${material.id}" th:data-stock="${material.stock}" th:data-unit="${material.unit}">
+      <tr th:each="material : ${materials}" th:data-id="${material.id}" th:data-unit="${material.unit}" hidden>
         <td th:text="${material.name}">Maida</td>
-        <td th:text="|${material.stock.stripTrailingZeros().toPlainString()} ${material.unit}|">0 kg</td>
-        <td class="needed">-</td>
-        <td><strong class="left" th:text="|${material.stock.stripTrailingZeros().toPlainString()} ${material.unit}|">0 kg</strong></td>
+        <td><strong class="needed">-</strong></td>
       </tr>
       </tbody>
     </table>
-
-    <div class="actions">
-      <a class="btn btn-secondary" th:if="${form.id() != null}" th:href="@{/production}">Cancel</a>
-      <button type="submit" class="btn save">Save production</button>
-    </div>
-  </form>
-
-  <h2 class="section-title">Saved production</h2>
-  <div class="card">
-    <form class="filters" th:action="@{/production}" method="get">
-      <div><label for="from">From</label><input type="date" id="from" name="from" th:value="${from}" required></div>
-      <div><label for="to">To</label><input type="date" id="to" name="to" th:value="${to}" required></div>
-      <button type="submit" class="btn">Show</button>
-    </form>
-  </div>
-  <p th:if="${days.isEmpty()}">Nothing saved in these dates.</p>
-  <div class="card card-flush" style="overflow-x: auto;" th:unless="${days.isEmpty()}">
-    <table class="batches">
-      <thead><tr><th>Date</th><th>Item</th><th>Units</th><th th:each="column : ${columns}" th:text="${column.value}">Atta (kg)</th><th></th></tr></thead>
-      <tbody th:each="day : ${days}">
-      <tr th:each="batch : ${day.entries()}">
-        <td th:text="${#temporals.format(batch.batchDate, 'dd/MM/yyyy')}">Date</td>
-        <td><div th:each="line : ${batch.outputs}" th:text="${line.product}">Bread</div></td>
-        <td><div th:each="line : ${batch.outputs}" th:text="${line.pieces}">0</div></td>
-        <td th:each="column : ${columns}" th:with="used=${batch.used(column.key)}"
-            th:text="${used != null} ? ${used.stripTrailingZeros().toPlainString()} : '-'">0</td>
-        <td class="actions-cell">
-          <div class="row-actions">
-            <a class="btn btn-secondary" th:href="@{/production(edit=${batch.id}, from=${from}, to=${to})}">Edit</a>
-            <form th:action="@{/production/delete}" method="post">
-              <input type="hidden" name="id" th:value="${batch.id}">
-              <button type="submit" class="btn btn-secondary">Delete</button>
-            </form>
-          </div>
-        </td>
-      </tr>
-      <tr class="day-total">
-        <td colspan="3" th:text="|Total for ${#temporals.format(day.date(), 'dd/MM/yyyy')}|">Total</td>
-        <td th:each="column : ${columns}" th:with="total=${day.totals().get(column.key)}"
-            th:text="${total != null} ? ${total.stripTrailingZeros().toPlainString()} : '-'">0</td>
-        <td></td>
-      </tr>
-      </tbody>
-    </table>
+    <p class="hint" id="nothing">Choose an item and type the units.</p>
   </div>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
@@ -120,7 +67,7 @@
     else row.querySelectorAll('input, select').forEach(field => field.value = '');
     list.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  // what the figures typed so far will take from stock
+  // the material the figures typed so far need
   const show = value => Number(value.toFixed(3)).toString();
   function work() {
     const used = {};
@@ -132,12 +79,11 @@
     });
     document.querySelectorAll('.need tbody tr').forEach(row => {
       const need = used[row.dataset.id] || 0;
-      const left = Number(row.dataset.stock) - need;
-      row.querySelector('.needed').textContent = need ? show(need) + ' ' + row.dataset.unit : '-';
-      const cell = row.querySelector('.left');
-      cell.textContent = show(left) + ' ' + row.dataset.unit;
-      cell.classList.toggle('error', left < 0);
+      row.hidden = !need;
+      row.querySelector('.needed').textContent = show(need) + ' ' + row.dataset.unit;
     });
+    document.querySelector('.need').hidden = !Object.keys(used).length;
+    document.getElementById('nothing').hidden = !!Object.keys(used).length;
   }
   if (list) {
     list.addEventListener('input', work);
