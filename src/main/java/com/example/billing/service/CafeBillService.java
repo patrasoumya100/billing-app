@@ -258,6 +258,11 @@ public class CafeBillService {
 
     public CafeBill payInParts(Long billId, String cash, String otherWay, BillCustomer customer, Discount discount,
                                boolean usePoints) {
+        return payInParts(billId, cash, otherWay, customer, discount, usePoints, false);
+    }
+
+    public CafeBill payInParts(Long billId, String cash, String otherWay, BillCustomer customer, Discount discount,
+                               boolean usePoints, boolean parcel) {
         if (!"UPI".equals(otherWay) && !"Card".equals(otherWay)) {
             throw new InvalidCafeException("Choose UPI or Card for the rest.");
         }
@@ -269,8 +274,11 @@ public class CafeBillService {
         if (usePoints) {
             int points = accounts.redeemable(Counter.CAFE, customer.phone(), total);
             if (points > 0) {
-                total = total.subtract(accounts.setting().getPointValue().multiply(BigDecimal.valueOf(points)));
+                total = total.subtract(accounts.setting(Counter.CAFE).getPointValue().multiply(BigDecimal.valueOf(points)));
             }
+        }
+        if (parcel && parcelCharge() != null) {
+            total = total.add(parcelCharge());
         }
         BigDecimal part;
         try {
@@ -281,7 +289,7 @@ public class CafeBillService {
         if (part.signum() <= 0 || part.compareTo(total) >= 0) {
             throw new InvalidCafeException("The cash part must be more than 0 and less than ₹" + total + ".");
         }
-        CafeBill bill = pay(billId, "Cash", null, customer, discount, usePoints);
+        CafeBill bill = pay(billId, "Cash", null, customer, discount, usePoints, parcel);
         bill.setSecondPayment(otherWay, total.subtract(part));
         return bill;
     }
@@ -340,6 +348,12 @@ public class CafeBillService {
     /** With the customer's reward points taken off when they want to use them. */
     public CafeBill pay(Long billId, String payment, String orderNo, BillCustomer customer, Discount discount,
                         boolean usePoints) {
+        return pay(billId, payment, orderNo, customer, discount, usePoints, false);
+    }
+
+    /** With the parcel charge of the café's Setup added when the order is packed. */
+    public CafeBill pay(Long billId, String payment, String orderNo, BillCustomer customer, Discount discount,
+                        boolean usePoints, boolean parcel) {
         if (!customer.phoneIsValid()) {
             throw new InvalidCafeException("Enter a 10 digit phone number, or leave it empty.");
         }
@@ -367,9 +381,11 @@ public class CafeBillService {
         if (usePoints && !online) {
             int points = accounts.redeemable(Counter.CAFE, customer.phone(), bill.getTotal());
             if (points > 0) {
-                bill.usePoints(points, accounts.setting().getPointValue().multiply(BigDecimal.valueOf(points)));
+                bill.usePoints(points, accounts.setting(Counter.CAFE).getPointValue().multiply(BigDecimal.valueOf(points)));
             }
         }
+        // after the points, which pay for the food only
+        bill.setParcel(parcel ? parcelCharge() : null);
         bill.setPointsEarned(online ? 0 : accounts.earned(Counter.CAFE, customer.phone(), bill.getTotal()));
         number(bill);
         bill.setPartnerOrderNo(online ? number : null);
@@ -456,13 +472,18 @@ public class CafeBillService {
         }
     }
 
+    private BigDecimal parcelCharge() {
+        return settingRepository.findById(CafeSetting.ID).orElseGet(CafeSetting::new).getParcelCharge();
+    }
+
     /** The GST already inside the prices, by rate. */
     public List<CafeTax> taxes(CafeBill bill) {
         Map<BigDecimal, BigDecimal> amounts = new TreeMap<>();
         bill.getItems().forEach(item -> amounts.merge(item.getGstRate(), item.getAmount(), BigDecimal::add));
         // GST is on what was charged: a discount is shared over the rates by value
         BigDecimal subtotal = bill.getSubtotal(), total = bill.getTotal();
-        if (total.compareTo(subtotal) != 0) {
+        // a parcel charge is shared the same way, so it is taxed as the food is
+        if (total.compareTo(subtotal) != 0 && subtotal.signum() != 0) {
             amounts.replaceAll((rate, amount) -> amount.multiply(total).divide(subtotal, 6, java.math.RoundingMode.HALF_UP));
         }
         return CafeTax.inside(amounts);

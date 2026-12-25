@@ -20,8 +20,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Café and snacks customers, known by phone number: their bills, what they owe on pay later, their reward
- * points, and the WhatsApp message of a bill.
+ * Customers of the café and of the snacks counter, known by phone number: their bills, what they owe on pay
+ * later, their reward points, and the WhatsApp message of a bill. The two counters share none of it.
  */
 @Service
 @Transactional
@@ -59,12 +59,15 @@ public class CustomerAccountService {
     }
 
     @Transactional(readOnly = true)
-    public CustomerSetting setting() {
-        return settingRepository.findById(CustomerSetting.ID).orElseGet(CustomerSetting::new);
+    public CustomerSetting setting(Counter counter) {
+        Long id = counter == Counter.CAFE ? CustomerSetting.CAFE : CustomerSetting.SNACKS;
+        // until it has its own, the snacks counter goes by what was saved for both
+        return settingRepository.findById(id).orElseGet(() -> new CustomerSetting(id,
+                settingRepository.findById(CustomerSetting.CAFE).orElse(null)));
     }
 
     /** Blank rupees per point switches points off. */
-    public void saveSetting(boolean payLater, String rupeesPerPoint, String pointValue, boolean whatsapp) {
+    public void saveSetting(Counter counter, boolean payLater, String rupeesPerPoint, String pointValue, boolean whatsapp) {
         Integer per = null;
         BigDecimal value = null;
         if (!rupeesPerPoint.isBlank()) {
@@ -78,7 +81,11 @@ public class CustomerAccountService {
                 throw new InvalidCashException("For points, enter the rupees for one point and what a point is worth.");
             }
         }
-        CustomerSetting setting = setting();
+        // the snacks' choices are written down before the café's change, so they do not follow them
+        if (counter == Counter.CAFE && !settingRepository.existsById(CustomerSetting.SNACKS)) {
+            settingRepository.save(setting(Counter.SNACKS));
+        }
+        CustomerSetting setting = setting(counter);
         setting.setPayLater(payLater);
         setting.setRupeesPerPoint(per);
         setting.setPointValue(value);
@@ -93,20 +100,24 @@ public class CustomerAccountService {
 
     @Transactional(readOnly = true)
     public boolean payLater(Counter counter) {
-        return has(counter) && setting().isPayLater();
+        return has(counter) && setting(counter).isPayLater();
     }
 
     @Transactional(readOnly = true)
     public boolean pointsOn(Counter counter) {
-        return has(counter) && setting().isPoints();
+        return has(counter) && setting(counter).isPoints();
     }
 
     // ---- Points ----
 
     @Transactional(readOnly = true)
-    public int points(String phone) {
-        int carried = carriedRepository.findByPhone(phone).stream().mapToInt(CarriedPoints::getPoints).sum();
-        return carried + visits(phone).stream().map(Visit::bill).filter(CustomerBill::isPaid)
+    public int points(Counter counter, String phone) {
+        // points carried from before the counters were separated go to the café, or to snacks where there is none
+        Counter earlier = features.has(Screen.CAFE_CUSTOMERS) ? Counter.CAFE : Counter.SNACKS;
+        int carried = carriedRepository.findByPhone(phone).stream()
+                .filter(row -> counter.name().equals(row.getCounter() != null ? row.getCounter() : earlier.name()))
+                .mapToInt(CarriedPoints::getPoints).sum();
+        return carried + visits(counter, phone).stream().map(Visit::bill).filter(CustomerBill::isPaid)
                 .mapToInt(bill -> bill.getPointsEarned() - bill.getPointsUsed()).sum();
     }
 
@@ -116,25 +127,25 @@ public class CustomerAccountService {
         if (phone.isEmpty() || !pointsOn(counter)) {
             return 0;
         }
-        int most = amount.divide(setting().getPointValue(), 0, RoundingMode.FLOOR).intValue();
-        return Math.max(0, Math.min(points(phone), most));
+        int most = amount.divide(setting(counter).getPointValue(), 0, RoundingMode.FLOOR).intValue();
+        return Math.max(0, Math.min(points(counter, phone), most));
     }
 
     /** The points a paid bill of this much earns. */
     @Transactional(readOnly = true)
     public int earned(Counter counter, String phone, BigDecimal total) {
         return phone == null || phone.isEmpty() || !pointsOn(counter) ? 0
-                : total.divide(BigDecimal.valueOf(setting().getRupeesPerPoint()), 0, RoundingMode.FLOOR).intValue();
+                : total.divide(BigDecimal.valueOf(setting(counter).getRupeesPerPoint()), 0, RoundingMode.FLOOR).intValue();
     }
 
     /** Clean up is about to delete these: what they added to each balance is kept. */
-    public void carryPoints(List<? extends CustomerBill> bills) {
+    public void carryPoints(Counter counter, List<? extends CustomerBill> bills) {
         Map<String, Integer> net = new LinkedHashMap<>();
         bills.stream().filter(bill -> bill.isPaid() && bill.getCustomerPhone() != null).forEach(bill ->
                 net.merge(bill.getCustomerPhone(), bill.getPointsEarned() - bill.getPointsUsed(), Integer::sum));
         net.forEach((phone, points) -> {
             if (points != 0) {
-                carriedRepository.save(new CarriedPoints(phone, points));
+                carriedRepository.save(new CarriedPoints(counter, phone, points));
             }
         });
     }
@@ -143,15 +154,16 @@ public class CustomerAccountService {
 
     /** What is still to be received; below zero when more was paid than is owed. */
     @Transactional(readOnly = true)
-    public BigDecimal owes(String phone) {
-        BigDecimal billed = visits(phone).stream().map(Visit::bill).filter(CustomerAccountService::onCredit)
+    public BigDecimal owes(Counter counter, String phone) {
+        BigDecimal billed = visits(counter, phone).stream().map(Visit::bill).filter(CustomerAccountService::onCredit)
                 .map(CustomerBill::getTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
-        return billed.subtract(received(payments(phone)));
+        return billed.subtract(received(payments(counter, phone)));
     }
 
     @Transactional(readOnly = true)
-    public List<CreditPayment> payments(String phone) {
-        return paymentRepository.findByPhoneOrderByPaidOnDescIdDesc(phone);
+    public List<CreditPayment> payments(Counter counter, String phone) {
+        return paymentRepository.findByPhoneOrderByPaidOnDescIdDesc(phone).stream()
+                .filter(payment -> payment.getCounter().equals(counter.name())).toList();
     }
 
     /** Cash collected at the counter that day, which belongs in its drawer. */
@@ -163,7 +175,7 @@ public class CustomerAccountService {
 
     public void collect(Counter counter, String phone, String amount, String way) {
         BigDecimal value = Money.read(amount, "Enter the amount received.");
-        if (value.signum() == 0 || value.compareTo(owes(phone)) > 0) {
+        if (value.signum() == 0 || value.compareTo(owes(counter, phone)) > 0) {
             throw new InvalidCashException("Enter an amount up to what is owed.");
         }
         if (!COLLECT_BY.contains(way)) {
@@ -189,35 +201,37 @@ public class CustomerAccountService {
 
     // ---- Customers ----
 
-    /** The customer's café and snacks bills, newest first. */
+    /** The customer's bills at this counter, newest first. */
     @Transactional(readOnly = true)
-    public List<Visit> visits(String phone) {
-        return Stream.concat(
-                        cafeBills.findByCustomerPhone(phone).stream().map(bill -> new Visit(Counter.CAFE, bill)),
-                        snackBills.findByCustomerPhone(phone).stream().map(bill -> new Visit(Counter.SNACKS, bill)))
-                .filter(visit -> visit.bill().getPaidAt() != null)
+    public List<Visit> visits(Counter counter, String phone) {
+        List<? extends CustomerBill> bills = counter == Counter.CAFE
+                ? cafeBills.findByCustomerPhone(phone) : snackBills.findByCustomerPhone(phone);
+        return bills.stream()
+                .filter(bill -> bill.getPaidAt() != null)
+                .map(bill -> new Visit(counter, bill))
                 .sorted(Comparator.comparing((Visit visit) -> visit.bill().getPaidAt()).reversed())
                 .toList();
     }
 
-    /** Everyone who gave a phone number, the latest visit first. */
+    /** Everyone who gave a phone number at this counter, the latest visit first. */
     @Transactional(readOnly = true)
-    public List<Summary> customers() {
-        Set<String> phones = Stream.<CustomerBill>concat(cafeBills.findByCustomerPhoneNotNull().stream(),
-                        snackBills.findByCustomerPhoneNotNull().stream())
-                .map(CustomerBill::getCustomerPhone).collect(Collectors.toCollection(LinkedHashSet::new));
-        return phones.stream().map(this::summary)
+    public List<Summary> customers(Counter counter) {
+        List<? extends CustomerBill> bills = counter == Counter.CAFE
+                ? cafeBills.findByCustomerPhoneNotNull() : snackBills.findByCustomerPhoneNotNull();
+        Set<String> phones = bills.stream().map(CustomerBill::getCustomerPhone)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        return phones.stream().map(phone -> summary(counter, phone))
                 .sorted(Comparator.comparing(Summary::lastVisit, Comparator.nullsLast(Comparator.reverseOrder())))
                 .toList();
     }
 
     @Transactional(readOnly = true)
-    public Summary summary(String phone) {
-        List<CustomerBill> paid = visits(phone).stream().map(Visit::bill).filter(CustomerBill::isPaid).toList();
+    public Summary summary(Counter counter, String phone) {
+        List<CustomerBill> paid = visits(counter, phone).stream().map(Visit::bill).filter(CustomerBill::isPaid).toList();
         return new Summary(phone,
                 paid.stream().map(CustomerBill::getCustomerName).filter(Objects::nonNull).findFirst().orElse(""),
                 paid.size(), paid.stream().map(CustomerBill::getTotal).reduce(BigDecimal.ZERO, BigDecimal::add),
-                paid.isEmpty() ? null : paid.get(0).getPaidAt(), owes(phone), points(phone));
+                paid.isEmpty() ? null : paid.get(0).getPaidAt(), owes(counter, phone), points(counter, phone));
     }
 
     /** What the billing screen says under a known phone number. */
@@ -227,12 +241,12 @@ public class CustomerAccountService {
             return "";
         }
         List<String> parts = new ArrayList<>();
-        int points = pointsOn(counter) ? points(phone) : 0;
+        int points = pointsOn(counter) ? points(counter, phone) : 0;
         if (points > 0) {
-            parts.add(points + (points == 1 ? " point (₹" : " points (₹") + setting().getPointValue().multiply(BigDecimal.valueOf(points))
+            parts.add(points + (points == 1 ? " point (₹" : " points (₹") + setting(counter).getPointValue().multiply(BigDecimal.valueOf(points))
                     .stripTrailingZeros().toPlainString() + ")");
         }
-        BigDecimal owed = payLater(counter) ? owes(phone) : BigDecimal.ZERO;
+        BigDecimal owed = payLater(counter) ? owes(counter, phone) : BigDecimal.ZERO;
         if (owed.signum() > 0) {
             parts.add("owes ₹" + owed.setScale(2, RoundingMode.HALF_UP));
         }
@@ -242,8 +256,8 @@ public class CustomerAccountService {
     /** For the billing screen to show what is to be paid: the points held and what each is worth. */
     @Transactional(readOnly = true)
     public Map<String, String> pointsHeld(Counter counter, String phone) {
-        int points = phone.isEmpty() || !pointsOn(counter) ? 0 : points(phone);
-        return points > 0 ? Map.of("points", String.valueOf(points), "pointValue", setting().getPointValue().toPlainString())
+        int points = phone.isEmpty() || !pointsOn(counter) ? 0 : points(counter, phone);
+        return points > 0 ? Map.of("points", String.valueOf(points), "pointValue", setting(counter).getPointValue().toPlainString())
                 : Map.of();
     }
 
@@ -260,7 +274,7 @@ public class CustomerAccountService {
     @Transactional(readOnly = true)
     public String whatsappLink(Shop shop, CustomerBill bill, List<CafeTax> taxes) {
         String phone = bill.getCustomerPhone();
-        if (phone == null || !new BillCustomer("", phone).phoneIsValid() || !bill.isPaid() || setting().isWhatsappOff()) {
+        if (phone == null || !new BillCustomer("", phone).phoneIsValid() || !bill.isPaid() || setting(counterOf(bill)).isWhatsappOff()) {
             return null;
         }
         return "https://wa.me/91" + phone + "?text="
@@ -305,6 +319,9 @@ public class CustomerAccountService {
         if (bill.getPointsAmount().signum() > 0) {
             text.add(sides("Points used", "-" + rupees(bill.getPointsAmount())));
         }
+        if (bill.getParcel().signum() > 0) {
+            text.add(sides("Parcel charge", rupees(bill.getParcel())));
+        }
         text.add(sides("G.TOTAL", rupees(bill.getTotal())));
         if (gst && !shop.billOfSupply() && !taxes.isEmpty()) {
             text.add(rule);
@@ -321,7 +338,7 @@ public class CustomerAccountService {
         if (bill.getPointsEarned() > 0) {
             text.add("Reward points earned: " + bill.getPointsEarned());
         }
-        BigDecimal owed = onCredit(bill) ? owes(bill.getCustomerPhone()) : BigDecimal.ZERO;
+        BigDecimal owed = onCredit(bill) ? owes(counterOf(bill), bill.getCustomerPhone()) : BigDecimal.ZERO;
         if (owed.signum() > 0) {
             text.add("Total amount due: ₹" + rupees(owed));
         }
@@ -348,6 +365,10 @@ public class CustomerAccountService {
 
     private static String rupees(BigDecimal amount) {
         return amount.setScale(2, RoundingMode.HALF_UP).toPlainString();
+    }
+
+    private static Counter counterOf(CustomerBill bill) {
+        return bill instanceof CafeBill ? Counter.CAFE : Counter.SNACKS;
     }
 
     public static boolean onCredit(CustomerBill bill) {

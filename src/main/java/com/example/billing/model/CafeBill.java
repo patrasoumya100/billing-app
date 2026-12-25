@@ -32,6 +32,7 @@ public class CafeBill implements CustomerBill {
     private String customerPhone;
     private BigDecimal discountValue; // a percentage or rupees; null for no discount
     private Boolean discountPercent;
+    private BigDecimal parcelCharge; // for packing; null for none
     @Column(length = 40)
     private String partnerOrderNo; // the partner's number for an online order
     private Long billNo; // given when the bill is paid
@@ -191,11 +192,15 @@ public class CafeBill implements CustomerBill {
     /** What the used points take off in rupees. */
     public BigDecimal getPointsAmount() { return pointsAmount != null ? pointsAmount : BigDecimal.ZERO; }
 
-    /** What would be paid if the items came to this, keeping the bill's discount. */
+    /** The parcel charge on this bill, or zero. No discount or reward points come off it. */
+    public BigDecimal getParcel() { return parcelCharge != null ? parcelCharge : BigDecimal.ZERO; }
+    public void setParcel(BigDecimal charge) { this.parcelCharge = charge == null || charge.signum() == 0 ? null : charge; }
+
+    /** What would be paid if the items came to this, keeping the bill's discount and parcel charge. */
     public BigDecimal totalFor(BigDecimal subtotal) {
         BigDecimal left = discountValue == null ? subtotal
                 : subtotal.subtract(new com.example.billing.dto.Discount(discountValue, discountPercent).on(subtotal));
-        return left.subtract(getPointsAmount().min(left));
+        return left.subtract(getPointsAmount().min(left)).add(getParcel());
     }
 
     /** What the customer pays. */

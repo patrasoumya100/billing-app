@@ -3,6 +3,7 @@ package com.example.billing.controller;
 import java.util.stream.Collectors;
 import java.util.Set;
 import java.util.Map;
+import com.example.billing.service.InvalidCashException;
 import com.example.billing.model.Screen;
 import com.example.billing.dto.CafeMenuForm;
 import com.example.billing.model.CafeMenuItem;
@@ -75,6 +76,17 @@ public class CafeController {
             return "cafe/menu";
         }
         return "redirect:/cafe/menu";
+    }
+
+    @PostMapping("/setup/parcel")
+    public String saveParcelCharge(@RequestParam String charge, RedirectAttributes redirect) {
+        try {
+            cafeService.saveParcelCharge(charge);
+            redirect.addFlashAttribute("message", "Parcel charge saved.");
+        } catch (InvalidCashException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/cafe/setup";
     }
 
     @GetMapping("/setup")

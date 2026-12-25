@@ -163,6 +163,12 @@ public class CafeService implements ApplicationRunner {
         }
     }
 
+    public void saveParcelCharge(String typed) {
+        CafeSetting setting = setting();
+        setting.setParcelCharge(ParcelCharge.read(typed));
+        settingRepository.save(setting);
+    }
+
     @Transactional(readOnly = true)
     public CafeSetting setting() {
         return settingRepository.findById(CafeSetting.ID).orElseGet(CafeSetting::new);

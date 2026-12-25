@@ -1,6 +1,7 @@
 package com.example.billing;
 
 import com.example.billing.dto.BillCustomer;
+import com.example.billing.dto.CafeSales;
 import com.example.billing.dto.Discount;
 import com.example.billing.model.CafeBill;
 import com.example.billing.model.CafeMenuItem;
@@ -38,6 +39,8 @@ class CustomerAccountTest {
     private static final String PHONE = "9876543210";
     private static final BillCustomer ASHA = new BillCustomer("Asha", PHONE);
 
+    @Autowired
+    private CafeReportService reportService;
     @Autowired
     private MockMvc mvc;
     @Autowired
@@ -77,13 +80,13 @@ class CustomerAccountTest {
     @Test
     void payLaterIsOwedUntilReceivedAndCashGoesInTheDrawer() {
         assertThrows(InvalidCafeException.class, () -> buy("Pay later", false)); // not switched on
-        accounts.saveSetting(true, "", "", true);
+        accounts.saveSetting(Counter.CAFE, true, "", "", true);
         CafeBill bill = buy("Pay later", false);
         assertEquals("Pay later", bill.getPaymentText());
-        same("100", accounts.owes(PHONE));
+        same("100", accounts.owes(Counter.CAFE, PHONE));
         assertThrows(InvalidCashException.class, () -> accounts.collect(Counter.CAFE, PHONE, "101", "Cash"));
         accounts.collect(Counter.CAFE, PHONE, "60", "Cash");
-        same("40", accounts.owes(PHONE));
+        same("40", accounts.owes(Counter.CAFE, PHONE));
 
         DayClose closed = closings.close(Counter.CAFE, today, "0", "60");
         same("60", closed.getExpected());
@@ -95,17 +98,49 @@ class CustomerAccountTest {
 
     @Test
     void pointsAreEarnedUsedReturnedOnCancelAndKeptThroughCleanUp() {
-        accounts.saveSetting(false, "10", "1", true);
+        accounts.saveSetting(Counter.CAFE, false, "10", "1", true);
         buy("Cash", false);
-        assertEquals(10, accounts.points(PHONE));
+        assertEquals(10, accounts.points(Counter.CAFE, PHONE));
         CafeBill second = buy("Cash", true);
         same("90", second.getTotal());
-        assertEquals(9, accounts.points(PHONE)); // 10 used, 9 earned
+        assertEquals(9, accounts.points(Counter.CAFE, PHONE)); // 10 used, 9 earned
         billService.cancel(second.getId());
-        assertEquals(10, accounts.points(PHONE));
+        assertEquals(10, accounts.points(Counter.CAFE, PHONE));
 
         cleanUp.deleteBills(today, today);
-        assertEquals(10, accounts.points(PHONE));
+        assertEquals(10, accounts.points(Counter.CAFE, PHONE));
+    }
+
+    @Test
+    void cafeAndSnacksKeepTheirOwnCustomersPointsAndSettings() {
+        accounts.saveSetting(Counter.CAFE, true, "10", "1", true);
+        accounts.saveSetting(Counter.SNACKS, false, "50", "2", false);
+        buy("Pay later", false);
+
+        assertEquals(10, accounts.setting(Counter.CAFE).getRupeesPerPoint());
+        assertEquals(50, accounts.setting(Counter.SNACKS).getRupeesPerPoint());
+        assertEquals(1, accounts.customers(Counter.CAFE).size());
+        assertTrue(accounts.customers(Counter.SNACKS).isEmpty());
+        assertEquals(0, accounts.points(Counter.SNACKS, PHONE));
+        same("0", accounts.owes(Counter.SNACKS, PHONE));
+        same("100", accounts.owes(Counter.CAFE, PHONE));
+    }
+
+    @Test
+    void theParcelChargeIsAddedAfterTheDiscountOnlyWhenTicked() {
+        cafeService.saveParcelCharge("10");
+        CafeBill packed = billService.add(null, null, cake);
+        billService.pay(packed.getId(), "Cash", null, ASHA, Discount.of("50", "percent"), false, true);
+        same("10", packed.getParcel());
+        same("60", packed.getTotal()); // half of 100, and the parcel charge in full
+
+        same("100", buy("Cash", false).getTotal());
+
+        CafeSales sales = reportService.sales(LocalDate.now(), LocalDate.now());
+        same("160", sales.total());
+        same("10", sales.parcels());
+        same("200", sales.items().get(0).amount()); // the parcel charge is no item
+        assertThrows(InvalidCashException.class, () -> cafeService.saveParcelCharge("5000"));
     }
 
     @Test
@@ -121,18 +156,18 @@ class CustomerAccountTest {
         assertTrue(message.contains("Paid by: Cash"), message);
         assertFalse(message.contains("GST"), message);
         if (Boolean.getBoolean("show")) System.out.println(message);
-        accounts.saveSetting(false, "", "", false);
+        accounts.saveSetting(Counter.CAFE, false, "", "", false);
         assertNull(accounts.whatsappLink(shop, bill, List.of()));
     }
 
     @Test
     @WithMockUser(roles = "OWNER")
     void theScreensListTheCustomer() throws Exception {
-        accounts.saveSetting(true, "10", "1", true);
+        accounts.saveSetting(Counter.CAFE, true, "10", "1", true);
         CafeBill bill = buy("Pay later", false);
         mvc.perform(get("/cafe/customers")).andExpect(content().string(containsString(PHONE)))
                 .andExpect(content().string(containsString("Save settings")));
-        mvc.perform(get("/snacks/customers").param("phone", PHONE))
+        mvc.perform(get("/cafe/customers").param("phone", PHONE))
                 .andExpect(content().string(containsString("Receive a payment")));
         mvc.perform(get("/cafe/bill/" + bill.getId() + "/receipt"))
                 .andExpect(content().string(containsString("Send on WhatsApp")))

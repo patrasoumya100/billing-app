@@ -12,7 +12,7 @@
   <h1>Admin</h1>
   <p class="subtitle">Logins and housekeeping</p>
   <div class="tiles">
-    <a th:if="${allowed.contains('PROFIT_LOSS')}" class="tile" th:href="@{/profit-loss}"><strong>Profit &amp; Loss</strong><span>Sales, costs and profit by month</span></a>
+    <a th:if="${allowed.contains('PROFIT_LOSS')}" class="tile" th:href="@{/profit-loss}"><strong>Profit &amp; Loss</strong><span>Sales, costs and profit of each module</span></a>
     <a th:if="${isOwner}" class="tile" th:href="@{/users}"><strong>Users &amp; Access</strong><span>Logins, roles and screens</span></a>
     <a th:if="${allowed.contains('CLEAN_UP')}" class="tile" th:href="@{/clean}"><strong>Clean Up</strong><span>Delete old orders, with a backup</span></a>
   </div>

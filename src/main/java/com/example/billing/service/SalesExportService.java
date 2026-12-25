@@ -36,10 +36,10 @@ public class SalesExportService {
                     bill.getItems().stream().map(i -> i.getQuantity() + " x " + i.getName())
                             .collect(Collectors.joining(", ")),
                     bill.getTotal(), status(bill.isPaid(), bill.isCancelled()), text(bill.getPaymentSummary()) + (bill.getPartnerOrderNo() != null ? " " + bill.getPartnerOrderNo() : ""),
-                    text(bill.getCustomerName()), text(bill.getCustomerPhone()), bill.getDiscount()};
+                    text(bill.getCustomerName()), text(bill.getCustomerPhone()), bill.getDiscount(), bill.getParcel()};
         }).toList();
         return excelService.sheets(List.of(new ExportSheet("Bills",
-                new String[]{"Bill No", "Date", "Time", "Table", "Items", "Total (Rs)", "Status", "Paid By", "Customer", "Phone", "Discount (Rs)"}, rows)));
+                new String[]{"Bill No", "Date", "Time", "Table", "Items", "Total (Rs)", "Status", "Paid By", "Customer", "Phone", "Discount (Rs)", "Parcel (Rs)"}, rows)));
     }
 
     public byte[] snackBills(List<SnackBill> bills) {
@@ -48,9 +48,9 @@ public class SalesExportService {
                 bill.getItems().stream().map(line -> line.getSummary())
                         .collect(Collectors.joining(", ")),
                 bill.getTotal(), status(bill.isPaid(), bill.isCancelled()), text(bill.getPayment()) + (bill.getPartnerOrderNo() != null ? " " + bill.getPartnerOrderNo() : ""),
-                text(bill.getCustomerName()), text(bill.getCustomerPhone()), bill.getDiscount()}).toList();
+                text(bill.getCustomerName()), text(bill.getCustomerPhone()), bill.getDiscount(), bill.getParcel()}).toList();
         return excelService.sheets(List.of(new ExportSheet("Bills",
-                new String[]{"Bill No", "Date", "Time", "Items", "Total (Rs)", "Status", "Paid By", "Customer", "Phone", "Discount (Rs)"}, rows)));
+                new String[]{"Bill No", "Date", "Time", "Items", "Total (Rs)", "Status", "Paid By", "Customer", "Phone", "Discount (Rs)", "Parcel (Rs)"}, rows)));
     }
 
     /** What the Summary tab shows. The removed items sheet is left out when there are none. */
@@ -65,6 +65,7 @@ public class SalesExportService {
         totals.add(new Object[]{"Paid bills", sales.bills()});
         totals.add(new Object[]{"Sales (Rs)", sales.total()});
         totals.add(new Object[]{"Discounts Given (Rs)", sales.discounts()});
+        totals.add(new Object[]{"Parcel Charges (Rs)", sales.parcels()});
         sales.byPayment().forEach((way, amount) -> totals.add(new Object[]{way + " (Rs)", amount}));
         totals.add(new Object[]{"Cancelled bills", sales.cancelled()});
 

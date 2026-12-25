@@ -38,7 +38,7 @@
 
     <form class="card" th:if="${isOwner}" th:action="@{${counter.path + '/customers/settings'}}" method="post">
       <h2>Settings</h2>
-      <p class="hint">These apply to café and snacks. Leave the points boxes empty for no reward points.</p>
+      <p class="hint">These apply here only. Leave the points boxes empty for no reward points.</p>
       <label class="choice"><span>Allow pay later</span><input type="checkbox" name="payLater" value="true" th:checked="${setting.payLater}"></label>
       <label class="choice"><span>Show Send on WhatsApp on bills</span><input type="checkbox" name="whatsapp" value="true" th:checked="${!setting.whatsappOff}"></label>
       <div class="filters">
@@ -91,11 +91,10 @@
 
     <div class="card card-flush" th:unless="${visits.isEmpty()}">
       <table>
-        <thead><tr><th>Date</th><th>Where</th><th>Bill No.</th><th>Total (₹)</th><th>Status</th></tr></thead>
+        <thead><tr><th>Date</th><th>Bill No.</th><th>Total (₹)</th><th>Status</th></tr></thead>
         <tbody>
         <tr th:each="visit : ${visits}">
           <td th:text="${#temporals.format(visit.bill().paidAt, 'dd-MM-yyyy HH:mm')}">Date</td>
-          <td th:text="${@brand.section(visit.counter().name() == 'CAFE' ? 'Café' : 'Snacks')}">Café</td>
           <td th:text="${visit.bill().billNo}">1</td>
           <td th:text="${visit.bill().total}">0</td>
           <td th:text="${!visit.bill().paid} ? 'Cancelled' : ${visit.bill().payment}">Cash</td>

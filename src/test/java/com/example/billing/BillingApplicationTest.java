@@ -786,27 +786,35 @@ class BillingApplicationTest {
         productionService.saveStock(today.toString(), java.util.Map.of("issued|" + atta, "2", "wasted|" + atta, "1"));
         expenseService.add(com.example.billing.model.Counter.CAFE, today, "Stock purchase", "80", "UPI", "");
 
-        var report = profitService.report(today, today, today.minusDays(1), today.minusDays(1));
-        var factory = report.columns().get(0);
-        assertEquals(0, new BigDecimal("90").compareTo(factory.cost()));
-        assertEquals(0, new BigDecimal("290").compareTo(factory.profit()));
-        var cafe = report.columns().get(1);
+        var factory = profit(com.example.billing.model.Counter.FACTORY, today);
+        assertEquals(0, new BigDecimal("90").compareTo(factory.column().cost()));
+        assertEquals(0, new BigDecimal("290").compareTo(factory.column().profit()));
+        var cafe = profit(com.example.billing.model.Counter.CAFE, today).column();
         assertEquals(0, new BigDecimal("80").compareTo(cafe.cost()));
         assertEquals(0, BigDecimal.ZERO.compareTo(cafe.spent()));
-        assertEquals(0, new BigDecimal("210").compareTo(report.total().profit()));
-        assertEquals(null, report.change());
+        assertEquals(0, new BigDecimal("-80").compareTo(cafe.profit()));
+        assertEquals(null, factory.change());
 
-        mvc.perform(get("/profit-loss")).andExpect(content().string(containsString("Net profit")));
+        // one module at a time, with nothing added together
+        mvc.perform(get("/profit-loss")).andExpect(content().string(containsString("290.00")))
+                .andExpect(content().string(not(containsString("-80.00"))))
+                .andExpect(content().string(not(containsString(">Total</th>"))));
+        mvc.perform(get("/profit-loss").param("module", "cafe")).andExpect(content().string(containsString("-80.00")))
+                .andExpect(content().string(not(containsString("290.00"))));
         int start = today.getMonthValue() >= 4 ? today.getYear() : today.getYear() - 1;
         mvc.perform(get("/profit-loss").param("view", "year"))
                 .andExpect(content().string(containsString("April " + start + " - March " + (start + 1))))
-                .andExpect(content().string(containsString("210.00")));
+                .andExpect(content().string(containsString("290.00")));
         // dates given the wrong way round are put right
         mvc.perform(get("/profit-loss").param("view", "range").param("from", today.toString())
                         .param("to", today.minusDays(2).toString()))
-                .andExpect(content().string(containsString("210.00")));
+                .andExpect(content().string(containsString("290.00")));
         mvc.perform(get("/expenses")).andExpect(content().string(containsString("Rent")))
                 .andExpect(content().string(not(containsString("value=\"Stock purchase\""))));
+    }
+
+    private com.example.billing.dto.ProfitLoss profit(com.example.billing.model.Counter section, LocalDate day) {
+        return profitService.report(section, day, day, day.minusDays(1), day.minusDays(1));
     }
 
     @Test

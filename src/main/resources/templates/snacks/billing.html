@@ -78,7 +78,7 @@
           <span class="line-amount" th:text="${line.amount()}">0</span>
         </div>
         <div class="line total"><span class="line-name">Total</span><span class="line-amount" th:text="|₹${total}|">₹0</span></div>
-        <th:block th:replace="~{fragments/customer :: fields('snackCustomer', ${total}, @{/snacks/billing/customer})}"></th:block>
+        <th:block th:replace="~{fragments/customer :: fields('snackCustomer', ${total}, @{/snacks/billing/customer}, false)}"></th:block>
         <p class="hint paid-by">Paid by</p>
         <form id="payForm" class="pay" th:action="@{/snacks/billing/pay}" method="post">
           <button th:each="way : ${payments}" type="submit" name="payment" th:value="${way}" th:text="${way}" class="btn">Cash</button>

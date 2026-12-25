@@ -5,6 +5,7 @@ import com.example.billing.model.SaleUnit;
 import com.example.billing.model.SnackItem;
 import com.example.billing.model.SnackSetting;
 import com.example.billing.model.SnackStockEntry;
+import com.example.billing.repository.SnackBillRepository;
 import com.example.billing.repository.SnackItemRepository;
 import com.example.billing.repository.SnackSettingRepository;
 import com.example.billing.repository.SnackStockEntryRepository;
@@ -30,9 +31,11 @@ public class SnackItemService {
     private final SnackItemRepository itemRepository;
     private final SnackStockEntryRepository entryRepository;
     private final SnackSettingRepository settingRepository;
+    private final SnackBillRepository billRepository;
 
-    public SnackItemService(SnackItemRepository itemRepository, SnackStockEntryRepository entryRepository,
+    public SnackItemService(SnackBillRepository billRepository,SnackItemRepository itemRepository, SnackStockEntryRepository entryRepository,
                             SnackSettingRepository settingRepository) {
+        this.billRepository = billRepository;
         this.itemRepository = itemRepository;
         this.entryRepository = entryRepository;
         this.settingRepository = settingRepository;
@@ -41,6 +44,26 @@ public class SnackItemService {
     @Transactional(readOnly = true)
     public List<SnackItem> items() {
         return itemRepository.findAllByOrderByNameAsc();
+    }
+
+    /** Only an item never sold can go: on no bill, nor in the stock records of a bill since cleaned up. */
+    @Transactional(readOnly = true)
+    public boolean canDelete(Long id) {
+        return !billRepository.existsByItemsItemId(id)
+                && !entryRepository.existsByItemIdAndType(id, StockLedger.SOLD);
+    }
+
+    /** Returns the name of the item removed. */
+    public String delete(Long id) {
+        SnackItem item = itemRepository.findById(id)
+                .orElseThrow(() -> new InvalidSnackException("That item is no longer there."));
+        if (!canDelete(id)) {
+            throw new InvalidSnackException(item.getName()
+                    + " has been sold, so it stays. Untick On sale to stop selling it.");
+        }
+        entryRepository.deleteByItemId(id); // or the stock report would still list it
+        itemRepository.delete(item);
+        return item.getName();
     }
 
     /** The categories in use, in order. */
@@ -213,6 +236,12 @@ public class SnackItemService {
         setting.setBillOfSupply(billOfSupply);
         setting.setAddress(clean(address));
         setting.setPhone(clean(phone));
+        settingRepository.save(setting);
+    }
+
+    public void saveParcelCharge(String typed) {
+        SnackSetting setting = setting();
+        setting.setParcelCharge(ParcelCharge.read(typed));
         settingRepository.save(setting);
     }
 
