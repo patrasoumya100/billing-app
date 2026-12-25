@@ -34,7 +34,7 @@ import java.time.YearMonth;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/** The four snacks screens: Billing, Items & Stock, Sales and Setup. */
+/** The four snacks screens: Billing, Inventory, Sales and Setup. */
 @Controller
 @RequestMapping("/snacks")
 public class SnackController {
@@ -218,7 +218,7 @@ public class SnackController {
         return cart != null ? new LinkedHashMap<>(cart) : new LinkedHashMap<>();
     }
 
-    // ---- Items & Stock ----
+    // ---- Inventory ----
 
     /** A scanned code opens its item, or a new item with that barcode. */
     @GetMapping("/items")

@@ -27,7 +27,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-/** The factory's Raw Material screen: the calculator, Recipes and Raw material stock. */
+/** The factory's Material Calculator (with Recipes) and its Inventory of raw material. */
 @Controller
 @RequestMapping("/production")
 public class ProductionController {

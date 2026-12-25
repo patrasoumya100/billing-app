@@ -11,7 +11,7 @@
 <main class="page">
   <h1>Expenses</h1>
   <p class="subtitle" th:if="${counter.name() != 'FACTORY'}">Money spent. Cash expenses are taken off the drawer in Day Closing. Enter goods bought to sell as Stock purchase.</p>
-  <p class="subtitle" th:if="${counter.name() == 'FACTORY'}">Money spent running the factory, such as wages, rent and power. Raw material is counted from Raw material stock, so do not enter it here.</p>
+  <p class="subtitle" th:if="${counter.name() == 'FACTORY'}">Money spent running the factory, such as wages, rent and power. Raw material is counted from Inventory, so do not enter it here.</p>
   <p th:if="${message}" th:text="${message}" class="success"></p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
   <div class="card">

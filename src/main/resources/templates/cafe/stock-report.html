@@ -18,11 +18,11 @@
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <main class="page">
   <th:block th:if="${base == '/cafe/stock'}">
-    <h1>Items &amp; Stock</h1>
+    <h1>Inventory</h1>
     <th:block th:replace="~{fragments/cafe-items-tabs :: tabs('report')}"></th:block>
   </th:block>
   <th:block th:unless="${base == '/cafe/stock'}">
-    <h1>Items &amp; Stock</h1>
+    <h1>Inventory</h1>
   <nav class="tabs">
     <a th:href="@{__${base}__}" th:text="${itemsLabel}">Enter stock</a>
     <a th:href="@{__${base}__/report}" class="active">Stock report</a>

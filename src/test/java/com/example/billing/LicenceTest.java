@@ -106,7 +106,9 @@ class LicenceTest {
         assertEquals("TribeniBakery", brand.getFolder());
         assertEquals("TRIBENI", brand.getEarlierFolder());
         assertEquals(".tribeni-billing", brand.getMemoryFolder());
-        assertEquals(Screen.values().length, licence.features().size());
+        // what is sold with another screen need not be named
+        Features tribeni = new Features(licence);
+        assertEquals(List.of(Screen.values()), tribeni.screens());
         assertEquals("Shop Billing", new Brand(null).getName());
     }
 

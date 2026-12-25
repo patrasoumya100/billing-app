@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title th:text="'Café Items &amp; Stock | ' + ${@brand.name}">Café Items &amp; Stock | Shop Billing</title>
+  <title th:text="'Café Inventory | ' + ${@brand.name}">Café Inventory | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>td input[type="number"] { width: 110px; } td input[type="checkbox"] { width: auto; } th select { width: auto; font: inherit; }</style>
 </head>
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <main class="page">
-  <h1>Items &amp; Stock</h1>
+  <h1>Inventory</h1>
   <th:block th:replace="~{fragments/cafe-items-tabs :: tabs('stock')}"></th:block>
   <p class="subtitle">Enter what arrived and what was thrown away. Ordering takes items out, and what is left carries over to the next day.
     Tick Count stock only for items you keep, such as cakes and cold drinks.</p>

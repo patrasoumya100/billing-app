@@ -58,8 +58,8 @@ public class ShopWindow {
             Map<String, JCheckBox> menus = new HashMap<>();
             for (Screen screen : Screen.values()) {
                 if (screen.getSection().equals(section)) {
-                    features.put(screen, menus.computeIfAbsent(screen.getMenuLabel(), menu -> {
-                        JCheckBox box = new JCheckBox(menu);
+                    features.put(screen, menus.computeIfAbsent(screen.soldWith().getMenuLabel(), menu -> {
+                        JCheckBox box = new JCheckBox(screen == Screen.PRODUCTION ? menu + " & Inventory" : menu);
                         column.add(box);
                         return box;
                     }));

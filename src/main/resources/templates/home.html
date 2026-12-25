@@ -21,7 +21,8 @@
     <a th:if="${allowed.contains('NEW_ORDER')}" class="tile" th:href="@{/order-form}"><svg class="icon" aria-hidden="true"><use href="#i-receipt"></use></svg><strong>Billing</strong><span>Create and print a bill</span></a>
     <a th:if="${allowed.contains('DAILY_ORDERS')}" class="tile" th:href="@{/daily-orders}"><svg class="icon" aria-hidden="true"><use href="#i-clipboard"></use></svg><strong>Daily Orders</strong><span>Enter the day's orders</span></a>
     <a th:if="${allowed.contains('DAILY_TOTALS')}" class="tile" th:href="@{/daily-totals}"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg><strong>Production Demand</strong><span>Quantity of each item due</span></a>
-    <a th:if="${allowed.contains('PRODUCTION')}" class="tile" th:href="@{/production}"><svg class="icon" aria-hidden="true"><use href="#i-flask"></use></svg><strong>Raw Material</strong><span>Calculator, recipes and stock</span></a>
+    <a th:if="${allowed.contains('PRODUCTION')}" class="tile" th:href="@{/production}"><svg class="icon" aria-hidden="true"><use href="#i-flask"></use></svg><strong>Material Calculator</strong><span>Recipes and material needed</span></a>
+    <a th:if="${allowed.contains('INVENTORY')}" class="tile" th:href="@{/production/materials}"><svg class="icon" aria-hidden="true"><use href="#i-box"></use></svg><strong>Inventory</strong><span>Raw material received, issued and left</span></a>
     <a th:if="${allowed.contains('CUSTOMER_ORDERS')}" class="tile" th:href="@{/view-order}"><svg class="icon" aria-hidden="true"><use href="#i-list"></use></svg><strong>Orders</strong><span>Look up orders by customer and date</span></a>
     <a th:if="${allowed.contains('CUSTOMER_SALES') or allowed.contains('ITEM_SALES') or allowed.contains('TRENDS')}" class="tile" th:href="${allowed.contains('CUSTOMER_SALES')} ? @{/sales-summary} : (${allowed.contains('ITEM_SALES')} ? @{/particular-sales} : @{/trends})"><svg class="icon" aria-hidden="true"><use href="#i-chart"></use></svg><strong>Sales</strong><span>By customer, by item and trends</span></a>
     <a th:if="${allowed.contains('FACTORY_EXPENSES')}" class="tile" th:href="@{/expenses}"><svg class="icon" aria-hidden="true"><use href="#i-wallet"></use></svg><strong>Expenses</strong><span>Money spent</span></a>
@@ -31,7 +32,7 @@
     <h2 class="section-title" th:if="${both and sections.containsKey('Café')}" th:text="${@brand.section('Café')}">Café</h2>
     <div class="tiles" th:if="${sections.containsKey('Café')}">
       <a th:if="${allowed.contains('CAFE_TABLES')}" class="tile" th:href="@{/cafe/tables}"><svg class="icon" aria-hidden="true"><use href="#i-grid"></use></svg><strong>Tables</strong><span>Orders, bills and payment</span></a>
-      <a th:if="${allowed.contains('CAFE_MENU') or allowed.contains('CAFE_STOCK')}" class="tile" th:href="${allowed.contains('CAFE_MENU')} ? @{/cafe/menu} : @{/cafe/stock}"><svg class="icon" aria-hidden="true"><use href="#i-box"></use></svg><strong>Items &amp; Stock</strong><span>Menu, prices and what is left</span></a>
+      <a th:if="${allowed.contains('CAFE_MENU') or allowed.contains('CAFE_STOCK')}" class="tile" th:href="${allowed.contains('CAFE_MENU')} ? @{/cafe/menu} : @{/cafe/stock}"><svg class="icon" aria-hidden="true"><use href="#i-box"></use></svg><strong>Inventory</strong><span>Menu, prices and what is left</span></a>
       <a th:if="${allowed.contains('CAFE_SALES')}" class="tile" th:href="@{/cafe/sales}"><svg class="icon" aria-hidden="true"><use href="#i-chart"></use></svg><strong>Sales</strong><span>Bills, takings and trends</span></a>
       <!-- for those allowed the bills without the sales figures -->
       <a th:if="${allowed.contains('CAFE_BILLS') and !allowed.contains('CAFE_SALES')}" class="tile" th:href="@{/cafe/bills}"><svg class="icon" aria-hidden="true"><use href="#i-chart"></use></svg><strong>Sales</strong><span>Reprint or cancel a bill</span></a>
@@ -43,7 +44,7 @@
     <h2 class="section-title" th:if="${both and sections.containsKey('Snacks')}" th:text="${@brand.section('Snacks')}">Snacks</h2>
     <div class="tiles" th:if="${sections.containsKey('Snacks')}">
       <a th:if="${allowed.contains('SNACK_BILLING')}" class="tile" th:href="@{/snacks/billing}"><svg class="icon" aria-hidden="true"><use href="#i-receipt"></use></svg><strong>Billing</strong><span>Scan and take payment</span></a>
-      <a th:if="${allowed.contains('SNACK_ITEMS')}" class="tile" th:href="@{/snacks/items}"><svg class="icon" aria-hidden="true"><use href="#i-box"></use></svg><strong>Items &amp; Stock</strong><span>Barcodes, prices and what arrived</span></a>
+      <a th:if="${allowed.contains('SNACK_ITEMS')}" class="tile" th:href="@{/snacks/items}"><svg class="icon" aria-hidden="true"><use href="#i-box"></use></svg><strong>Inventory</strong><span>Barcodes, prices and what arrived</span></a>
       <a th:if="${allowed.contains('SNACK_SALES')}" class="tile" th:href="@{/snacks/sales/summary}"><svg class="icon" aria-hidden="true"><use href="#i-chart"></use></svg><strong>Sales</strong><span>Bills, takings and trends</span></a>
       <a th:if="${allowed.contains('SNACK_EXPENSES')}" class="tile" th:href="@{/snacks/expenses}"><svg class="icon" aria-hidden="true"><use href="#i-wallet"></use></svg><strong>Expenses</strong><span>Money spent</span></a>
       <a th:if="${allowed.contains('SNACK_DAY_CLOSE')}" class="tile" th:href="@{/snacks/day-close}"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg><strong>Day Closing</strong><span>Count the cash at the end of the day</span></a>

@@ -52,7 +52,7 @@ public class ExpenseService {
         Set<String> types = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         types.addAll(repository.types(counter.name()));
         types.addAll(COMMON);
-        // the factory's material is counted from the Raw material stock, so it is not offered there
+        // the factory's material is counted from Inventory, so it is not offered there
         if (counter != Counter.FACTORY) {
             types.add(STOCK_PURCHASE);
         }

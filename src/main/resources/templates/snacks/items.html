@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title th:text="'Items & Stock | ' + ${@brand.name}">Items & Stock | Shop Billing</title>
+  <title th:text="'Inventory | ' + ${@brand.name}">Inventory | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
     .filters .grow { flex: 1; min-width: 220px; }
@@ -17,7 +17,7 @@
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <main class="page">
-  <h1>Items &amp; Stock</h1>
+  <h1>Inventory</h1>
   <nav class="tabs">
     <a th:href="@{/snacks/items}" class="active">Items</a>
     <a th:href="@{/snacks/items/report}">Stock report</a>

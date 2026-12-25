@@ -132,6 +132,12 @@ class ProductionTest {
     void onlyThoseAllowedOpenProduction() throws Exception {
         var staff = user("s").authorities(new SimpleGrantedAuthority(Screen.PRODUCTION.authority()));
         mvc.perform(get("/production").with(staff)).andExpect(status().isOk());
+        // the stock is its own menu, given to a role on its own
+        mvc.perform(get("/production/materials").with(staff)).andExpect(status().isForbidden());
+        var keeper = user("k").authorities(new SimpleGrantedAuthority(Screen.INVENTORY.authority()));
+        mvc.perform(get("/production/materials").with(keeper)).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Raw material inventory")));
+        mvc.perform(get("/production/recipes").with(keeper)).andExpect(status().isForbidden());
         mvc.perform(get("/production").with(user("n").authorities(new SimpleGrantedAuthority(Screen.NEW_ORDER.authority()))))
                 .andExpect(status().isForbidden());
     }

@@ -4,7 +4,6 @@
 <nav th:fragment="tabs(active)" class="tabs">
   <a th:href="@{/production}" th:classappend="${active == 'daily'} ? 'active'">Material calculator</a>
   <a th:href="@{/production/recipes}" th:classappend="${active == 'recipes'} ? 'active'">Recipes</a>
-  <a th:href="@{/production/materials}" th:classappend="${active == 'materials'} ? 'active'">Raw material stock</a>
 </nav>
 </body>
 </html>
