@@ -206,7 +206,7 @@ public class SnackBillService {
         if (usePoints && !online) {
             int points = accounts.redeemable(Counter.SNACKS, customer.phone(), bill.getTotal());
             if (points > 0) {
-                bill.usePoints(points, accounts.setting().getPointValue().multiply(BigDecimal.valueOf(points)));
+                bill.usePoints(points, accounts.setting(Counter.SNACKS).getPointValue().multiply(BigDecimal.valueOf(points)));
             }
         }
         bill.setPointsEarned(online ? 0 : accounts.earned(Counter.SNACKS, customer.phone(), bill.getTotal()));
@@ -381,7 +381,7 @@ public class SnackBillService {
     /** Clean up. */
     public void delete(LocalDate from, LocalDate to) {
         List<SnackBill> bills = closedBills(from, to);
-        accounts.carryPoints(bills);
+        accounts.carryPoints(Counter.SNACKS, bills);
         billRepository.deleteAll(bills);
     }
 }

@@ -1,5 +1,6 @@
 package com.example.billing.controller;
 
+import com.example.billing.model.Counter;
 import com.example.billing.service.ProfitService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
@@ -11,6 +12,7 @@ import java.time.LocalDate;
 import java.time.Month;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 /** Profit &amp; Loss by month, financial year or between dates: the owner's alone, in shops that bought it. */
 @Controller
@@ -26,6 +28,7 @@ public class ProfitController {
     public String show(@RequestParam(defaultValue = "month") String view,
                        @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM") YearMonth month,
                        @RequestParam(required = false) Integer year,
+                       @RequestParam(required = false) String module,
                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                        Model model) {
@@ -70,7 +73,13 @@ public class ProfitController {
         model.addAttribute("thisYear", thisYear);
         model.addAttribute("from", start);
         model.addAttribute("to", end);
-        model.addAttribute("report", profitService.report(start, end, beforeStart, beforeEnd));
+        // the part asked for, or else the first the shop has
+        List<Counter> sections = profitService.sections();
+        Counter section = sections.stream().filter(one -> one.name().equalsIgnoreCase(module)).findFirst()
+                .orElse(sections.isEmpty() ? Counter.FACTORY : sections.get(0));
+        model.addAttribute("modules", sections);
+        model.addAttribute("module", section.name().toLowerCase(java.util.Locale.ROOT));
+        model.addAttribute("report", profitService.report(section, start, end, beforeStart, beforeEnd));
         return "admin/profit-loss";
     }
 

@@ -59,6 +59,7 @@
     <div class="actions">
       <a class="btn btn-secondary" th:href="@{/snacks/items}">Cancel</a>
       <button type="submit" class="btn">Save</button>
+      <button type="submit" class="btn btn-secondary" th:if="${canDelete}" th:formaction="@{/snacks/items/delete}" formnovalidate>Delete</button>
     </div>
   </form>
 

@@ -28,6 +28,8 @@ import java.util.Set;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -47,6 +49,28 @@ class SnackTest {
     private SnackBillService billService;
     @Autowired
     private CleanUpService cleanUpService;
+
+    @Test
+    @WithMockUser(roles = "OWNER")
+    void onlyAnItemNeverSoldCanBeDeleted() throws Exception {
+        SnackItem mistake = itemService.save(null, "", "Uncle chips", "40", "0", true, "", "", "Snacks");
+        SnackItem stocked = itemService.save(null, "", "Coke", "50", "0", true, "5", "", "Snacks");
+
+        assertTrue(itemService.canDelete(mistake.getId()));
+        assertTrue(itemService.canDelete(stocked.getId())); // stock entered, but none sold
+        java.util.Map<Long, Integer> cart = new java.util.LinkedHashMap<>();
+        billService.add(cart, stocked.getId());
+        billService.pay(cart, "Cash");
+        assertFalse(itemService.canDelete(stocked.getId()));
+        assertThrows(InvalidSnackException.class, () -> itemService.delete(stocked.getId()));
+        // the first press only asks
+        mvc.perform(post("/snacks/items/delete").param("id", "" + mistake.getId()))
+                .andExpect(content().string(containsString("Delete Uncle chips?")));
+        assertEquals(2, itemService.items().size());
+        mvc.perform(post("/snacks/items/delete").param("id", "" + mistake.getId()).param("confirmed", "true"))
+                .andExpect(redirectedUrl("/snacks/items"));
+        assertEquals(1, itemService.items().size());
+    }
 
     @Test
     void itemsAreGroupedByTheShopsOwnCategories() {

@@ -269,7 +269,7 @@ public class CafeBillService {
         if (usePoints) {
             int points = accounts.redeemable(Counter.CAFE, customer.phone(), total);
             if (points > 0) {
-                total = total.subtract(accounts.setting().getPointValue().multiply(BigDecimal.valueOf(points)));
+                total = total.subtract(accounts.setting(Counter.CAFE).getPointValue().multiply(BigDecimal.valueOf(points)));
             }
         }
         BigDecimal part;
@@ -367,7 +367,7 @@ public class CafeBillService {
         if (usePoints && !online) {
             int points = accounts.redeemable(Counter.CAFE, customer.phone(), bill.getTotal());
             if (points > 0) {
-                bill.usePoints(points, accounts.setting().getPointValue().multiply(BigDecimal.valueOf(points)));
+                bill.usePoints(points, accounts.setting(Counter.CAFE).getPointValue().multiply(BigDecimal.valueOf(points)));
             }
         }
         bill.setPointsEarned(online ? 0 : accounts.earned(Counter.CAFE, customer.phone(), bill.getTotal()));

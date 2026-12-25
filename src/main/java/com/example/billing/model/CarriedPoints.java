@@ -11,15 +11,18 @@ public class CarriedPoints {
     private Long id;
     private String phone;
     private int points;
+    private String counter; // null on rows saved while café and snacks shared their points
 
     public CarriedPoints() {
     }
 
-    public CarriedPoints(String phone, int points) {
+    public CarriedPoints(Counter counter, String phone, int points) {
+        this.counter = counter.name();
         this.phone = phone;
         this.points = points;
     }
 
     public String getPhone() { return phone; }
     public int getPoints() { return points; }
+    public String getCounter() { return counter; }
 }

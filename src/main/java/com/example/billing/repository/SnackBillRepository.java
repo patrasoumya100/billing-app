@@ -14,6 +14,9 @@ public interface SnackBillRepository extends JpaRepository<SnackBill, Long> {
 
     List<SnackBill> findByCustomerPhoneNotNull();
 
+    /** Whether any bill, cancelled ones too, has this item on it. */
+    boolean existsByItemsItemId(Long itemId);
+
     boolean existsByPaymentAndPartnerOrderNoAndStatus(String payment, String partnerOrderNo, String status);
 
     java.util.Optional<SnackBill> findFirstByCustomerPhoneAndCustomerNameNotNullOrderByPaidAtDesc(String customerPhone);

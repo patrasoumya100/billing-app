@@ -237,11 +237,30 @@ public class SnackController {
             }
         }
         model.addAttribute("item", item);
+        model.addAttribute("canDelete", item != null && itemService.canDelete(item.getId()));
         model.addAttribute("adding", add && item == null);
         model.addAttribute("items", itemService.items());
         model.addAttribute("categories", itemService.categories());
         model.addAttribute("saleUnits", SaleUnit.values());
         return "snacks/items";
+    }
+
+    @PostMapping("/items/delete")
+    public String delete(@RequestParam Long id, @RequestParam(defaultValue = "false") boolean confirmed,
+                         HttpServletRequest request, Model model, RedirectAttributes redirect) {
+        try {
+            if (!confirmed) {
+                String name = itemService.items().stream().filter(one -> one.getId().equals(id))
+                        .map(SnackItem::getName).findFirst().orElse("this item");
+                return Confirmation.ask(model, request, "Delete " + name + "?",
+                        List.of("It has never been sold. Its stock records are deleted too", "This cannot be undone"),
+                        "Yes, delete", "/snacks/items?id=" + id);
+            }
+            redirect.addFlashAttribute("message", itemService.delete(id) + " deleted.");
+        } catch (InvalidSnackException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/snacks/items";
     }
 
     @PostMapping("/items/save")

@@ -47,7 +47,7 @@ public class CafeCleanUpService {
 
     public void deleteBills(LocalDate start, LocalDate end) {
         List<CafeBill> bills = closedBills(start, end);
-        accounts.carryPoints(bills);
+        accounts.carryPoints(com.example.billing.model.Counter.CAFE, bills);
         billRepository.deleteAll(bills);
         removalRepository.deleteAll(removalRepository.findByRemovedAtBetweenOrderById(
                 start.atStartOfDay(), end.atTime(23, 59, 59, 999_999_000)));

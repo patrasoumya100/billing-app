@@ -12,7 +12,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
 
-/** The Customers screen of café and snacks. Both show the same customers. */
+/** The Customers screen of café and of snacks, each with its own customers and settings. */
 @Controller
 public class CustomerAccountController {
 
@@ -29,14 +29,15 @@ public class CustomerAccountController {
     }
 
     @GetMapping({"/cafe/customers", "/snacks/customers"})
-    public String customers(@RequestParam(required = false) String phone, Model model) {
+    public String customers(@ModelAttribute("counter") Counter counter,
+                            @RequestParam(required = false) String phone, Model model) {
         if (phone == null) {
-            model.addAttribute("customers", accounts.customers());
-            model.addAttribute("setting", accounts.setting());
+            model.addAttribute("customers", accounts.customers(counter));
+            model.addAttribute("setting", accounts.setting(counter));
         } else {
-            model.addAttribute("one", accounts.summary(phone));
-            model.addAttribute("visits", accounts.visits(phone));
-            model.addAttribute("payments", accounts.payments(phone));
+            model.addAttribute("one", accounts.summary(counter, phone));
+            model.addAttribute("visits", accounts.visits(counter, phone));
+            model.addAttribute("payments", accounts.payments(counter, phone));
             model.addAttribute("ways", CustomerAccountService.COLLECT_BY);
         }
         return "cash/customers";
@@ -83,7 +84,7 @@ public class CustomerAccountController {
                            @RequestParam(defaultValue = "") String pointValue,
                            @RequestParam(defaultValue = "false") boolean whatsapp, RedirectAttributes redirect) {
         try {
-            accounts.saveSetting(payLater, rupeesPerPoint, pointValue, whatsapp);
+            accounts.saveSetting(counter, payLater, rupeesPerPoint, pointValue, whatsapp);
             redirect.addFlashAttribute("message", "Settings saved.");
         } catch (InvalidCashException e) {
             redirect.addFlashAttribute("error", e.getMessage());

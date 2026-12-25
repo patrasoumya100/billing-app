@@ -18,7 +18,7 @@ import java.time.LocalDate;
 import java.util.*;
 
 /**
- * Sales, less GST, less the cost of goods, less expenses. The cost of goods is the raw material used and
+ * Factory, café and snacks each have their own: sales, less GST, less the cost of goods, less expenses. The cost of goods is the raw material used and
  * wasted in the factory, and what was entered as Stock purchase for the café and snacks.
  */
 @Service
@@ -47,48 +47,55 @@ public class ProfitService {
         this.features = features;
     }
 
-    /** The period, with its profit compared to that of {@code beforeFrom} to {@code beforeTo}. */
-    public ProfitLoss report(LocalDate from, LocalDate to, LocalDate beforeFrom, LocalDate beforeTo) {
-        Set<String> unpriced = new TreeSet<>();
-        List<ProfitLoss.Column> columns = columns(from, to, unpriced);
-        ProfitLoss.Column total = add(columns);
-        BigDecimal before = add(columns(beforeFrom, beforeTo, new HashSet<>())).profit();
-        Integer change = before.signum() == 0 ? null : total.profit().subtract(before)
-                .multiply(BigDecimal.valueOf(100)).divide(before.abs(), 0, RoundingMode.HALF_UP).intValue();
-        return new ProfitLoss(columns, total, List.copyOf(total.expenses().keySet()), change,
-                List.copyOf(unpriced));
+    /** The parts of the business the shop has, factory first. */
+    public List<Counter> sections() {
+        // Clean Up serves every section, so it does not by itself give the shop a factory
+        Set<String> names = new HashSet<>();
+        features.screens().stream().filter(screen -> screen != Screen.CLEAN_UP && !screen.isOwnerOnly())
+                .forEach(screen -> names.add(screen.getSection()));
+        List<Counter> sections = new ArrayList<>();
+        if (names.contains("Factory")) {
+            sections.add(Counter.FACTORY);
+        }
+        if (names.contains("Café")) {
+            sections.add(Counter.CAFE);
+        }
+        if (names.contains("Snacks")) {
+            sections.add(Counter.SNACKS);
+        }
+        return sections;
     }
 
-    private List<ProfitLoss.Column> columns(LocalDate from, LocalDate to, Set<String> unpriced) {
-        // only the parts of the business the shop has
-        Set<String> sections = new HashSet<>();
-        // Clean Up serves every section, so it does not by itself give the shop a factory
-        features.screens().stream().filter(screen -> screen != Screen.CLEAN_UP)
-                .forEach(screen -> sections.add(screen.getSection()));
-        List<ProfitLoss.Column> columns = new ArrayList<>();
-        if (sections.contains("Factory")) {
-            ProductionReport material = productionService.report(from, to);
-            material.materials().stream()
-                    .filter(one -> !one.priced() && one.used().add(one.wasted()).signum() > 0)
-                    .forEach(one -> unpriced.add(one.name()));
-            BigDecimal sales = orderRepository.findByDateBetween(from, to).stream().map(Order::getTotalAmount)
-                    .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
-            columns.add(column("Factory", Counter.FACTORY, sales, BigDecimal.ZERO,
-                    material.usedCost().add(material.loss()), from, to));
-        }
-        if (sections.contains("Café")) {
+    /** One part's period, with its profit compared to that of {@code beforeFrom} to {@code beforeTo}. */
+    public ProfitLoss report(Counter section, LocalDate from, LocalDate to, LocalDate beforeFrom, LocalDate beforeTo) {
+        Set<String> unpriced = new TreeSet<>();
+        ProfitLoss.Column column = column(section, from, to, unpriced);
+        BigDecimal before = column(section, beforeFrom, beforeTo, new HashSet<>()).profit();
+        Integer change = before.signum() == 0 ? null : column.profit().subtract(before)
+                .multiply(BigDecimal.valueOf(100)).divide(before.abs(), 0, RoundingMode.HALF_UP).intValue();
+        return new ProfitLoss(column, change, List.copyOf(unpriced));
+    }
+
+    private ProfitLoss.Column column(Counter section, LocalDate from, LocalDate to, Set<String> unpriced) {
+        if (section == Counter.CAFE) {
             CafeSales sales = cafeReports.sales(from, to);
             var setting = cafeService.setting();
-            columns.add(column("Café", Counter.CAFE, sales.total(),
-                    gst(sales, setting.isBillOfSupply(), setting.getGstin()), BigDecimal.ZERO, from, to));
+            return column("Café", section, sales.total(),
+                    gst(sales, setting.isBillOfSupply(), setting.getGstin()), BigDecimal.ZERO, from, to);
         }
-        if (sections.contains("Snacks")) {
+        if (section == Counter.SNACKS) {
             CafeSales sales = snackBills.sales(from, to);
             var setting = snackItems.setting();
-            columns.add(column("Snacks", Counter.SNACKS, sales.total(),
-                    gst(sales, setting.isBillOfSupply(), setting.getGstin()), BigDecimal.ZERO, from, to));
+            return column("Snacks", section, sales.total(),
+                    gst(sales, setting.isBillOfSupply(), setting.getGstin()), BigDecimal.ZERO, from, to);
         }
-        return columns;
+        ProductionReport material = productionService.report(from, to);
+        material.materials().stream()
+                .filter(one -> !one.priced() && one.used().add(one.wasted()).signum() > 0)
+                .forEach(one -> unpriced.add(one.name()));
+        BigDecimal sales = orderRepository.findByDateBetween(from, to).stream().map(Order::getTotalAmount)
+                .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return column("Factory", section, sales, BigDecimal.ZERO, material.usedCost().add(material.loss()), from, to);
     }
 
     /** GST is taken off only when the bills charge it: a Tax Invoice of a shop with a GSTIN. */
@@ -114,17 +121,5 @@ public class ProfitService {
             }
         }
         return new ProfitLoss.Column(section, sales, gst, cost, expenses);
-    }
-
-    private static ProfitLoss.Column add(List<ProfitLoss.Column> columns) {
-        BigDecimal sales = BigDecimal.ZERO, gst = BigDecimal.ZERO, cost = BigDecimal.ZERO;
-        Map<String, BigDecimal> expenses = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-        for (ProfitLoss.Column column : columns) {
-            sales = sales.add(column.sales());
-            gst = gst.add(column.gst());
-            cost = cost.add(column.cost());
-            column.expenses().forEach((type, amount) -> expenses.merge(type, amount, BigDecimal::add));
-        }
-        return new ProfitLoss.Column("Total", sales, gst, cost, expenses);
     }
 }

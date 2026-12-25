@@ -45,8 +45,8 @@ class SnacksOnlyProfitTest {
     @WithMockUser(roles = "OWNER")
     void profitShowsSnacksAlone() throws Exception {
         mvc.perform(get("/profit-loss"))
-                .andExpect(content().string(containsString(">Snacks</th>")))
-                .andExpect(content().string(not(containsString(">Factory</th>"))))
+                .andExpect(content().string(containsString("Snacks Profit &amp; Loss")))
+                .andExpect(content().string(not(containsString("module=factory"))))
                 .andExpect(content().string(not(containsString(">Total</th>"))))
                 .andExpect(content().string(not(containsString("Factory cost of goods"))));
     }
