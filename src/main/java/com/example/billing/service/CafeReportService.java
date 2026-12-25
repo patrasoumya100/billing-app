@@ -65,7 +65,8 @@ public class CafeReportService {
                 List.copyOf(taxes.values()),
                 (int) all.stream().filter(CafeBill::isCancelled).count(),
                 removalRepository.findByRemovedAtBetweenOrderById(from.atStartOfDay(), to.plusDays(1).atStartOfDay()),
-                paid.stream().map(CafeBill::getDiscount).reduce(BigDecimal.ZERO, BigDecimal::add));
+                paid.stream().map(CafeBill::getDiscount).reduce(BigDecimal.ZERO, BigDecimal::add),
+                paid.stream().map(CafeBill::getParcel).reduce(BigDecimal.ZERO, BigDecimal::add));
     }
 
     /** Best sellers, menu items nobody bought, and takings by day and by hour, from paid bills. */
@@ -104,7 +105,7 @@ public class CafeReportService {
         // a split bill has no table, so go by the name, which it keeps
         String type = bill.getPartnerOrderNo() != null ? bill.getPayment()
                 : bill.getTableName().startsWith("Takeaway") ? "Takeaway" : "Table";
-        return new SalesOverviews.Sale(bill.getTotal(), bill.getPaidBy(), type, lines);
+        return new SalesOverviews.Sale(bill.getTotal(), bill.getParcel(), bill.getPaidBy(), type, lines);
     }
 
 }

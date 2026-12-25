@@ -154,10 +154,11 @@ public class CafeBillController {
                            @RequestParam(defaultValue = "") String customerPhone,
                            @RequestParam(defaultValue = "") String discountValue,
                            @RequestParam(defaultValue = "") String discountType,
-                           @RequestParam(defaultValue = "") String usePoints, RedirectAttributes redirect) {
+                           @RequestParam(defaultValue = "") String usePoints,
+                      @RequestParam(defaultValue = "") String parcel, RedirectAttributes redirect) {
         try {
             CafeBill bill = billService.payInParts(id, cash, otherWay, new BillCustomer(customerName, customerPhone),
-                    Discount.of(discountValue, discountType), usePoints.equals("yes"));
+                    Discount.of(discountValue, discountType), usePoints.equals("yes"), parcel.equals("yes"));
             redirect.addFlashAttribute("message", bill.getTableName() + ": " + bill.getPaymentText() + ".");
             return "redirect:/cafe/bill/" + id + "/receipt?print=true";
         } catch (InvalidCafeException e) {
@@ -233,10 +234,11 @@ public class CafeBillController {
                       @RequestParam(defaultValue = "") String customerPhone,
                       @RequestParam(defaultValue = "") String discountValue,
                       @RequestParam(defaultValue = "") String discountType,
-                      @RequestParam(defaultValue = "") String usePoints, RedirectAttributes redirect) {
+                      @RequestParam(defaultValue = "") String usePoints,
+                      @RequestParam(defaultValue = "") String parcel, RedirectAttributes redirect) {
         try {
             CafeBill bill = billService.pay(id, payment, orderNo, new BillCustomer(customerName, customerPhone),
-                    Discount.of(discountValue, discountType), usePoints.equals("yes"));
+                    Discount.of(discountValue, discountType), usePoints.equals("yes"), parcel.equals("yes"));
             redirect.addFlashAttribute("message",
                     bill.getTableName() + ": ₹" + bill.getTotal() + (CustomerAccountService.onCredit(bill) ? " to be paid later"
                             : bill.getPartnerOrderNo() != null
@@ -303,6 +305,7 @@ public class CafeBillController {
             model.addAttribute("otherBills", open.stream().filter(other -> !other.getId().equals(bill.getId())).toList());
         }
         model.addAttribute("payLater", accounts.payLater(Counter.CAFE));
+        model.addAttribute("parcelCharge", cafeService.setting().getParcelCharge());
         model.addAttribute("pointsOn", accounts.pointsOn(Counter.CAFE));
         return "cafe/order";
     }

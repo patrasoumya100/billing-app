@@ -19,6 +19,7 @@ public interface CustomerBill {
     LocalDateTime getPaidAt();
     BigDecimal getTotal();
     BigDecimal getDiscount();
+    BigDecimal getParcel();
     BigDecimal getPointsAmount();
     String getPaymentSummary();
     boolean isPaid();

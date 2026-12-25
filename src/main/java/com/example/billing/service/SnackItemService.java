@@ -239,6 +239,12 @@ public class SnackItemService {
         settingRepository.save(setting);
     }
 
+    public void saveParcelCharge(String typed) {
+        SnackSetting setting = setting();
+        setting.setParcelCharge(ParcelCharge.read(typed));
+        settingRepository.save(setting);
+    }
+
     public void savePartners(List<String> chosen) {
         SnackSetting setting = setting();
         setting.setPartners(chosen);

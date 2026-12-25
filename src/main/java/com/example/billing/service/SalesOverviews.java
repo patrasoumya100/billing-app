@@ -14,7 +14,7 @@ final class SalesOverviews {
     private static final List<String> COLOURS = List.of("#c8332b", "#4f46e5", "#15803d", "#d97706", "#0891b2", "#64748b");
 
     /** A paid bill: what was paid by each way, how it was ordered, and its lines' amounts by category. */
-    record Sale(BigDecimal total, Map<String, BigDecimal> paidBy, String orderType,
+    record Sale(BigDecimal total, BigDecimal parcel, Map<String, BigDecimal> paidBy, String orderType,
                 Map<String, BigDecimal> categories) {
     }
 
@@ -41,7 +41,10 @@ final class SalesOverviews {
         Map<String, BigDecimal> shares = new LinkedHashMap<>();
         if (subtotal.signum() > 0) {
             sale.categories().forEach((category, amount) -> shares.put(category,
-                    amount.multiply(sale.total()).divide(subtotal, 4, RoundingMode.HALF_UP)));
+                    amount.multiply(sale.total().subtract(sale.parcel())).divide(subtotal, 4, RoundingMode.HALF_UP)));
+        }
+        if (sale.parcel().signum() > 0) {
+            shares.put("Parcel charge", sale.parcel());
         }
         return shares;
     }

@@ -2,11 +2,15 @@
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
 <body>
 <!-- optional name, phone and discount, sent with the form #payForm and with an online order -->
-<div class="customer" th:fragment="fields(key, subtotal, lookup)" th:data-lookup="${lookup}" th:data-key="${key}" th:data-subtotal="${subtotal}">
+<div class="customer" th:fragment="fields(key, subtotal, lookup, parcelOn)" th:data-lookup="${lookup}" th:data-key="${key}" th:data-subtotal="${subtotal}"
+     th:data-parcel="${parcelCharge}">
   <div class="discount">
     <input type="number" name="discountValue" form="payForm" min="0" step="0.01" placeholder="Discount (optional)" aria-label="Discount">
     <select name="discountType" form="payForm" aria-label="Discount in"><option value="percent">%</option><option value="rupees">₹</option></select>
   </div>
+  <label class="parcel" th:if="${parcelCharge != null}" style="display: flex; justify-content: space-between; gap: 8px; align-items: center;">
+    <span><input type="checkbox" name="parcel" value="yes" form="payForm" th:checked="${parcelOn}" style="width: auto;"> Parcel charge</span>
+    <span th:text="|+₹${parcelCharge}|">+₹10</span></label>
   <div class="line total to-pay" hidden><span class="line-name">To pay <small></small></span><span class="line-amount"></span></div>
   <input type="tel" name="customerPhone" form="payForm" maxlength="17" autocomplete="off" placeholder="Phone (optional)" aria-label="Phone number"
          pattern="(\+91[ \-]?)?[0-9]{5}[ \-]?[0-9]{5}" title="A 10 digit phone number">
@@ -21,9 +25,16 @@
     const key = customer.dataset.key;
     const inputs = [...customer.querySelectorAll('input, select')];
     const kept = JSON.parse(sessionStorage.getItem(key) || '{}');
+    // a tick box is kept as "yes" or "no", and sent only when ticked
+    const valueOf = input => input.type !== 'checkbox' ? input.value : input.checked ? 'yes' : 'no';
+    const keep = () => sessionStorage.setItem(key, JSON.stringify(Object.fromEntries(inputs.map(one => [one.name, valueOf(one)]))));
     inputs.forEach(input => {
-      input.value = kept[input.name] || (input.tagName === 'SELECT' ? input.options[0].value : '');
-      input.addEventListener('input', () => sessionStorage.setItem(key, JSON.stringify(Object.fromEntries(inputs.map(one => [one.name, one.value])))));
+      if (input.type === 'checkbox') {
+        if (kept[input.name]) input.checked = kept[input.name] === 'yes';
+      } else {
+        input.value = kept[input.name] || (input.tagName === 'SELECT' ? input.options[0].value : '');
+      }
+      input.addEventListener('input', keep);
       // Enter here must not take the payment
       input.addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
     });
@@ -46,7 +57,7 @@
       customer.querySelector('.customer-note').textContent = note || '';
       if (name.value && name.value !== filled) return;
       name.value = filled = found;
-      sessionStorage.setItem(key, JSON.stringify(Object.fromEntries(inputs.map(one => [one.name, one.value]))));
+      keep();
     });
 
     // what the customer pays once the discount is taken off
@@ -56,6 +67,7 @@
     const subtotal = Number(customer.dataset.subtotal);
     const amountShown = document.querySelector('#confirm-payment .popup-amount');
     const use = customer.querySelector('[name=usePoints]');
+    const parcel = customer.querySelector('[name=parcel]');
     function discount() {
       value.max = type.value === 'percent' ? 100 : subtotal;
       const typed = Math.max(0, Math.min(Number(value.value) || 0, Number(value.max)));
@@ -66,17 +78,20 @@
         const most = Math.floor(Math.round((subtotal - off) * 100) / Math.round(held.value * 100));
         pointsOff = Math.min(held.points, most) * held.value;
       }
-      const total = (subtotal - off - pointsOff).toFixed(2);
-      toPay.hidden = !off && !pointsOff;
+      const packing = parcel && parcel.checked ? Number(customer.dataset.parcel) : 0;
+      const total = (subtotal - off - pointsOff + packing).toFixed(2);
+      toPay.hidden = !off && !pointsOff && !packing;
       toPay.querySelector('small').textContent = '(' + [off ? '₹' + off.toFixed(2) + ' off' : '',
-          pointsOff ? '₹' + pointsOff.toFixed(2) + ' points' : ''].filter(Boolean).join(', ') + ')';
+          pointsOff ? '₹' + pointsOff.toFixed(2) + ' points' : '',
+          packing ? '₹' + packing.toFixed(2) + ' parcel' : ''].filter(Boolean).join(', ') + ')';
       toPay.querySelector('.line-amount').textContent = '₹' + total;
       if (amountShown) amountShown.textContent = '₹' + total;
     }
     use?.addEventListener('change', discount);
+    parcel?.addEventListener('change', () => { keep(); discount(); });
     value.addEventListener('input', discount);
     type.addEventListener('change', () => {
-      sessionStorage.setItem(key, JSON.stringify(Object.fromEntries(inputs.map(one => [one.name, one.value]))));
+      keep();
       discount();
     });
     discount();
@@ -84,6 +99,7 @@
     if (phone.value) phone.dispatchEvent(new Event('input'));
     // the other ways of paying have forms of their own, which take these along
     document.querySelectorAll('#online form, #parts form, #later form').forEach(form => form.addEventListener('submit', event => inputs.forEach(input => {
+      if (input.type === 'checkbox' && !input.checked) return;
       const copy = document.createElement('input');
       copy.type = 'hidden';
       copy.name = input.name;

@@ -68,6 +68,8 @@
         <span th:text="|-${#numbers.formatDecimal(bill.discount, 1, 2)}|">0.00</span></div>
       <div th:if="${bill.pointsAmount.signum() > 0}"><strong th:text="|Points used (${bill.pointsUsed}):|">Points used:</strong>
         <span th:text="|-${#numbers.formatDecimal(bill.pointsAmount, 1, 2)}|">0.00</span></div>
+      <div th:if="${bill.parcel.signum() > 0}"><strong>Parcel charge:</strong>
+        <span th:text="${#numbers.formatDecimal(bill.parcel, 1, 2)}">0.00</span></div>
       <div class="shop"><strong>G.TOTAL:</strong> <strong th:text="${#numbers.formatDecimal(bill.total, 1, 2)}">0.00</strong></div>
     </div>
   </div>

@@ -166,6 +166,12 @@ public class SnackBillService {
 
     public SnackBill pay(Map<Long, Integer> cart, Map<Long, BigDecimal> charges, String payment, String orderNo,
                          BillCustomer customer, Discount discount, boolean usePoints) {
+        return pay(cart, charges, payment, orderNo, customer, discount, usePoints, false);
+    }
+
+    /** With the parcel charge of the snacks Setup added when the order is packed. */
+    public SnackBill pay(Map<Long, Integer> cart, Map<Long, BigDecimal> charges, String payment, String orderNo,
+                         BillCustomer customer, Discount discount, boolean usePoints, boolean parcel) {
         if (!customer.phoneIsValid()) {
             throw new InvalidSnackException("Enter a 10 digit phone number, or leave it empty.");
         }
@@ -209,6 +215,8 @@ public class SnackBillService {
                 bill.usePoints(points, accounts.setting(Counter.SNACKS).getPointValue().multiply(BigDecimal.valueOf(points)));
             }
         }
+        // after the points, which pay for the food only
+        bill.setParcel(parcel ? itemService.setting().getParcelCharge() : null);
         bill.setPointsEarned(online ? 0 : accounts.earned(Counter.SNACKS, customer.phone(), bill.getTotal()));
         bill.setPaidAt(LocalDateTime.now());
         return billRepository.save(bill);
@@ -298,7 +306,8 @@ public class SnackBillService {
         bill.getItems().forEach(line -> amounts.merge(line.getGstRate(), line.getAmount(), BigDecimal::add));
         // GST is on what was charged: a discount is shared over the rates by value
         BigDecimal subtotal = bill.getSubtotal(), total = bill.getTotal();
-        if (total.compareTo(subtotal) != 0) {
+        // a parcel charge is shared the same way, so it is taxed as the food is
+        if (total.compareTo(subtotal) != 0 && subtotal.signum() != 0) {
             amounts.replaceAll((rate, amount) -> amount.multiply(total).divide(subtotal, 6, java.math.RoundingMode.HALF_UP));
         }
         return CafeTax.inside(amounts);
@@ -329,7 +338,8 @@ public class SnackBillService {
                 List.copyOf(taxes.values()),
                 (int) all.stream().filter(SnackBill::isCancelled).count(),
                 List.of(),
-                paid.stream().map(SnackBill::getDiscount).reduce(BigDecimal.ZERO, BigDecimal::add));
+                paid.stream().map(SnackBill::getDiscount).reduce(BigDecimal.ZERO, BigDecimal::add),
+                paid.stream().map(SnackBill::getParcel).reduce(BigDecimal.ZERO, BigDecimal::add));
     }
 
     @Transactional(readOnly = true)
@@ -358,7 +368,7 @@ public class SnackBillService {
             bill.getItems().forEach(line -> lines.merge(
                     Objects.requireNonNullElse(categories.get(line.getItemId()), "Other"),
                     line.getAmount(), BigDecimal::add));
-            return new SalesOverviews.Sale(bill.getTotal(), Map.of(bill.getPayment(), bill.getTotal()),
+            return new SalesOverviews.Sale(bill.getTotal(), bill.getParcel(), Map.of(bill.getPayment(), bill.getTotal()),
                     bill.getPartnerOrderNo() != null ? bill.getPayment() : "Counter", lines);
         }).toList();
     }

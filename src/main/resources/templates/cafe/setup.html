@@ -53,6 +53,15 @@
   </div>
 
   <div class="card">
+    <h2>Parcel charge</h2>
+    <p class="hint">Offered as a tick box on billing, for orders packed to take away. Leave it empty for no charge.</p>
+    <form th:action="@{/cafe/setup/parcel}" method="post">
+      <div class="field"><label for="charge">Charge for a bill (₹)</label><input type="number" id="charge" name="charge" min="0" max="1000" step="0.01" th:value="${setting.parcelCharge}"></div>
+      <button type="submit" class="btn">Save charge</button>
+    </form>
+  </div>
+
+  <div class="card">
     <h2>Online partners</h2>
     <p class="hint">Tick those you take orders from. They appear on billing, under the payment buttons.</p>
     <form th:action="@{/cafe/setup/partners}" method="post">

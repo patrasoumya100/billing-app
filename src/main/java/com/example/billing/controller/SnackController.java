@@ -1,5 +1,6 @@
 package com.example.billing.controller;
 
+import com.example.billing.service.InvalidCashException;
 import com.example.billing.licence.Brand;
 import com.example.billing.model.Counter;
 import com.example.billing.service.CustomerAccountService;
@@ -88,6 +89,7 @@ public class SnackController {
                         "measured", item.getUnit().isMeasured()))
                 .toList());
         model.addAttribute("payLater", accounts.payLater(Counter.SNACKS));
+        model.addAttribute("parcelCharge", itemService.setting().getParcelCharge());
         model.addAttribute("pointsOn", accounts.pointsOn(Counter.SNACKS));
         return "snacks/billing";
     }
@@ -168,11 +170,12 @@ public class SnackController {
                       @RequestParam(defaultValue = "") String discountValue,
                       @RequestParam(defaultValue = "") String discountType,
                       @RequestParam(defaultValue = "") String usePoints,
+                      @RequestParam(defaultValue = "") String parcel,
                       HttpSession session, RedirectAttributes redirect) {
         try {
             SnackBill bill = billService.pay(cart(session), charges(session), payment, orderNo,
                     new BillCustomer(customerName, customerPhone), Discount.of(discountValue, discountType),
-                    usePoints.equals("yes"));
+                    usePoints.equals("yes"), parcel.equals("yes"));
             session.removeAttribute(CART);
             session.removeAttribute(CHARGES);
             redirect.addFlashAttribute("message", CustomerAccountService.onCredit(bill)
@@ -475,6 +478,17 @@ public class SnackController {
     }
 
     // ---- Setup ----
+
+    @PostMapping("/setup/parcel")
+    public String saveParcelCharge(@RequestParam String charge, RedirectAttributes redirect) {
+        try {
+            itemService.saveParcelCharge(charge);
+            redirect.addFlashAttribute("message", "Parcel charge saved.");
+        } catch (InvalidCashException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/snacks/setup";
+    }
 
     @PostMapping("/setup/partners")
     public String savePartners(@RequestParam(required = false) List<String> partner, RedirectAttributes redirect) {

@@ -8,7 +8,8 @@ import java.util.Map;
 
 /** Café takings between two dates. Only paid bills count. */
 public record CafeSales(int bills, BigDecimal total, Map<String, BigDecimal> byPayment, List<ItemSold> items,
-                        List<CafeTax> taxes, int cancelled, List<CafeRemoval> removals, BigDecimal discounts) {
+                        List<CafeTax> taxes, int cancelled, List<CafeRemoval> removals, BigDecimal discounts,
+                        BigDecimal parcels) {
 
     public record ItemSold(String name, int quantity, BigDecimal amount) {
     }

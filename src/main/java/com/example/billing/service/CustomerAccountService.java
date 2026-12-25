@@ -319,6 +319,9 @@ public class CustomerAccountService {
         if (bill.getPointsAmount().signum() > 0) {
             text.add(sides("Points used", "-" + rupees(bill.getPointsAmount())));
         }
+        if (bill.getParcel().signum() > 0) {
+            text.add(sides("Parcel charge", rupees(bill.getParcel())));
+        }
         text.add(sides("G.TOTAL", rupees(bill.getTotal())));
         if (gst && !shop.billOfSupply() && !taxes.isEmpty()) {
             text.add(rule);

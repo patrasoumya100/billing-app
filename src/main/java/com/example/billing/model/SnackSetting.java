@@ -15,11 +15,14 @@ public class SnackSetting {
     private String address;
     private String phone;
     private Boolean billOfSupply; // no GST is charged on the printed bill
+    private java.math.BigDecimal parcelCharge; // added to a bill packed to take away; null for none
     private String partners; // the online partners used, comma separated; null means all
     @Column(length = 500)
     private String addedPartners; // the shop's own, besides the built-in ones
     private Long lastBillNo; // snacks has its own run of bill numbers
 
+    public java.math.BigDecimal getParcelCharge() { return parcelCharge; }
+    public void setParcelCharge(java.math.BigDecimal charge) { this.parcelCharge = charge; }
     public boolean isBillOfSupply() { return Boolean.TRUE.equals(billOfSupply); }
     public void setBillOfSupply(boolean billOfSupply) { this.billOfSupply = billOfSupply; }
     public String getCompanyName() { return companyName; }

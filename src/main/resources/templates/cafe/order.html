@@ -80,7 +80,7 @@
         </form>
         </div>
         <p class="center" th:if="${bill.kitchenSlip}"><a th:href="@{/cafe/bill/{id}/kitchen(id=${bill.id})}">Print last kitchen slip again</a></p>
-        <th:block th:replace="~{fragments/customer :: fields(${'cafeCustomer' + bill.id}, ${bill.subtotal}, @{/cafe/bill/customer})}"></th:block>
+        <th:block th:replace="~{fragments/customer :: fields(${'cafeCustomer' + bill.id}, ${bill.subtotal}, @{/cafe/bill/customer}, ${#strings.startsWith(bill.tableName, 'Takeaway')})}"></th:block>
         <p class="hint paid-by">Paid by</p>
         <form id="payForm" class="pay" th:action="@{/cafe/bill/{id}/pay(id=${bill.id})}" method="post"
               th:data-amount="${bill.total}">

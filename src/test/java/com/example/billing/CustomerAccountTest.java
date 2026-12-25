@@ -1,6 +1,7 @@
 package com.example.billing;
 
 import com.example.billing.dto.BillCustomer;
+import com.example.billing.dto.CafeSales;
 import com.example.billing.dto.Discount;
 import com.example.billing.model.CafeBill;
 import com.example.billing.model.CafeMenuItem;
@@ -38,6 +39,8 @@ class CustomerAccountTest {
     private static final String PHONE = "9876543210";
     private static final BillCustomer ASHA = new BillCustomer("Asha", PHONE);
 
+    @Autowired
+    private CafeReportService reportService;
     @Autowired
     private MockMvc mvc;
     @Autowired
@@ -121,6 +124,23 @@ class CustomerAccountTest {
         assertEquals(0, accounts.points(Counter.SNACKS, PHONE));
         same("0", accounts.owes(Counter.SNACKS, PHONE));
         same("100", accounts.owes(Counter.CAFE, PHONE));
+    }
+
+    @Test
+    void theParcelChargeIsAddedAfterTheDiscountOnlyWhenTicked() {
+        cafeService.saveParcelCharge("10");
+        CafeBill packed = billService.add(null, null, cake);
+        billService.pay(packed.getId(), "Cash", null, ASHA, Discount.of("50", "percent"), false, true);
+        same("10", packed.getParcel());
+        same("60", packed.getTotal()); // half of 100, and the parcel charge in full
+
+        same("100", buy("Cash", false).getTotal());
+
+        CafeSales sales = reportService.sales(LocalDate.now(), LocalDate.now());
+        same("160", sales.total());
+        same("10", sales.parcels());
+        same("200", sales.items().get(0).amount()); // the parcel charge is no item
+        assertThrows(InvalidCashException.class, () -> cafeService.saveParcelCharge("5000"));
     }
 
     @Test
