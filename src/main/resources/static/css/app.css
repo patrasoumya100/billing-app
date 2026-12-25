@@ -32,15 +32,41 @@ a { color: var(--brand); }
 .account form { margin: 0; }
 .icon-button { display: inline-flex; padding: 9px; border: 0; border-radius: var(--radius-small); background: none; color: #475569; cursor: pointer; }
 .icon-button:hover { background: var(--brand-soft); color: var(--brand-dark); }
-@media (max-width: 1280px) {
-  .nav a span { font-size: 13px; }
-  .nav a { padding: 9px 8px; gap: 5px; }
+/* The menu runs down the left side. It shrinks to icons, and on a small screen it opens from a button. */
+.side-toggle { font-size: 20px; line-height: 1; }
+.group { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--muted); padding: 14px 11px 4px; }
+.group:empty { padding: 0; margin: 10px 0 4px; border-top: 1px solid var(--line); }
+@media screen and (min-width: 1025px) {
+  :root { --side: 224px; }
+  :root.side-mini { --side: 68px; }
+  body:has(> .topbar) { padding-left: var(--side); }
+  .topbar { position: fixed; top: 0; bottom: 0; left: 0; width: var(--side); flex-direction: column; align-items: stretch; gap: 8px;
+            padding: 10px; border-right: 1px solid var(--line); border-bottom: 0; }
+  .side-toggle { order: -1; align-self: flex-start; padding: 8px 14px; }
+  .brand { padding: 0 8px; white-space: normal; line-height: 1.2; }
+  .sections { display: flex; }
+  .sections a { flex: 1; text-align: center; padding: 6px 4px; }
+  .nav { flex-direction: column; align-items: stretch; flex: 1; min-height: 0; overflow-y: auto; }
+  .nav a { flex: none; }
+  .account { flex-direction: column; align-items: stretch; margin: 0; border-top: 1px solid var(--line); padding-top: 8px; }
+  .order-layout > aside, .bill-side { top: 16px !important; max-height: calc(100vh - 32px); }
+
+  .side-mini .side-toggle { align-self: center; }
+  .side-mini .brand { justify-content: center; padding: 0; }
+  .side-mini .brand img { max-width: 44px; object-fit: contain; }
+  .side-mini .brand span, .side-mini .nav a span, .side-mini .account a span { display: none; }
+  .side-mini .sections { flex-direction: column; }
+  .side-mini .sections a { font-size: 0; }
+  .side-mini .sections a::before { content: attr(data-short); font-size: 14px; }
+  .side-mini .nav a, .side-mini .account a { justify-content: center; padding: 11px 0; }
+  .side-mini .account .icon-button { width: 100%; justify-content: center; }
+  .side-mini .group { padding: 0; margin: 7px 8px; height: 0; overflow: hidden; border-top: 1px solid var(--line); }
 }
-/* eight screens fit one line without their pictures on a laptop, and on their own line below that */
-@media (min-width: 1321px) and (max-width: 1560px) { .nav a .icon { display: none; } }
-@media (max-width: 1320px) {
-  .topbar { flex-wrap: wrap; padding: 8px 12px; row-gap: 6px; }
-  .nav { order: 3; flex-basis: 100%; }
+@media screen and (max-width: 1024px) {
+  .topbar { flex-wrap: wrap; padding: 8px 12px; row-gap: 6px; min-height: 56px; }
+  .side-toggle { order: -1; }
+  .topbar:not(.open) .sections, .topbar:not(.open) .nav, .topbar:not(.open) .account { display: none; }
+  .nav { flex-direction: column; align-items: stretch; flex-basis: 100%; max-height: 60vh; overflow-y: auto; }
 }
 
 .section-title { margin: 28px 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }

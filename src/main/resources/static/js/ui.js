@@ -25,6 +25,25 @@
   }));
   window.addEventListener('pageshow', () => document.body.classList.remove('busy'));
 
+  // the menu button: shrink or widen the side menu, or open it on a small screen
+  const root = document.documentElement;
+  const menu = document.querySelector('.topbar');
+  document.querySelector('.side-toggle')?.addEventListener('click', () => {
+    if (window.matchMedia('(max-width: 1024px)').matches) {
+      menu.classList.toggle('open');
+      return;
+    }
+    const mini = root.classList.toggle('side-mini');
+    try { localStorage.setItem(root.dataset.menuKey, mini ? 'mini' : 'full'); } catch (e) { }
+    window.dispatchEvent(new Event('resize'));
+  });
+  // with icons only, names show on hovering
+  document.querySelectorAll('.nav a, .account a').forEach(link => link.title = link.textContent.trim());
+  document.querySelectorAll('.sections a').forEach(link => {
+    link.dataset.short = link.textContent.trim().charAt(0);
+    link.title = link.textContent.trim();
+  });
+
   // the current screen is in view when the menu has to scroll
   document.querySelector('.nav a.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 })();

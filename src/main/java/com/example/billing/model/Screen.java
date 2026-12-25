@@ -93,6 +93,21 @@ public enum Screen {
         };
     }
 
+    /** The heading a screen is listed under in the side menu, in the order the headings come. */
+    public enum Group { SELLING, PRODUCTION, STOCK, MONEY, SETUP }
+
+    public Group getGroup() {
+        return switch (this) {
+            case NEW_ORDER, DAILY_ORDERS, CUSTOMER_ORDERS, CAFE_TABLES, CAFE_CUSTOMERS, SNACK_BILLING,
+                    SNACK_CUSTOMERS -> Group.SELLING;
+            case DAILY_TOTALS, PRODUCTION, INVENTORY -> Group.PRODUCTION;
+            case CAFE_MENU, CAFE_STOCK, SNACK_ITEMS -> Group.STOCK;
+            case CUSTOMER_SALES, ITEM_SALES, TRENDS, CAFE_SALES, CAFE_BILLS, SNACK_SALES, FACTORY_EXPENSES,
+                    CAFE_EXPENSES, SNACK_EXPENSES, CAFE_DAY_CLOSE, SNACK_DAY_CLOSE -> Group.MONEY;
+            default -> Group.SETUP;
+        };
+    }
+
     public String getPage() { return page; }
     public List<String> getPaths() { return paths; }
 

@@ -49,6 +49,7 @@ public class MenuAdvice {
                 .filter(screen -> screen != Screen.CLEAN_UP && !screen.isOwnerOnly())
                 .forEach(screen -> links.putIfAbsent(screen.getSection() + "|" + screen.getMenuLabel(), screen));
         return links.values().stream()
+                .sorted(java.util.Comparator.comparing(Screen::getGroup)) // those of a heading stay together
                 .collect(Collectors.groupingBy(Screen::getSection, LinkedHashMap::new, Collectors.toList()));
     }
 

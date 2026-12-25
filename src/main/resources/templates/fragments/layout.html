@@ -3,14 +3,33 @@
 <body>
 <header class="topbar" th:fragment="topbar">
   <th:block th:replace="~{fragments/icons :: defs}"></th:block>
+  <!-- the width the user chose is set before the page is drawn; billing and wide-table screens start with icons only -->
+  <script th:inline="javascript">
+    (() => {
+      const busy = /(\/order-form|\/cafe\/bill\/|\/snacks\/billing|\/daily-orders|\/production\/materials)/.test(location.pathname);
+      const key = busy ? 'menu-billing' : 'menu';
+      let choice = null;
+      try { choice = localStorage.getItem(key); } catch (e) { }
+      document.documentElement.classList.toggle('side-mini', choice ? choice === 'mini' : busy);
+      document.documentElement.dataset.menuKey = key;
+    })();
+  </script>
+  <button type="button" class="icon-button side-toggle" aria-label="Show or shrink the menu" title="Show or shrink the menu">&#9776;</button>
   <a class="brand" th:href="@{/}"><img th:if="${@brand.logo != null}" th:src="@{${@brand.logo}}" alt=""><span th:text="${@brand.header(section)}">SHOP BILLING</span></a>
   <nav class="sections" th:if="${sections != null and sections.size() > 1}">
     <a th:each="part : ${sections}" th:href="@{${part.value[0].page}}" th:text="${@brand.section(part.key)}" th:classappend="${part.key == section} ? 'active'">Factory</a>
   </nav>
   <nav class="nav" aria-label="Screens">
     <th:block th:if="${sections != null}">
-      <a th:each="screen : ${sections.get(section)}" th:href="@{${screen.page}}"
-         th:classappend="${activeMenu == screen.section + '|' + screen.menuLabel} ? 'active'"><svg class="icon" aria-hidden="true"><use th:attr="href=|#i-${screen.icon}|"></use></svg><span th:text="${screen.menuLabel}">Screen</span></a>
+      <th:block th:with="links=${sections.get(section)}">
+        <th:block th:each="screen, at : ${links}">
+          <span class="group" th:if="${screen.group.name() != 'SETUP' and (at.first or links[at.index - 1].group != screen.group)}"
+                th:text="${screen.group.name()}">SELLING</span>
+          <span class="group" th:if="${screen.group.name() == 'SETUP' and !at.first and links[at.index - 1].group != screen.group}"></span>
+          <a th:href="@{${screen.page}}"
+             th:classappend="${activeMenu == screen.section + '|' + screen.menuLabel} ? 'active'"><svg class="icon" aria-hidden="true"><use th:attr="href=|#i-${screen.icon}|"></use></svg><span th:text="${screen.menuLabel}">Screen</span></a>
+        </th:block>
+      </th:block>
     </th:block>
   </nav>
   <div class="account">
