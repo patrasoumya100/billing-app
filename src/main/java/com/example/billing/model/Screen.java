@@ -7,7 +7,9 @@ public enum Screen {
     NEW_ORDER("Billing", "/order-form", "/order-form", "/submit", "/get-old-due", "/success", "/receive-payment"),
     DAILY_ORDERS("Daily Orders", "/daily-orders", "/daily-orders", "/daily-orders/**"),
     DAILY_TOTALS("Production Demand", "/daily-totals", "/daily-totals", "/daily-totals/**"),
-    PRODUCTION("Raw Material", "/production", "/production", "/production/**"),
+    PRODUCTION("Material Calculator", "/production", "/production", "/production/recipes", "/production/recipes/**"),
+    INVENTORY("Inventory", "/production/materials", "/production/materials", "/production/materials/**",
+            "/production/download"),
     CUSTOMER_ORDERS("Orders", "/view-order", "/view-order", "/fetch-orders", "/edit-order/**", "/cancel-order/**"),
     CUSTOMER_SALES("Customer Sales", "/sales-summary", "/sales-summary", "/sales-summary/**", "/customer-sales",
             "/download-customer-sales"),
@@ -30,7 +32,7 @@ public enum Screen {
     CAFE_CUSTOMERS("Customers", "/cafe/customers", "/cafe/customers", "/cafe/customers/**"),
     CAFE_SETUP("Setup", "/cafe/setup", "/cafe/setup", "/cafe/setup/**"),
     SNACK_BILLING("Billing", "/snacks/billing", "/snacks/billing", "/snacks/billing/**"),
-    SNACK_ITEMS("Items & Stock", "/snacks/items", "/snacks/items", "/snacks/items/**"),
+    SNACK_ITEMS("Inventory", "/snacks/items", "/snacks/items", "/snacks/items/**"),
     SNACK_SALES("Sales", "/snacks/sales/summary", "/snacks/sales", "/snacks/sales/**"),
     SNACK_EXPENSES("Expenses", "/snacks/expenses", "/snacks/expenses", "/snacks/expenses/**"),
     SNACK_DAY_CLOSE("Day Closing", "/snacks/day-close", "/snacks/day-close", "/snacks/day-close/**"),
@@ -52,7 +54,7 @@ public enum Screen {
     /** The name of the menu link. Screens with the same name in a section share one, as tabs. */
     public String getMenuLabel() {
         return switch (this) {
-            case CAFE_MENU, CAFE_STOCK -> "Items & Stock";
+            case CAFE_MENU, CAFE_STOCK -> "Inventory";
             case CUSTOMER_SALES, ITEM_SALES, TRENDS, CAFE_SALES, CAFE_BILLS -> "Sales";
             case FACTORY_SETUP, CUSTOMERS, OPENING_BALANCE, PRICE_LIST -> "Setup";
             default -> label;
@@ -79,6 +81,7 @@ public enum Screen {
             case DAILY_ORDERS -> "clipboard";
             case DAILY_TOTALS -> "layers";
             case PRODUCTION -> "flask";
+            case INVENTORY -> "box";
             case CUSTOMER_ORDERS -> "list";
             case CUSTOMER_SALES, ITEM_SALES, TRENDS, CAFE_SALES, CAFE_BILLS, SNACK_SALES -> "chart";
             case CAFE_TABLES -> "grid";
@@ -92,6 +95,11 @@ public enum Screen {
 
     public String getPage() { return page; }
     public List<String> getPaths() { return paths; }
+
+    /** The feature a licence names to include this screen: the raw material stock comes with the calculator. */
+    public Screen soldWith() {
+        return this == INVENTORY ? PRODUCTION : this;
+    }
 
     /** Sold like any screen, but never given to a role and not in the menu: it opens from Admin. */
     public boolean isOwnerOnly() {

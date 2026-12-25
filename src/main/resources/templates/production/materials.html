@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title th:text="'Raw Material Stock | ' + ${@brand.name}">Raw Material Stock | Shop Billing</title>
+  <title th:text="'Inventory | ' + ${@brand.name}">Inventory | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
     main.page { max-width: 1320px; padding-top: 14px; padding-bottom: 14px; }
@@ -35,8 +35,7 @@
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <main class="page">
-  <h1>Raw Material</h1>
-  <nav th:replace="~{fragments/production-tabs :: tabs('materials')}"></nav>
+  <h1>Raw material inventory</h1>
   <p th:if="${message}" th:text="${message}" class="success"></p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
 

@@ -21,7 +21,7 @@ public class Features {
     }
 
     public boolean has(Screen screen) {
-        return licence == null || licence.features().contains(screen.name());
+        return licence == null || licence.features().contains(screen.soldWith().name());
     }
 
     public List<Screen> screens() {

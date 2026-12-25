@@ -340,12 +340,12 @@ class CafeTest {
         var factory = user("f").authorities(new SimpleGrantedAuthority(Screen.NEW_ORDER.authority()));
 
         mvc.perform(get("/").with(cafe))
-                .andExpect(content().string(containsString("<strong>Items &amp; Stock</strong>")))
+                .andExpect(content().string(containsString("<strong>Inventory</strong>")))
                 .andExpect(content().string(not(containsString("<strong>Billing</strong>"))))
                 .andExpect(content().string(not(containsString("section-title"))));
         mvc.perform(get("/").with(factory))
                 .andExpect(content().string(containsString("<strong>Billing</strong>")))
-                .andExpect(content().string(not(containsString("<strong>Items &amp; Stock</strong>"))))
+                .andExpect(content().string(not(containsString("<strong>Inventory</strong>"))))
                 .andExpect(content().string(not(containsString("section-title"))));
         mvc.perform(get("/cafe/menu").with(factory)).andExpect(status().isForbidden());
         mvc.perform(get("/order-form").with(cafe)).andExpect(status().isForbidden());
@@ -610,11 +610,11 @@ class CafeTest {
         var both = user("b").authorities(new SimpleGrantedAuthority(Screen.CAFE_MENU.authority()),
                 new SimpleGrantedAuthority(Screen.CAFE_STOCK.authority()));
         mvc.perform(get("/cafe/menu").with(both))
-                .andExpect(content().string(menuLink("/cafe/menu", "Items &amp; Stock")))
-                .andExpect(content().string(not(menuLink("/cafe/stock", "Items &amp; Stock"))));
+                .andExpect(content().string(menuLink("/cafe/menu", "Inventory")))
+                .andExpect(content().string(not(menuLink("/cafe/stock", "Inventory"))));
         var stockOnly = user("s").authorities(new SimpleGrantedAuthority(Screen.CAFE_STOCK.authority()));
         mvc.perform(get("/cafe/stock").with(stockOnly))
-                .andExpect(content().string(menuLink("/cafe/stock", "Items &amp; Stock")))
+                .andExpect(content().string(menuLink("/cafe/stock", "Inventory")))
                 .andExpect(content().string(not(containsString("href=\"/cafe/menu\""))));
         mvc.perform(get("/cafe/menu").with(stockOnly)).andExpect(status().isForbidden());
     }

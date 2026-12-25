@@ -14,7 +14,7 @@
 
   <div class="order-layout">
     <div>
-      <p th:if="${menu.isEmpty()}">The menu is empty. Add them under Items &amp; Stock.</p>
+      <p th:if="${menu.isEmpty()}">The menu is empty. Add them under Inventory.</p>
       <div class="chips" id="categories" th:if="${menu.size() > 1}">
         <a href="#" class="active" data-category="">All</a>
         <a href="#" th:each="group : ${menu}" th:attr="data-category=${group.key}" th:text="${group.key}">Coffee</a>

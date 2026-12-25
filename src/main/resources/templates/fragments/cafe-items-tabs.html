@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
 <body>
-<!-- the café's Items & Stock: each user gets the tabs of the screens they may open -->
+<!-- the café's Inventory: each user gets the tabs of the screens they may open -->
 <nav class="tabs" th:fragment="tabs(active)">
   <a th:if="${allowed.contains('CAFE_MENU')}" th:href="@{/cafe/menu}" th:classappend="${active == 'items'} ? 'active'">Items</a>
   <a th:if="${allowed.contains('CAFE_STOCK') and !allowed.contains('CAFE_MENU')}" th:href="@{/cafe/stock}" th:classappend="${active == 'stock'} ? 'active'">Enter stock</a>

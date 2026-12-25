@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title th:text="'Café Items &amp; Stock | ' + ${@brand.name}">Café Items &amp; Stock | Shop Billing</title>
+  <title th:text="'Café Inventory | ' + ${@brand.name}">Café Inventory | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
     /* items and stock in one table: small boxes, so it fits a laptop */
@@ -20,7 +20,7 @@
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <main class="page" th:classappend="${allowed.contains('CAFE_STOCK')} ? 'page-wide'" th:with="stock=${allowed.contains('CAFE_STOCK')}">
-  <h1>Items &amp; Stock</h1>
+  <h1>Inventory</h1>
   <th:block th:replace="~{fragments/cafe-items-tabs :: tabs('items')}"></th:block>
   <p class="subtitle">Café items and prices. Prices include GST. Untick On sale when an item is sold out.
     <th:block th:if="${stock}">Tick Count stock only for items you keep, enter what arrived or was thrown away, then save.</th:block></p>

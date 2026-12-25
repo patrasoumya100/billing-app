@@ -39,7 +39,7 @@ public class SnackItem {
     public void setPrice(BigDecimal price) { this.price = price; }
     public BigDecimal getGstRate() { return gstRate; }
     public void setGstRate(BigDecimal gstRate) { this.gstRate = gstRate; }
-    /** How Items & Stock describes what is left. */
+    /** How Inventory describes what is left. */
     public String getStockStatus() {
         if (stockQuantity <= 0) {
             return "Out of stock";

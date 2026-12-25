@@ -33,7 +33,7 @@ public class CafeStockService {
     public void requireStock(Long menuItemId) {
         CafeMenuItem item = menuItemId == null ? null : menuRepository.findById(menuItemId).orElse(null);
         if (item != null && item.isTrackStock() && item.getStockQuantity() <= 0) {
-            throw new InvalidCafeException(item.getName() + " is out of stock. Enter what arrived under Items & Stock.");
+            throw new InvalidCafeException(item.getName() + " is out of stock. Enter what arrived under Inventory.");
         }
     }
 

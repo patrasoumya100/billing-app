@@ -113,7 +113,7 @@ public class SnackBillService {
         int wanted = cart.getOrDefault(item.getId(), 0) + more;
         if (wanted > item.getStockQuantity()) {
             throw new InvalidSnackException(item.getStockQuantity() <= 0
-                    ? item.getName() + " is out of stock. Enter what arrived under Items & Stock."
+                    ? item.getName() + " is out of stock. Enter what arrived under Inventory."
                     : "Only " + item.getStockText() + " " + item.getName() + " in stock.");
         }
         cart.put(item.getId(), wanted);

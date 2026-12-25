@@ -72,15 +72,19 @@ public class MenuAdvice {
         if (path.equals("/admin") || path.equals("/profit-loss") || path.startsWith("/users") || path.startsWith("/clean")) {
             return "Admin";
         }
+        // the longest address that fits: /production/materials is Inventory, not the calculator at /production
+        String found = "";
+        int longest = 0;
         for (Screen screen : features.screens()) {
             for (String pattern : screen.getPaths()) {
                 String base = pattern.replace("/**", "");
-                if (path.equals(base) || path.startsWith(base + "/")) {
-                    return screen.getSection() + "|" + screen.getMenuLabel();
+                if (base.length() > longest && (path.equals(base) || path.startsWith(base + "/"))) {
+                    longest = base.length();
+                    found = screen.getSection() + "|" + screen.getMenuLabel();
                 }
             }
         }
-        return "";
+        return found;
     }
 
     @ModelAttribute("isOwner")

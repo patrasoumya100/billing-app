@@ -17,7 +17,7 @@
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <main class="page">
-  <h1>Raw Material</h1>
+  <h1>Material Calculator</h1>
   <nav th:replace="~{fragments/production-tabs :: tabs('daily')}"></nav>
   <p th:if="${message}" th:text="${message}" class="success"></p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
