@@ -1,5 +1,7 @@
 package com.example.billing.controller;
 
+import com.example.billing.model.Screen;
+import com.example.billing.licence.Features;
 import com.example.billing.service.InvalidCashException;
 import com.example.billing.licence.Brand;
 import com.example.billing.model.Counter;
@@ -16,6 +18,8 @@ import com.example.billing.model.SaleUnit;
 import com.example.billing.model.SnackItem;
 import com.example.billing.service.ExcelService;
 import com.example.billing.service.InvalidSnackException;
+import com.example.billing.service.HeldBills;
+import com.example.billing.service.Upi;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -42,6 +46,7 @@ public class SnackController {
 
     private static final String CART = "snackCart";
     private static final String CHARGES = "snackCharges";
+    private static final String HELD = "snackHeld";
 
     private final SnackItemService itemService;
     private final SnackBillService billService;
@@ -51,11 +56,13 @@ public class SnackController {
     private final CustomerLookupService customerLookup;
     private final CustomerAccountService accounts;
     private final Brand brand;
+    private final Features features;
 
     public SnackController(SnackItemService itemService, SnackBillService billService, ExcelService excelService,
                            SalesExportService exportService,
                           CustomerLookupService customerLookup, CustomerAccountService accounts,
-                           Brand brand) {
+                           Brand brand, Features features) {
+        this.features = features;
         this.accounts = accounts;
         this.brand = brand;
         this.customerLookup = customerLookup;
@@ -89,7 +96,15 @@ public class SnackController {
                         "measured", item.getUnit().isMeasured()))
                 .toList());
         model.addAttribute("payLater", accounts.payLater(Counter.SNACKS));
+        model.addAttribute("pending", billService.pendingOnline());
         model.addAttribute("parcelCharge", itemService.setting().getParcelCharge());
+        model.addAttribute("upi", itemService.setting().getUpiId() != null);
+        model.addAttribute("held", held(session).stream().map(one -> Map.of("no", one.no(),
+                "at", one.at().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
+                "total", heldLines(one).stream().map(SnackBillService.CartLine::amount)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add),
+                "items", heldLines(one).stream().map(SnackBillService.CartLine::name)
+                        .collect(Collectors.joining(", ")))).toList());
         model.addAttribute("pointsOn", accounts.pointsOn(Counter.SNACKS));
         return "snacks/billing";
     }
@@ -150,6 +165,135 @@ public class SnackController {
         return "redirect:/snacks/billing";
     }
 
+    /** A partner's order with only its amount; the items are entered later. */
+    @PostMapping("/billing/online")
+    public String online(@RequestParam String payment, @RequestParam(defaultValue = "") String orderNo,
+                         @RequestParam(defaultValue = "") String orderAmount, RedirectAttributes redirect) {
+        try {
+            SnackBill bill = billService.receiveOnline(payment, orderNo, orderAmount);
+            redirect.addFlashAttribute("message", payment + " order " + bill.getPartnerOrderNo() + " of ₹"
+                    + bill.getTotal() + " saved. Add its items when you are free.");
+        } catch (InvalidSnackException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/snacks/billing";
+    }
+
+    @GetMapping("/billing/online/{id}")
+    public String onlineItems(@PathVariable Long id, Model model, RedirectAttributes redirect) {
+        try {
+            SnackBill bill = billService.pending(id);
+            model.addAttribute("bill", bill);
+            model.addAttribute("back", "/snacks/billing");
+            model.addAttribute("action", "/snacks/billing/online/" + id);
+            model.addAttribute("choices", itemService.items().stream().filter(SnackItem::isAvailable)
+                    .map(item -> Map.of("key", item.getId().toString(), "name", item.getName(),
+                            "price", item.getPrice(), "per", item.getUnit().getPer(), "unit", item.getUnit().getSmall(),
+                            "shown", item.getPriceText(), "left", item.getStockText()))
+                    .toList());
+            return "cafe/online-items";
+        } catch (InvalidSnackException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+            return "redirect:/snacks/billing";
+        }
+    }
+
+    @PostMapping("/billing/online/{id}")
+    public String saveOnlineItems(@PathVariable Long id, @RequestParam Map<String, String> fields,
+                                  RedirectAttributes redirect) {
+        try {
+            SnackBill bill = billService.fill(id, fields);
+            redirect.addFlashAttribute("message", "Items of " + bill.getPayment() + " order "
+                    + bill.getPartnerOrderNo() + " saved.");
+            return "redirect:/snacks/billing";
+        } catch (InvalidSnackException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+            return "redirect:/snacks/billing/online/" + id;
+        }
+    }
+
+    /** Sets the bill aside, to serve the next customer. */
+    @PostMapping("/billing/hold")
+    public String hold(@RequestParam(defaultValue = "") String customer, HttpSession session,
+                       RedirectAttributes redirect) {
+        try {
+            List<HeldBills.Held> held = held(session);
+            HeldBills.Held one = HeldBills.hold(held, cart(session), charges(session), customer);
+            session.setAttribute(HELD, held);
+            session.removeAttribute(CART);
+            session.removeAttribute(CHARGES);
+            redirect.addFlashAttribute("message", "Bill held as number " + one.no() + ".");
+            redirect.addFlashAttribute("restore", ""); // the next bill starts with no customer
+        } catch (InvalidSnackException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/snacks/billing";
+    }
+
+    /** Carries on with a held bill; one already open is held in its place. */
+    @PostMapping("/billing/resume")
+    public String resume(@RequestParam int no, @RequestParam(defaultValue = "") String customer,
+                         HttpSession session, RedirectAttributes redirect) {
+        try {
+            List<HeldBills.Held> held = held(session);
+            HeldBills.Held one = HeldBills.take(held, no);
+            if (!cart(session).isEmpty()) {
+                HeldBills.hold(held, cart(session), charges(session), customer);
+            }
+            Map<Long, Integer> cart = new LinkedHashMap<>(one.cart());
+            Map<Long, BigDecimal> charges = new HashMap<>(one.charges());
+            // an item deleted since then cannot be billed
+            Set<Long> known = itemService.items().stream().map(SnackItem::getId).collect(Collectors.toSet());
+            cart.keySet().retainAll(known);
+            session.setAttribute(HELD, held);
+            session.setAttribute(CART, cart);
+            session.setAttribute(CHARGES, charges);
+            redirect.addFlashAttribute("restore", one.customer());
+        } catch (InvalidSnackException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/snacks/billing";
+    }
+
+    @PostMapping("/billing/drop")
+    public String drop(@RequestParam int no, HttpSession session, RedirectAttributes redirect) {
+        try {
+            List<HeldBills.Held> held = held(session);
+            HeldBills.take(held, no);
+            session.setAttribute(HELD, held);
+        } catch (InvalidSnackException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/snacks/billing";
+    }
+
+    /** The QR for the amount the screen shows, discount and all. */
+    @GetMapping(value = "/billing/upi", produces = "image/svg+xml")
+    @ResponseBody
+    public ResponseEntity<String> upiQr(@RequestParam BigDecimal amount) {
+        String qr = qr(amount);
+        return qr == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(qr);
+    }
+
+    private String qr(BigDecimal amount) {
+        var setting = itemService.setting();
+        String shop = setting.getCompanyName();
+        return Upi.qr(setting.getUpiId(), shop == null || shop.isEmpty() ? brand.getName() : shop, amount);
+    }
+
+    private List<SnackBillService.CartLine> heldLines(HeldBills.Held one) {
+        Set<Long> known = itemService.items().stream().map(SnackItem::getId).collect(Collectors.toSet());
+        Map<Long, Integer> cart = new LinkedHashMap<>(one.cart());
+        cart.keySet().retainAll(known);
+        return billService.lines(cart, one.charges());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<HeldBills.Held> held(HttpSession session) {
+        List<HeldBills.Held> held = (List<HeldBills.Held>) session.getAttribute(HELD);
+        return held != null ? new ArrayList<>(held) : new ArrayList<>();
+    }
+
     /** The name that goes with a phone number, to fill it in while billing. */
     @GetMapping("/billing/customer")
     @ResponseBody
@@ -171,13 +315,16 @@ public class SnackController {
                       @RequestParam(defaultValue = "") String discountType,
                       @RequestParam(defaultValue = "") String usePoints,
                       @RequestParam(defaultValue = "") String parcel,
+                      @RequestParam(defaultValue = "") String orderAmount,
                       HttpSession session, RedirectAttributes redirect) {
         try {
+            BigDecimal shownByPartner = billService.orderAmount(orderAmount); // checked before anything is saved
             SnackBill bill = billService.pay(cart(session), charges(session), payment, orderNo,
                     new BillCustomer(customerName, customerPhone), Discount.of(discountValue, discountType),
                     usePoints.equals("yes"), parcel.equals("yes"));
             session.removeAttribute(CART);
             session.removeAttribute(CHARGES);
+            bill = billService.chargeAs(bill.getId(), shownByPartner);
             redirect.addFlashAttribute("message", CustomerAccountService.onCredit(bill)
                     ? "₹" + bill.getTotal() + " to be paid later." : bill.getPartnerOrderNo() != null
                     ? "₹" + bill.getTotal() + " to be received: " + bill.getPaymentText() + "."
@@ -197,6 +344,11 @@ public class SnackController {
             model.addAttribute("bill", bill);
             model.addAttribute("taxes", billService.taxes(bill));
             model.addAttribute("setting", itemService.setting());
+            // not for a partner's order: the partner has the money
+            if (!bill.isCancelled() && bill.getPartnerOrderNo() == null
+                    && (itemService.setting().isUpiOnBills() || CustomerAccountService.onCredit(bill))) {
+                model.addAttribute("upiQr", qr(bill.getTotal()));
+            }
             var details = itemService.setting();
             String shop = details.getCompanyName();
             model.addAttribute("whatsapp", accounts.whatsappLink(new CustomerAccountService.Shop(
@@ -404,6 +556,9 @@ public class SnackController {
     public String edit(@PathVariable Long id, Model model, RedirectAttributes redirect) {
         try {
             SnackBill bill = billService.bill(id);
+            if (bill.isPaid() && bill.isPending()) {
+                return "redirect:/snacks/billing/online/" + id;
+            }
             if (bill.isPaid()) {
                 model.addAttribute("bill", bill);
                 return "snacks/bill-edit";
@@ -479,6 +634,18 @@ public class SnackController {
 
     // ---- Setup ----
 
+    @PostMapping("/setup/upi")
+    public String saveUpi(@RequestParam String upiId, @RequestParam(defaultValue = "false") boolean onBills,
+                          RedirectAttributes redirect) {
+        try {
+            itemService.saveUpiId(upiId, onBills);
+            redirect.addFlashAttribute("message", "UPI ID saved.");
+        } catch (InvalidSnackException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/snacks/setup";
+    }
+
     @PostMapping("/setup/parcel")
     public String saveParcelCharge(@RequestParam String charge, RedirectAttributes redirect) {
         try {
@@ -511,6 +678,9 @@ public class SnackController {
     @GetMapping("/setup")
     public String setup(Model model) {
         model.addAttribute("setting", itemService.setting());
+        if (features.has(Screen.SNACK_CUSTOMERS)) {
+            model.addAttribute("rewards", accounts.setting(Counter.SNACKS));
+        }
         return "snacks/setup";
     }
 

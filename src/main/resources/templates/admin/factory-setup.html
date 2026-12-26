@@ -30,6 +30,8 @@
       <button type="submit" class="btn">Save details</button>
     </form>
   </div>
+
+  <th:block th:replace="~{fragments/upi :: card(@{/setup/upi}, ${setting.upiId}, ${null})}"></th:block>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>

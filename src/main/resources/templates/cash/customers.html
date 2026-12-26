@@ -36,17 +36,7 @@
       </div>
     </th:block>
 
-    <form class="card" th:if="${isOwner}" th:action="@{${counter.path + '/customers/settings'}}" method="post">
-      <h2>Settings</h2>
-      <p class="hint">These apply here only. Leave the points boxes empty for no reward points.</p>
-      <label class="choice"><span>Allow pay later</span><input type="checkbox" name="payLater" value="true" th:checked="${setting.payLater}"></label>
-      <label class="choice"><span>Show Send on WhatsApp on bills</span><input type="checkbox" name="whatsapp" value="true" th:checked="${!setting.whatsappOff}"></label>
-      <div class="filters">
-        <div><label for="rupeesPerPoint">Rupees spent for 1 point</label><input type="number" id="rupeesPerPoint" name="rupeesPerPoint" min="1" step="1" th:value="${setting.rupeesPerPoint}"></div>
-        <div><label for="pointValue">What 1 point is worth (₹)</label><input type="number" id="pointValue" name="pointValue" min="0.01" step="0.01" th:value="${setting.pointValue}"></div>
-      </div>
-      <div class="actions"><button type="submit" class="btn">Save settings</button></div>
-    </form>
+    <p class="hint" th:if="${isOwner}">Reward points, pay later and WhatsApp are set in <a th:href="@{${counter.path + '/setup'}}">Setup</a>.</p>
   </th:block>
 
   <th:block th:if="${one != null}">

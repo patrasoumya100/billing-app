@@ -23,9 +23,12 @@
 <main class="page">
   <h1>Billing</h1>
   <p th:if="${!lowStock.isEmpty()}" class="unsent" th:text="|Low stock: ${#strings.listJoin(lowStock, ', ')}|">Low stock</p>
+  <p th:if="${message}" th:text="${message}" class="success"></p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
   <p th:if="${unknown}" class="error">No item has the barcode <strong th:text="${unknown}">123</strong>.
     <a th:if="${allowed.contains('SNACK_ITEMS')}" th:href="@{/snacks/items(code=${unknown})}">Add it</a></p>
+
+  <th:block th:replace="~{fragments/online :: pending(${pending}, '/snacks/billing/online')}"></th:block>
 
   <div class="order-layout">
     <div>
@@ -52,8 +55,27 @@
     </div>
 
     <aside class="card">
+      <th:block th:unless="${held.isEmpty()}">
+        <h2>Held bills</h2>
+        <div class="line" th:each="one : ${held}">
+          <span class="line-name"><span th:text="|${one.no} · ${one.at}|">1</span> <small class="hint" th:text="${one.items}">items</small></span>
+          <span class="line-amount" th:text="|₹${one.total}|">₹0</span>
+          <form class="keep-customer" th:action="@{/snacks/billing/resume}" method="post">
+            <input type="hidden" name="no" th:value="${one.no}"><input type="hidden" name="customer">
+            <button type="submit" class="btn btn-secondary">Resume</button>
+          </form>
+          <form th:action="@{/snacks/billing/drop}" method="post" onsubmit="return confirm('Remove this held bill?')">
+            <input type="hidden" name="no" th:value="${one.no}">
+            <button type="submit" class="step" th:attr="aria-label=|Remove held bill ${one.no}|">×</button>
+          </form>
+        </div>
+      </th:block>
       <h2>Bill</h2>
       <p class="hint" th:if="${lines.isEmpty()}">Nothing added yet. Scan or tap an item.</p>
+      <!-- in a rush, a partner's order can be saved with its amount alone -->
+      <th:block th:if="${lines.isEmpty()}">
+        <th:block th:replace="~{fragments/payment :: online(@{/snacks/billing/online}, ${partners}, true)}"></th:block>
+      </th:block>
       <th:block th:unless="${lines.isEmpty()}">
         <div class="line" th:each="line : ${lines}">
           <span class="line-name" th:text="${line.name()}">Item</span>
@@ -84,7 +106,12 @@
           <button th:each="way : ${payments}" type="submit" name="payment" th:value="${way}" th:text="${way}" class="btn">Cash</button>
         </form>
         <p class="center" th:if="${payLater}"><button type="button" class="btn btn-secondary" onclick="document.getElementById('later').showModal()">Pay later</button></p>
-        <th:block th:replace="~{fragments/payment :: online(@{/snacks/billing/pay}, ${partners})}"></th:block>
+        <th:block th:replace="~{fragments/payment :: online(@{/snacks/billing/pay}, ${partners}, false)}"></th:block>
+        <th:block th:if="${upi}"><th:block th:replace="~{fragments/upi :: scan(@{/snacks/billing/upi})}"></th:block></th:block>
+        <form class="center actions keep-customer" style="justify-content: center;" th:action="@{/snacks/billing/hold}" method="post">
+          <input type="hidden" name="customer">
+          <button type="submit" class="btn btn-secondary">Hold bill</button>
+        </form>
         <form class="center actions" style="justify-content: center;" th:action="@{/snacks/billing/clear}" method="post" onsubmit="sessionStorage.removeItem('snackCustomer')">
           <button type="submit" class="btn btn-secondary">Clear bill</button>
         </form>
@@ -116,6 +143,13 @@
 </dialog>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 <th:block th:replace="~{fragments/payment :: script}"></th:block>
+<script th:inline="javascript">
+  // what was typed for the customer goes with a held bill, and comes back with it
+  const restore = /*[[${restore}]]*/ null;
+  if (restore !== null) restore ? sessionStorage.setItem('snackCustomer', restore) : sessionStorage.removeItem('snackCustomer');
+  document.querySelectorAll('form.keep-customer').forEach(form => form.addEventListener('submit',
+      () => form.querySelector('[name=customer]').value = sessionStorage.getItem('snackCustomer') || ''));
+</script>
 <th:block th:replace="~{fragments/customer :: script}"></th:block>
 <script th:inline="javascript">
   const items = /*[[${searchable}]]*/ [];

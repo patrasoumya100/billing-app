@@ -312,4 +312,16 @@ public class SnackItemService {
     private static String clean(String value) {
         return value == null ? "" : value.trim();
     }
+
+    public void saveUpiId(String typed, boolean onBills) {
+        SnackSetting setting = setting();
+        try {
+            setting.setUpiId(Upi.read(typed));
+            setting.setUpiOnBills(onBills);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidSnackException(e.getMessage());
+        }
+        settingRepository.save(setting);
+    }
+
 }

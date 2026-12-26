@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!-- online orders saved with their amount alone; base is where their items are entered.
+     Closed, it is one line, however many are waiting -->
+<details class="card" th:fragment="pending(orders, base)" th:if="${orders != null and !orders.isEmpty()}">
+  <summary style="cursor: pointer; font-weight: 600;" th:text="|Online orders that need items: ${orders.size()}|">Online orders that need items</summary>
+  <div style="max-height: 260px; overflow-y: auto; margin-top: 10px;">
+  <div class="line" th:each="one : ${orders}">
+    <span class="line-name"><span th:text="|${one.payment} ${one.partnerOrderNo}|">Swiggy 1</span>
+      <small class="hint" th:text="${#temporals.format(one.paidAt, 'dd-MM HH:mm')}">time</small></span>
+    <span class="line-amount" th:text="|₹${one.total}|">₹0</span>
+    <a class="btn btn-secondary" th:href="@{${base + '/' + one.id}}">Add items</a>
+  </div>
+  </div>
+</details>
+</body>
+</html>

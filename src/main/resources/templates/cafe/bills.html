@@ -36,7 +36,7 @@
         <td style="white-space: nowrap" th:text="${#temporals.format(bill.paidAt != null ? bill.paidAt : bill.openedAt, 'dd-MM-yyyy')}">01-01-2026</td>
         <td th:text="${#temporals.format(bill.paidAt != null ? bill.paidAt : bill.openedAt, 'HH:mm')}">10:00</td>
         <td th:text="${bill.tableName}">T1</td>
-        <td th:text="${#strings.listJoin(bill.items.![quantity + ' × ' + name], ', ')}">Items</td>
+        <td th:text="${bill.pending} ? 'Items pending' : ${#strings.listJoin(bill.items.![quantity + ' × ' + name], ', ')}">Items</td>
         <td th:text="${bill.customerName != null} ? ${bill.customerName} : '-'">-</td>
         <td th:text="${bill.customerPhone != null} ? ${bill.customerPhone} : '-'">-</td>
         <td><span th:text="${bill.total}">0</span>
@@ -48,8 +48,8 @@
         </td>
         <td>
           <div class="row-actions">
-            <a class="btn btn-secondary" th:if="${bill.billNo != null}" th:href="@{/cafe/bills/{id}/receipt(id=${bill.id})}">Reprint</a>
-            <a class="btn btn-secondary" th:if="${bill.paid}" th:href="@{/cafe/bills/{id}/edit(id=${bill.id})}">Edit</a>
+            <a class="btn btn-secondary" th:if="${bill.billNo != null and !bill.pending}" th:href="@{/cafe/bills/{id}/receipt(id=${bill.id})}">Reprint</a>
+            <a class="btn btn-secondary" th:if="${bill.paid}" th:href="@{/cafe/bills/{id}/edit(id=${bill.id})}" th:text="${bill.pending} ? 'Add items' : 'Edit'">Edit</a>
             <form th:unless="${bill.cancelled}" th:action="@{/cafe/bills/{id}/cancel(id=${bill.id})}" method="post">
               <input type="hidden" name="from" th:value="${from}">
               <input type="hidden" name="to" th:value="${to}">

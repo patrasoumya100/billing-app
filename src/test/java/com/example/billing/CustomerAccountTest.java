@@ -148,13 +148,20 @@ class CustomerAccountTest {
         CafeBill bill = buy("Cash", false);
         var shop = new CustomerAccountService.Shop("My Cafe", "Main Road", "", null, false);
         String link = accounts.whatsappLink(shop, bill, List.of());
-        assertTrue(link.startsWith("https://wa.me/919876543210?text=*My%20Cafe*%0AMain%20Road%0A"), link);
+        assertTrue(link.startsWith("https://wa.me/919876543210?text=*My%20Cafe*%0A%60%60%60%0AMain%20Road%0A"), link);
         String message = java.net.URLDecoder.decode(link.substring(link.indexOf('=') + 1), java.nio.charset.StandardCharsets.UTF_8);
         assertTrue(message.contains("Item         Qty  Rate   Amt"), message);
         assertTrue(message.contains("Cake           1 100.00 100.00"), message);
         assertTrue(message.contains("G.TOTAL               100.00\n"), message);
         assertTrue(message.contains("Paid by: Cash"), message);
         assertFalse(message.contains("GST"), message);
+        assertTrue(message.endsWith("Goods once sold will not be\ntaken back or exchanged.\nThanks! Visit again.\n```"), message);
+        String far = java.net.URLDecoder.decode(accounts.whatsappLink(new CustomerAccountService.Shop("My Cafe",
+                "Acharya Vihar, near Regional Science Centre Bhubaneswar, Odisha 751022", "", "", false), bill,
+                List.of()), java.nio.charset.StandardCharsets.UTF_8);
+        String block = far.substring(far.indexOf("```") + 3, far.lastIndexOf("```"));
+        assertTrue(block.contains("Acharya Vihar, near Regional\n"), far);
+        assertTrue(block.substring(0, block.indexOf("BILL")).lines().allMatch(line -> line.length() <= 28), far);
         if (Boolean.getBoolean("show")) System.out.println(message);
         accounts.saveSetting(Counter.CAFE, false, "", "", false);
         assertNull(accounts.whatsappLink(shop, bill, List.of()));
@@ -166,7 +173,9 @@ class CustomerAccountTest {
         accounts.saveSetting(Counter.CAFE, true, "10", "1", true);
         CafeBill bill = buy("Pay later", false);
         mvc.perform(get("/cafe/customers")).andExpect(content().string(containsString(PHONE)))
-                .andExpect(content().string(containsString("Save settings")));
+                .andExpect(content().string(not(containsString("Save rewards settings"))));
+        mvc.perform(get("/cafe/setup")).andExpect(content().string(containsString("Save rewards settings")));
+        mvc.perform(get("/snacks/setup")).andExpect(content().string(containsString("Save rewards settings")));
         mvc.perform(get("/cafe/customers").param("phone", PHONE))
                 .andExpect(content().string(containsString("Receive a payment")));
         mvc.perform(get("/cafe/bill/" + bill.getId() + "/receipt"))
@@ -181,8 +190,8 @@ class CustomerAccountTest {
         mvc.perform(get("/cafe/day-close")).andExpect(status().isOk());
 
         var staff = user("staff").authorities(new SimpleGrantedAuthority("SCREEN_CAFE_CUSTOMERS"));
-        mvc.perform(get("/cafe/customers").with(staff))
-                .andExpect(content().string(not(containsString("Save settings"))));
+        mvc.perform(get("/cafe/setup").with(user("cook").authorities(new SimpleGrantedAuthority("SCREEN_CAFE_SETUP"))))
+                .andExpect(content().string(not(containsString("Save rewards settings"))));
         mvc.perform(post("/cafe/customers/settings").with(staff)).andExpect(status().isForbidden());
     }
 }

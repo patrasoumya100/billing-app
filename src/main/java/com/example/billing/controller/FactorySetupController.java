@@ -23,6 +23,17 @@ public class FactorySetupController {
         return "admin/factory-setup";
     }
 
+    @PostMapping("/setup/upi")
+    public String saveUpi(@RequestParam String upiId, RedirectAttributes redirect) {
+        try {
+            settingService.saveUpiId(upiId);
+            redirect.addFlashAttribute("message", "UPI ID saved.");
+        } catch (InvalidOrderException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/setup";
+    }
+
     @PostMapping("/setup")
     public String save(@RequestParam String companyName, @RequestParam String gstin,
                        @RequestParam String address, @RequestParam String phone,

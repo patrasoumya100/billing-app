@@ -84,6 +84,9 @@ public class CafeReportController {
             redirect.addFlashAttribute("error", e.getMessage());
             return "redirect:/cafe/bills";
         }
+        if (bill.isPaid() && bill.isPending()) {
+            return "redirect:/cafe/tables/online/" + id;
+        }
         if (!bill.isPaid()) {
             redirect.addFlashAttribute("error", "Only a paid bill can be edited here.");
             return "redirect:/cafe/bills";

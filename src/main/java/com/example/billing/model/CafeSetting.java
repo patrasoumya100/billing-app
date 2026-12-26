@@ -14,6 +14,7 @@ public class CafeSetting {
     private String gstin;
     private String address;
     private String phone;
+    private String upiId; // for the QR a customer scans to pay; null for none
     private Boolean billOfSupply; // no GST is charged on the printed bill
     private java.math.BigDecimal parcelCharge; // added to a bill packed to take away; null for none
     private String partners; // the online partners used, comma separated; null means all
@@ -34,6 +35,11 @@ public class CafeSetting {
     public Long getLastBillNo() { return lastBillNo; }
     public void setLastBillNo(Long lastBillNo) { this.lastBillNo = lastBillNo; }
     public String getPhone() { return phone; }
+    private Boolean upiOnBills; // the QR on every printed bill, not only where money is due
+    public boolean isUpiOnBills() { return Boolean.TRUE.equals(upiOnBills); }
+    public void setUpiOnBills(boolean upiOnBills) { this.upiOnBills = upiOnBills; }
+    public String getUpiId() { return upiId; }
+    public void setUpiId(String upiId) { this.upiId = upiId; }
     public void setPhone(String phone) { this.phone = phone; }
     public java.util.List<String> getPartners() { return Partners.chosen(partners, addedPartners); }
     public java.util.List<String> getAllPartners() { return Partners.all(addedPartners); }

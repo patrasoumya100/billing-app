@@ -35,6 +35,8 @@ public class CafeBill implements CustomerBill {
     private BigDecimal parcelCharge; // for packing; null for none
     @Column(length = 40)
     private String partnerOrderNo; // the partner's number for an online order
+    @Column(precision = 12, scale = 2)
+    private BigDecimal orderAmount; // of an online order, as the partner shows it
     private Long billNo; // given when the bill is paid
     private LocalDateTime openedAt;
     private Boolean served; // true once everything ordered has reached the table
@@ -205,6 +207,13 @@ public class CafeBill implements CustomerBill {
 
     /** What the customer pays. */
     public BigDecimal getTotal() {
-        return totalFor(getSubtotal());
+        return isPending() ? orderAmount : totalFor(getSubtotal());
     }
+
+    /** An online order saved with its amount alone: what was sold is still to be entered. */
+    public boolean isPending() {
+        return orderAmount != null && items.isEmpty();
+    }
+
+    public void setOrderAmount(BigDecimal orderAmount) { this.orderAmount = orderAmount; }
 }

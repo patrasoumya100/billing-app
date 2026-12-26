@@ -36,4 +36,16 @@ public class FactorySettingService {
         setting.setPhone(phone.trim());
         repository.save(setting);
     }
+
+    @Transactional
+    public void saveUpiId(String typed) {
+        FactorySetting setting = setting();
+        try {
+            setting.setUpiId(Upi.read(typed));
+        } catch (IllegalArgumentException e) {
+            throw new InvalidOrderException(e.getMessage());
+        }
+        repository.save(setting);
+    }
+
 }

@@ -40,13 +40,14 @@
   </form>
 </dialog>
 
-<!-- an online order: the partner has the money, so only their order number is asked -->
-<th:block th:fragment="online(action, partners)">
+<!-- an online order: the partner has the money, so their order number and amount are asked.
+     The amount may be left as the bill total; without items it is needed -->
+<th:block th:fragment="online(action, partners, needsAmount)">
   <th:block th:unless="${partners.isEmpty()}">
     <p class="hint paid-by">Online order</p>
     <div class="pay-online">
       <button type="button" class="btn" th:each="name : ${partners}" th:data-partner="${name}"
-              onclick="const box = document.getElementById('online'); box.querySelector('h2').textContent = this.dataset.partner + ' order'; box.querySelector('[name=payment]').value = this.dataset.partner; box.querySelector('[name=orderNo]').value = ''; box.showModal();"
+              onclick="const box = document.getElementById('online'); box.querySelector('h2').textContent = this.dataset.partner + ' order'; box.querySelector('[name=payment]').value = this.dataset.partner; box.querySelector('[name=orderNo]').value = ''; box.querySelector('[name=orderAmount]').value = (document.querySelector('#confirm-payment .popup-amount')?.textContent || '').replace('₹', '').trim(); box.showModal();"
               th:text="${name}">Swiggy</button>
     </div>
     <dialog id="online" class="popup">
@@ -55,6 +56,8 @@
         <input type="hidden" name="payment">
         <div class="field"><label for="orderNo">Order number</label>
           <input type="text" id="orderNo" name="orderNo" maxlength="40" autocomplete="off" required autofocus></div>
+        <div class="field"><label for="orderAmount" th:text="|Amount shown by the partner (₹)|">Amount (₹)</label>
+          <input type="number" id="orderAmount" name="orderAmount" min="0.01" step="0.01" th:required="${needsAmount}"></div>
         <div class="popup-actions">
           <button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Cancel</button>
           <button type="submit" class="btn">Save bill</button>

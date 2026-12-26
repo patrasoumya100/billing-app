@@ -92,8 +92,9 @@
     <p th:if="${bill.paid and bill.partnerOrderNo == null}" th:text="${bill.payment == 'Pay later'} ? 'To be paid later' : |Paid: ${bill.paymentSummary}|">Paid:</p>
     <p th:if="${bill.paid and bill.partnerOrderNo != null}" th:text="${bill.paymentText}">Swiggy order</p>
   </div>
-  <div class="meta" style="margin-top: 14px;">
-    <span>E &amp; O.E</span><span th:text="|For &quot;${shop}&quot;|">For</span>
+  <div th:replace="~{fragments/upi :: printed(${upiQr})}"></div>
+  <div class="meta" style="margin-top: 14px; justify-content: flex-end;">
+    <span th:text="|For &quot;${shop}&quot;|">For</span>
   </div>
   <p class="thanks">!!! Thanks !!! Visit Again !!!</p>
 </th:block>

@@ -102,6 +102,7 @@ public class CashController {
         model.addAttribute("date", day);
         model.addAttribute("today", LocalDate.now());
         model.addAttribute("recent", closeService.recent(counter));
+        model.addAttribute("pending", closeService.pendingOrders(counter));
         DayClose closed = closeService.closing(counter, day).orElse(null);
         if (closed != null) {
             model.addAttribute("closed", closed);

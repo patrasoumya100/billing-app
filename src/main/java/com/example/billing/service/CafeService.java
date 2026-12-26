@@ -233,4 +233,16 @@ public class CafeService implements ApplicationRunner {
     private static String clean(String value) {
         return value == null ? "" : value.trim();
     }
+
+    public void saveUpiId(String typed, boolean onBills) {
+        CafeSetting setting = setting();
+        try {
+            setting.setUpiId(Upi.read(typed));
+            setting.setUpiOnBills(onBills);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidCafeException(e.getMessage());
+        }
+        settingRepository.save(setting);
+    }
+
 }

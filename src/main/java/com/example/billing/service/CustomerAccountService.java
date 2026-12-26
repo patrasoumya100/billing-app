@@ -286,12 +286,17 @@ public class CustomerAccountService {
         boolean gst = shop.gstin() != null && !shop.gstin().isBlank();
         List<String> text = new ArrayList<>();
         text.add("*" + shop.name() + "*");
-        add(text, "", shop.address());
-        add(text, "Phone: ", shop.phone());
-        add(text, "GST NO: ", shop.gstin());
-
         String rule = "-".repeat(WIDTH);
+        // the shop's details are in the block too, cut to its width, so they line up with the bill
         text.add("```");
+        List<String> details = new ArrayList<>();
+        add(details, "", shop.address());
+        add(details, "Phone: ", shop.phone());
+        add(details, "GST NO: ", shop.gstin());
+        details.forEach(detail -> text.addAll(wrap(detail)));
+        if (!details.isEmpty()) {
+            text.add("");
+        }
         text.add(shop.billOfSupply() ? "BILL OF SUPPLY" : gst ? "TAX INVOICE" : "BILL");
         text.add("Bill No: " + bill.getBillNo());
         text.add("Date: " + bill.getPaidAt().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
@@ -332,7 +337,7 @@ public class CustomerAccountService {
             }
         }
         text.add(rule);
-        text.add("```");
+        // the closing lines stay in the block, so they are no wider than the bill
         text.add(onCredit(bill) ? "To be paid later" : bill.getPartnerOrderNo() != null
                 ? bill.getPayment() + " order " + bill.getPartnerOrderNo() : "Paid by: " + bill.getPaymentSummary());
         if (bill.getPointsEarned() > 0) {
@@ -343,9 +348,29 @@ public class CustomerAccountService {
             text.add("Total amount due: ₹" + rupees(owed));
         }
         text.add("");
-        text.add("Goods once sold will not be taken back or exchanged.");
-        text.add("_Thanks! Visit again._");
+        text.addAll(wrap("Goods once sold will not be taken back or exchanged."));
+        text.add("Thanks! Visit again.");
+        text.add("```");
         return String.join("\n", text);
+    }
+
+    /** Broken between words into lines no wider than the bill; a longer word is cut. */
+    private static List<String> wrap(String value) {
+        List<String> lines = new ArrayList<>();
+        String line = "";
+        for (String word : value.trim().split("\\s+")) {
+            if (!line.isEmpty() && line.length() + 1 + word.length() > WIDTH) {
+                lines.add(line);
+                line = "";
+            }
+            line = line.isEmpty() ? word : line + " " + word;
+            while (line.length() > WIDTH) {
+                lines.add(line.substring(0, WIDTH));
+                line = line.substring(WIDTH);
+            }
+        }
+        lines.add(line);
+        return lines;
     }
 
     private static String columns(String name, String quantity, String rate, String amount) {

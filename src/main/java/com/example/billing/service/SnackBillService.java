@@ -385,7 +385,8 @@ public class SnackBillService {
     /** The bills Clean Up may delete: pay-later ones stay, as what the customer owes comes from them. */
     @Transactional(readOnly = true)
     public List<SnackBill> closedBills(LocalDate from, LocalDate to) {
-        return billsBetween(from, to).stream().filter(bill -> !CustomerAccountService.onCredit(bill)).toList();
+        return billsBetween(from, to).stream().filter(bill -> !CustomerAccountService.onCredit(bill)
+                && !(bill.isPaid() && bill.isPending())).toList();
     }
 
     /** Clean up. */
@@ -393,5 +394,137 @@ public class SnackBillService {
         List<SnackBill> bills = closedBills(from, to);
         accounts.carryPoints(Counter.SNACKS, bills);
         billRepository.deleteAll(bills);
+    }
+
+    /** A partner's order entered in a rush: its amount now, the items later. */
+    public SnackBill receiveOnline(String partner, String orderNo, String amount) {
+        if (!itemService.setting().getAllPartners().contains(partner)) {
+            throw new InvalidSnackException("Choose the online partner.");
+        }
+        String number = orderNo == null ? "" : orderNo.trim();
+        if (number.isEmpty() || number.length() > 40) {
+            throw new InvalidSnackException("Enter the " + partner + " order number.");
+        }
+        if (billRepository.existsByPaymentAndPartnerOrderNoAndStatus(partner, number, SnackBill.PAID)) {
+            throw new InvalidSnackException(partner + " order " + number + " is already billed.");
+        }
+        BigDecimal total = orderAmount(amount);
+        if (total == null) {
+            throw new InvalidSnackException("Enter the order amount.");
+        }
+        SnackBill bill = new SnackBill();
+        bill.setBillNo(itemService.nextBillNo());
+        bill.setPayment(partner);
+        bill.setPartnerOrderNo(number);
+        bill.setOrderAmount(total);
+        bill.setPaidAt(LocalDateTime.now());
+        return billRepository.save(bill);
+    }
+
+    /** The typed amount of an online order, or null when left empty. */
+    public BigDecimal orderAmount(String typed) {
+        try {
+            return OnlineAmounts.read(typed);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidSnackException(e.getMessage());
+        }
+    }
+
+    /** An online order billed with its items, charged what the partner shows instead of the shop's prices. */
+    public SnackBill chargeAs(Long billId, BigDecimal amount) {
+        SnackBill bill = bill(billId);
+        if (amount == null || bill.getPartnerOrderNo() == null || amount.compareTo(bill.getTotal()) == 0) {
+            return bill;
+        }
+        bill.setDiscount(Discount.NONE);
+        bill.setParcel(null);
+        bill.setOrderAmount(amount);
+        spread(bill.getItems(), OnlineAmounts.share(amount, bill.getItems().stream().map(SnackBillItem::getAmount).toList(),
+                Collections.nCopies(bill.getItems().size(), null)));
+        return bill;
+    }
+
+    /** Online orders whose items are still to be entered, oldest first. */
+    @Transactional(readOnly = true)
+    public List<SnackBill> pendingOnline() {
+        return billRepository.findByOrderAmountNotNullAndStatusOrderById(SnackBill.PAID).stream()
+                .filter(SnackBill::isPending).toList();
+    }
+
+    /**
+     * Enters what a waiting online order was for. The fields are "quantity|itemId" (pieces, grams or ml) and
+     * "amount|itemId", which may be left empty to share the order amount. Stock leaves now.
+     */
+    public SnackBill fill(Long billId, Map<String, String> fields) {
+        SnackBill bill = pending(billId);
+        BigDecimal total = bill.getTotal();
+        List<BigDecimal> shop = new ArrayList<>(), typed = new ArrayList<>();
+        List<SnackBillItem> lines = new ArrayList<>();
+        for (SnackItem item : itemService.items()) {
+            String wanted = fields.getOrDefault("quantity|" + item.getId(), "").trim();
+            if (wanted.isEmpty() || wanted.equals("0")) {
+                continue;
+            }
+            int quantity;
+            try {
+                quantity = Integer.parseInt(wanted);
+            } catch (NumberFormatException e) {
+                quantity = 0;
+            }
+            if (quantity <= 0 || quantity > 1_000_000) {
+                throw new InvalidSnackException("Enter a whole quantity for " + item.getName() + ".");
+            }
+            SnackBillItem line = new SnackBillItem(bill, item, quantity);
+            lines.add(line);
+            shop.add(line.getAmount());
+            typed.add(lineAmount(fields.get("amount|" + item.getId()), item.getName()));
+        }
+        if (lines.isEmpty()) {
+            throw new InvalidSnackException("Enter the quantity of at least one item.");
+        }
+        List<BigDecimal> amounts;
+        try {
+            amounts = OnlineAmounts.share(total, shop, typed);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidSnackException(e.getMessage());
+        }
+        lines.forEach(line -> itemService.sell(line.getItemId(), line.getQuantity()));
+        spread(lines, amounts);
+        bill.getItems().addAll(lines);
+        return bill;
+    }
+
+    @Transactional(readOnly = true)
+    public SnackBill pending(Long billId) {
+        SnackBill bill = bill(billId);
+        if (!bill.isPaid() || !bill.isPending()) {
+            throw new InvalidSnackException("That order is not waiting for items.");
+        }
+        return bill;
+    }
+
+    private static BigDecimal lineAmount(String typed, String name) {
+        if (typed == null || typed.isBlank()) {
+            return null;
+        }
+        try {
+            BigDecimal amount = new BigDecimal(typed.trim()).setScale(2, RoundingMode.UNNECESSARY);
+            if (amount.signum() >= 0 && amount.compareTo(new BigDecimal("1000000")) <= 0) {
+                return amount;
+            }
+        } catch (NumberFormatException | ArithmeticException e) {
+            // reported below
+        }
+        throw new InvalidSnackException("Enter the amount for " + name + " in rupees.");
+    }
+
+    /** Each line takes its share, with the rate that gives it. */
+    private static void spread(List<SnackBillItem> lines, List<BigDecimal> amounts) {
+        for (int i = 0; i < lines.size(); i++) {
+            SnackBillItem line = lines.get(i);
+            line.setTypedAmount(amounts.get(i));
+            line.setPrice(amounts.get(i).multiply(BigDecimal.valueOf(line.getUnit().getPer()))
+                    .divide(BigDecimal.valueOf(line.getQuantity()), 2, RoundingMode.HALF_UP));
+        }
     }
 }
