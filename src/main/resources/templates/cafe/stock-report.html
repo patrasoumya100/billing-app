@@ -48,31 +48,48 @@
     <h2 class="section-title">Total for the period</h2>
     <div class="card card-flush">
       <table>
-        <thead><tr><th>Item</th><th>At start</th><th>Received</th><th>Sold</th><th>Wasted</th><th>In stock at end</th></tr></thead>
+        <thead><tr><th>Item</th><th>At start</th><th>Received</th><th>Sold</th><th>Wasted</th><th>Correction</th><th>In stock at end</th></tr></thead>
         <tbody>
         <tr th:each="row : ${report.items()}">
           <td th:text="${row.item()}">Cake</td><td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.opening()) : row.opening()}">0</td><td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.received()) : row.received()}">0</td>
-          <td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.sold()) : row.sold()}">0</td><td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.wasted()) : row.wasted()}">0</td><td><strong th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.closing()) : row.closing()}">0</strong></td>
+          <td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.sold()) : row.sold()}">0</td><td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.wasted()) : row.wasted()}">0</td><td th:with="change=${row.corrected()}" th:text="${(change > 0 ? '+' : (change < 0 ? '−' : '')) + (units != null and units[row.item()] != null ? units[row.item()].show(change < 0 ? -change : change) : (change < 0 ? -change : change))}">0</td><td><strong th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.closing()) : row.closing()}">0</strong></td>
         </tr>
         </tbody>
         <tfoot th:with="row=${report.total()}" th:unless="${units != null and !units.values().?[measured].isEmpty()}">
         <tr>
           <td>Total</td><td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.opening()) : row.opening()}">0</td><td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.received()) : row.received()}">0</td>
-          <td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.sold()) : row.sold()}">0</td><td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.wasted()) : row.wasted()}">0</td><td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.closing()) : row.closing()}">0</td>
+          <td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.sold()) : row.sold()}">0</td><td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.wasted()) : row.wasted()}">0</td><td th:with="change=${row.corrected()}" th:text="${(change > 0 ? '+' : (change < 0 ? '−' : '')) + (units != null and units[row.item()] != null ? units[row.item()].show(change < 0 ? -change : change) : (change < 0 ? -change : change))}">0</td><td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.closing()) : row.closing()}">0</td>
         </tr>
         </tfoot>
       </table>
     </div>
 
+    <th:block th:unless="${report.corrections().isEmpty()}">
+      <h2 class="section-title">Corrections and notes</h2>
+      <div class="card card-flush">
+        <table>
+          <thead><tr><th>When</th><th>Item</th><th>Change</th><th>Was</th><th>Now</th><th>By</th><th>Note</th></tr></thead>
+          <tbody>
+          <tr th:each="one : ${report.corrections()}" th:with="unit=${units != null ? units[one.item()] : null}">
+            <td th:text="${#temporals.format(one.at(), 'dd/MM/yyyy HH:mm')}">When</td><td th:text="${one.item()}">Cake</td><td th:text="${one.kind()}">Correction</td>
+            <td th:text="${unit != null and one.before() >= 0 ? unit.show(one.before()) : one.before()}">0</td>
+            <td th:text="${unit != null ? unit.show(one.after()) : one.after()}">0</td>
+            <td th:text="${one.by()}">owner</td><td th:text="${one.note()}">-</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </th:block>
+
     <th:block th:unless="${report.days().isEmpty()}">
       <h2 class="section-title">Day by day</h2>
       <div class="card card-flush">
         <table>
-          <thead><tr><th>Date</th><th>Item</th><th>Received</th><th>Sold</th><th>Wasted</th><th>In stock that evening</th></tr></thead>
+          <thead><tr><th>Date</th><th>Item</th><th>Received</th><th>Sold</th><th>Wasted</th><th>Correction</th><th>In stock that evening</th></tr></thead>
           <tbody>
           <tr th:each="row : ${report.days()}">
             <td th:text="${#temporals.format(row.date(), 'dd/MM/yyyy')}">Date</td><td th:text="${row.item()}">Cake</td>
-            <td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.received()) : row.received()}">0</td><td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.sold()) : row.sold()}">0</td><td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.wasted()) : row.wasted()}">0</td>
+            <td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.received()) : row.received()}">0</td><td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.sold()) : row.sold()}">0</td><td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.wasted()) : row.wasted()}">0</td><td th:with="change=${row.corrected()}" th:text="${(change > 0 ? '+' : (change < 0 ? '−' : '')) + (units != null and units[row.item()] != null ? units[row.item()].show(change < 0 ? -change : change) : (change < 0 ? -change : change))}">0</td>
             <td th:text="${units != null and units[row.item()] != null ? units[row.item()].show(row.closing()) : row.closing()}">0</td>
           </tr>
           </tbody>

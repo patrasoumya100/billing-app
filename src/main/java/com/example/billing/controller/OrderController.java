@@ -38,10 +38,12 @@ public class OrderController {
 
 
     private final com.example.billing.licence.Brand brand;
+    private final com.example.billing.licence.Features features;
 
     public OrderController(OrderService orderService, CustomerRepository customerRepository,
                            ParticularRepository particularRepository, DailyOrderService dailyOrderService, FactorySettingService settingService,
-                           com.example.billing.licence.Brand brand) {
+                           com.example.billing.licence.Brand brand, com.example.billing.licence.Features features) {
+        this.features = features;
         this.brand = brand;
         this.settingService = settingService;
         this.dailyOrderService = dailyOrderService;
@@ -164,7 +166,7 @@ public class OrderController {
         var setting = settingService.setting();
         model.addAttribute("setting", setting);
         // only on the customer's latest bill: an older one may show a balance since paid
-        if (orderService.isLatest(order)) {
+        if (features.has(com.example.billing.model.Extra.FACTORY_UPI) && orderService.isLatest(order)) {
             String shop = setting.getCompanyName();
             model.addAttribute("upiQr", com.example.billing.service.Upi.qr(setting.getUpiId(),
                     shop == null || shop.isEmpty() ? brand.getName() : shop, order.getOldDue()));

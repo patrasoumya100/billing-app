@@ -96,6 +96,12 @@ public class SnackItemService {
     /** With how it is sold; null keeps what it was. Stock of a weighed item is entered in kg or litres. */
     public SnackItem save(Long id, String barcode, String name, String price, String gstRate, boolean available,
                           String received, String wasted, String category, SaleUnit soldBy) {
+        return store(id, barcode, name, price, gstRate, available, received, wasted, category, soldBy, "");
+    }
+
+    /** A note is kept with what was received or wasted. */
+    private SnackItem store(Long id, String barcode, String name, String price, String gstRate, boolean available,
+                            String received, String wasted, String category, SaleUnit soldBy, String note) {
         String code = clean(barcode);
         String title = clean(name);
         if (title.isEmpty()) {
@@ -150,10 +156,11 @@ public class SnackItemService {
         item.setPrice(amount);
         item.setGstRate(gst);
         item.setAvailable(available);
-        item.setStockQuantity(item.getStockQuantity() + in - out);
+        int had = item.getStockQuantity();
+        item.setStockQuantity(had + in - out);
         SnackItem saved = itemRepository.save(item);
-        record(saved, StockLedger.RECEIVED, in);
-        record(saved, StockLedger.WASTED, out);
+        record(saved, StockLedger.RECEIVED, in, had, note);
+        record(saved, StockLedger.WASTED, out, had + in, note);
         return saved;
     }
 
@@ -161,10 +168,42 @@ public class SnackItemService {
     public SnackItem save(Long id, String barcode, String name, String price, String gstRate, boolean available,
                           String received, String wasted, String category, SaleUnit soldBy, String lowAt) {
         SnackItem item = save(id, barcode, name, price, gstRate, available, received, wasted, category, soldBy);
+        setLowAt(item, lowAt);
+        return item;
+    }
+
+    private static void setLowAt(SnackItem item, String lowAt) {
         if (lowAt != null) {
             item.setLowAt(lowAt.isBlank() ? null : quantity(lowAt, item.getUnit()));
         }
+    }
+
+    /** The save of the Inventory screen, with the actual count; all of it is saved, or none. */
+    public SnackItem saveCounted(Long id, String barcode, String name, String price, String gstRate, boolean available,
+                                 String received, String wasted, String category, SaleUnit soldBy, String lowAt,
+                                 String actual, String note) {
+        SnackItem item = store(id, barcode, name, price, gstRate, available, received, wasted, category, soldBy, note);
+        setLowAt(item, lowAt);
+        correct(item.getId(), actual, note);
         return item;
+    }
+
+    /**
+     * Makes the stock what was counted on the shelf, keeping the difference as a correction. Blank, or
+     * the count it already has, changes nothing.
+     */
+    public void correct(Long id, String actual, String note) {
+        if (actual == null || actual.isBlank()) {
+            return;
+        }
+        SnackItem item = item(id);
+        int counted = quantity(actual, item.getUnit());
+        int before = item.getStockQuantity();
+        if (counted != before) {
+            entryRepository.save(new SnackStockEntry(id, item.getName(), StockLedger.ADJUSTED, counted - before,
+                    LocalDateTime.now()).correcting(before, CurrentUser.name(), CurrentUser.note(note)));
+            item.setStockQuantity(counted);
+        }
     }
 
     /** Takes sold items out of stock, or puts them back when the number is negative. */
@@ -189,7 +228,8 @@ public class SnackItemService {
         return StockLedger.report(entryRepository.findByRecordedAtBeforeOrderByRecordedAt(to.plusDays(1).atStartOfDay())
                 .stream()
                 .map(entry -> new StockLedger.Movement(names.getOrDefault(entry.getItemId(), entry.getItemName()),
-                        entry.getType(), entry.getQuantity(), entry.getRecordedAt()))
+                        entry.getType(), entry.getQuantity(), entry.getRecordedAt(), entry.getCountBefore(),
+                        entry.getEnteredBy(), entry.getNote()))
                 .toList(), from);
     }
 
@@ -270,9 +310,11 @@ public class SnackItemService {
         return next;
     }
 
-    private void record(SnackItem item, String type, int quantity) {
+    private void record(SnackItem item, String type, int quantity, int before, String note) {
         if (quantity > 0) {
-            entryRepository.save(new SnackStockEntry(item.getId(), item.getName(), type, quantity, LocalDateTime.now()));
+            SnackStockEntry entry = new SnackStockEntry(item.getId(), item.getName(), type, quantity, LocalDateTime.now());
+            String why = CurrentUser.note(note);
+            entryRepository.save(why.isEmpty() ? entry : entry.correcting(before, CurrentUser.name(), why));
         }
     }
 

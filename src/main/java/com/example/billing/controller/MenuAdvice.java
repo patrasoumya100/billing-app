@@ -1,6 +1,7 @@
 package com.example.billing.controller;
 
 import com.example.billing.licence.Features;
+import com.example.billing.model.Extra;
 import com.example.billing.model.Screen;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.Authentication;
@@ -8,6 +9,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +38,12 @@ public class MenuAdvice {
     @ModelAttribute("allowed")
     public Set<String> allowed(Authentication authentication) {
         return screens(authentication).stream().map(Screen::name).collect(Collectors.toSet());
+    }
+
+    /** The options the shop bought, by name, for their buttons. */
+    @ModelAttribute("extras")
+    public Set<String> extras() {
+        return Arrays.stream(Extra.values()).filter(features::has).map(Extra::name).collect(Collectors.toSet());
     }
 
     /**

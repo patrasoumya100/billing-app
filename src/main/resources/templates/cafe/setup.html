@@ -52,9 +52,9 @@
     </form>
   </div>
 
-  <th:block th:replace="~{fragments/upi :: card(@{/cafe/setup/upi}, ${setting.upiId}, ${setting.upiOnBills})}"></th:block>
+  <th:block th:if="${extras.contains('CAFE_UPI')}"><th:block th:replace="~{fragments/upi :: card(@{/cafe/setup/upi}, ${setting.upiId}, ${setting.upiOnBills})}"></th:block></th:block>
 
-  <div class="card">
+  <div class="card" th:if="${extras.contains('CAFE_PARCEL')}">
     <h2>Parcel charge</h2>
     <p class="hint">Offered as a tick box on billing, for orders packed to take away. Leave it empty for no charge.</p>
     <form th:action="@{/cafe/setup/parcel}" method="post">
@@ -65,7 +65,7 @@
 
   <th:block th:replace="~{fragments/rewards :: card(@{/cafe/customers/settings})}"></th:block>
 
-  <div class="card">
+  <div class="card" th:if="${extras.contains('CAFE_ONLINE')}">
     <h2>Online partners</h2>
     <p class="hint">Tick those you take orders from. They appear on billing, under the payment buttons.</p>
     <form th:action="@{/cafe/setup/partners}" method="post">

@@ -33,8 +33,12 @@ public class CafeBillController {
     private final CustomerLookupService customerLookup;
     private final CustomerAccountService accounts;
     private final Brand brand;
+    private final com.example.billing.licence.Features features;
+
     public CafeBillController(CafeBillService billService, CafeService cafeService,
-                          CustomerLookupService customerLookup, CustomerAccountService accounts, Brand brand) {
+                          CustomerLookupService customerLookup, CustomerAccountService accounts, Brand brand,
+                              com.example.billing.licence.Features features) {
+        this.features = features;
         this.accounts = accounts;
         this.brand = brand;
         this.customerLookup = customerLookup;
@@ -55,7 +59,7 @@ public class CafeBillController {
                 .map(item -> item.getName() + " (" + item.getStockQuantity() + ")").toList());
         model.addAttribute("takeaways", open.stream().filter(bill -> bill.getTableId() == null).toList());
         model.addAttribute("minutes", minutes);
-        model.addAttribute("partners", cafeService.setting().getPartners());
+        model.addAttribute("partners", features.has(com.example.billing.model.Extra.CAFE_ONLINE) ? cafeService.setting().getPartners() : java.util.List.of());
         model.addAttribute("pending", billService.pendingOnline());
         return "cafe/tables";
     }
@@ -315,7 +319,7 @@ public class CafeBillController {
     private String qr(java.math.BigDecimal amount) {
         var setting = cafeService.setting();
         String shop = setting.getCompanyName();
-        return com.example.billing.service.Upi.qr(setting.getUpiId(),
+        return !features.has(com.example.billing.model.Extra.CAFE_UPI) ? null : com.example.billing.service.Upi.qr(setting.getUpiId(),
                 shop == null || shop.isEmpty() ? brand.getName() : shop, amount);
     }
 
@@ -356,9 +360,9 @@ public class CafeBillController {
         // what is left of the counted items, by menu item
         model.addAttribute("stock", cafeService.menu().stream().filter(CafeMenuItem::isTrackStock)
                 .collect(Collectors.toMap(CafeMenuItem::getId, CafeMenuItem::getStockQuantity)));
-        model.addAttribute("upi", cafeService.setting().getUpiId() != null);
+        model.addAttribute("upi", features.has(com.example.billing.model.Extra.CAFE_UPI) && cafeService.setting().getUpiId() != null);
         model.addAttribute("payments", CafeBillService.PAYMENTS);
-        model.addAttribute("partners", cafeService.setting().getPartners());
+        model.addAttribute("partners", features.has(com.example.billing.model.Extra.CAFE_ONLINE) ? cafeService.setting().getPartners() : java.util.List.of());
         model.addAttribute("low", cafeService.menu().stream().filter(CafeMenuItem::isLow).map(CafeMenuItem::getId)
                 .collect(Collectors.toSet()));
         // the variations and add-ons on offer, by menu item
@@ -378,7 +382,7 @@ public class CafeBillController {
             model.addAttribute("otherBills", open.stream().filter(other -> !other.getId().equals(bill.getId())).toList());
         }
         model.addAttribute("payLater", accounts.payLater(Counter.CAFE));
-        model.addAttribute("parcelCharge", cafeService.setting().getParcelCharge());
+        model.addAttribute("parcelCharge", features.has(com.example.billing.model.Extra.CAFE_PARCEL) ? cafeService.setting().getParcelCharge() : null);
         model.addAttribute("pointsOn", accounts.pointsOn(Counter.CAFE));
         return "cafe/order";
     }

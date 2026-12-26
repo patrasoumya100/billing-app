@@ -86,7 +86,7 @@ public class SnackController {
         model.addAttribute("shelf", itemService.items().stream().filter(SnackItem::isAvailable).toList());
         model.addAttribute("categories", itemService.categories());
         model.addAttribute("payments", SnackBillService.PAYMENTS);
-        model.addAttribute("partners", itemService.setting().getPartners());
+        model.addAttribute("partners", features.has(com.example.billing.model.Extra.SNACK_ONLINE) ? itemService.setting().getPartners() : List.of());
         // for suggestions while part of a name or barcode is typed
         model.addAttribute("searchable", itemService.items().stream().filter(SnackItem::isAvailable)
                 .map(item -> Map.of("id", item.getId(), "name", item.getName(),
@@ -97,8 +97,9 @@ public class SnackController {
                 .toList());
         model.addAttribute("payLater", accounts.payLater(Counter.SNACKS));
         model.addAttribute("pending", billService.pendingOnline());
-        model.addAttribute("parcelCharge", itemService.setting().getParcelCharge());
-        model.addAttribute("upi", itemService.setting().getUpiId() != null);
+        model.addAttribute("parcelCharge",
+                features.has(com.example.billing.model.Extra.SNACK_PARCEL) ? itemService.setting().getParcelCharge() : null);
+        model.addAttribute("upi", features.has(com.example.billing.model.Extra.SNACK_UPI) && itemService.setting().getUpiId() != null);
         model.addAttribute("held", held(session).stream().map(one -> Map.of("no", one.no(),
                 "at", one.at().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
                 "total", heldLines(one).stream().map(SnackBillService.CartLine::amount)
@@ -278,7 +279,7 @@ public class SnackController {
     private String qr(BigDecimal amount) {
         var setting = itemService.setting();
         String shop = setting.getCompanyName();
-        return Upi.qr(setting.getUpiId(), shop == null || shop.isEmpty() ? brand.getName() : shop, amount);
+        return !features.has(com.example.billing.model.Extra.SNACK_UPI) ? null : Upi.qr(setting.getUpiId(), shop == null || shop.isEmpty() ? brand.getName() : shop, amount);
     }
 
     private List<SnackBillService.CartLine> heldLines(HeldBills.Held one) {
@@ -428,10 +429,13 @@ public class SnackController {
                        @RequestParam(defaultValue = "") String received,
                        @RequestParam(defaultValue = "") String wasted,
                        @RequestParam(required = false) String lowAt,
+                       @RequestParam(defaultValue = "") String actual,
+                       @RequestParam(defaultValue = "") String note,
                        RedirectAttributes redirect) {
         try {
-            SnackItem item = itemService.save(id, barcode, name, price, gstRate, available, received, wasted, category, unit, lowAt);
-            redirect.addFlashAttribute("message", item.getName() + " saved. In stock: " + item.getStockQuantity() + ".");
+            SnackItem item = itemService.saveCounted(id, barcode, name, price, gstRate, available, received, wasted,
+                    category, unit, lowAt, actual, note);
+            redirect.addFlashAttribute("message", item.getName() + " saved. In stock: " + item.getStockText() + ".");
             return "redirect:/snacks/items";
         } catch (InvalidSnackException e) {
             redirect.addFlashAttribute("error", e.getMessage());

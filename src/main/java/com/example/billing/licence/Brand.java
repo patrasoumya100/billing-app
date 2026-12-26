@@ -29,8 +29,9 @@ public class Brand {
 
     /** The name beside the logo at the top of every page. */
     public String header(String section) {
-        boolean counter = "Café".equals(section) || "Snacks".equals(section);
-        String own = counter ? own("counter") : null;
+        String key = "Café".equals(section) ? "cafecounter" : "Snacks".equals(section) ? "snackscounter" : null;
+        // "counter" is the one name an older licence gave both
+        String own = key == null ? null : own(key) != null ? own(key) : own("counter");
         return own != null ? own.toUpperCase(Locale.ROOT) : getHeading();
     }
 

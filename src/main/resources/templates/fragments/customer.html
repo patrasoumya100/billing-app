@@ -4,7 +4,9 @@
 <!-- optional name, phone and discount, sent with the form #payForm and with an online order -->
 <div class="customer" th:fragment="fields(key, subtotal, lookup, parcelOn)" th:data-lookup="${lookup}" th:data-key="${key}" th:data-subtotal="${subtotal}"
      th:data-parcel="${parcelCharge}">
-  <div class="discount">
+  <!-- left in the page where not bought, empty and out of sight, as the sums below read it -->
+  <div class="discount" th:with="counter=${#strings.startsWith(lookup, '/cafe') ? 'CAFE' : 'SNACK'}"
+       th:styleappend="${!extras.contains(counter + '_DISCOUNT')} ? 'display: none;'">
     <input type="number" name="discountValue" form="payForm" min="0" step="0.01" placeholder="Discount (optional)" aria-label="Discount">
     <select name="discountType" form="payForm" aria-label="Discount in"><option value="percent">%</option><option value="rupees">₹</option></select>
   </div>

@@ -100,12 +100,14 @@ public class CustomerAccountService {
 
     @Transactional(readOnly = true)
     public boolean payLater(Counter counter) {
-        return has(counter) && setting(counter).isPayLater();
+        return has(counter) && features.has(counter == Counter.CAFE ? Extra.CAFE_PAY_LATER : Extra.SNACK_PAY_LATER)
+                && setting(counter).isPayLater();
     }
 
     @Transactional(readOnly = true)
     public boolean pointsOn(Counter counter) {
-        return has(counter) && setting(counter).isPoints();
+        return has(counter) && features.has(counter == Counter.CAFE ? Extra.CAFE_POINTS : Extra.SNACK_POINTS)
+                && setting(counter).isPoints();
     }
 
     // ---- Points ----
@@ -274,7 +276,8 @@ public class CustomerAccountService {
     @Transactional(readOnly = true)
     public String whatsappLink(Shop shop, CustomerBill bill, List<CafeTax> taxes) {
         String phone = bill.getCustomerPhone();
-        if (phone == null || !new BillCustomer("", phone).phoneIsValid() || !bill.isPaid() || setting(counterOf(bill)).isWhatsappOff()) {
+        if (phone == null || !new BillCustomer("", phone).phoneIsValid() || !bill.isPaid() || setting(counterOf(bill)).isWhatsappOff()
+                || !features.has(counterOf(bill) == Counter.CAFE ? Extra.CAFE_WHATSAPP : Extra.SNACK_WHATSAPP)) {
             return null;
         }
         return "https://wa.me/91" + phone + "?text="

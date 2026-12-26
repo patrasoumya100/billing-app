@@ -113,7 +113,7 @@ public class CafeService implements ApplicationRunner {
 
     /** Saves the rows and then what was counted, received and wasted beside each: all of it, or none. */
     @Transactional
-    public void saveMenuAndStock(List<CafeMenuItem> rows, List<Long> removedIds) {
+    public void saveMenuAndStock(List<CafeMenuItem> rows, List<Long> removedIds, String note) {
         List<CafeMenuItem> added = rows.stream().filter(item -> item.getId() == null).toList();
         // saveMenu keeps the saved alert levels, so what was typed is set afterwards
         Map<CafeMenuItem, Integer> levels = new IdentityHashMap<>();
@@ -142,6 +142,8 @@ public class CafeService implements ApplicationRunner {
                 }
                 fields.put("received|" + row.getId(), row.getReceived());
                 fields.put("wasted|" + row.getId(), row.getWasted());
+                fields.put("actual|" + row.getId(), row.getActual());
+                fields.put("note", note);
             }
             stockService.save(shown, counted, fields);
         } catch (InvalidCafeException e) {

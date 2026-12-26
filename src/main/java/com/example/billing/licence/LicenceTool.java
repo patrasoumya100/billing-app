@@ -1,5 +1,6 @@
 package com.example.billing.licence;
 
+import com.example.billing.model.Extra;
 import com.example.billing.model.Screen;
 
 import java.nio.charset.StandardCharsets;
@@ -8,7 +9,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.LocalDate;
 import java.util.*;
-import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** The software company's command for keys and licences. Run it through packaging/licence.sh. */
 public final class LicenceTool {
@@ -92,14 +93,20 @@ public final class LicenceTool {
 
     private static void make(Path privateFile, String shop, String features, Path out,
                              Map<String, String> names) throws Exception {
+        List<String> named = features.equals("ALL") ? List.of()
+                : Arrays.stream(features.split(",")).map(String::strip).toList();
+        // options left out, such as NO_SNACK_HOLD; valueOf refuses a name that is not one
+        List<String> without = named.stream().filter(one -> one.startsWith(Extra.WITHOUT))
+                .map(one -> Extra.WITHOUT + Extra.valueOf(one.substring(Extra.WITHOUT.length())).name()).toList();
         List<Screen> chosen = features.equals("ALL") ? List.of(Screen.values())
-                : Arrays.stream(features.split(",")).map(String::strip).map(Screen::valueOf).toList();
+                : named.stream().filter(one -> !one.startsWith(Extra.WITHOUT)).map(Screen::valueOf).toList();
         List<Screen> all = withNeeded(chosen);
         List<Screen> added = all.stream().filter(screen -> !chosen.contains(screen)).toList();
         if (!added.isEmpty()) {
             System.out.println("Also included, because the chosen features need them: " + added);
         }
-        String text = Licence.write(shop, all.stream().map(Screen::name).collect(Collectors.toList()),
+        List<String> list = Stream.concat(all.stream().map(Screen::name), without.stream()).toList();
+        String text = Licence.write(shop, list,
                 LocalDate.now(), names, Files.readString(privateFile));
         Files.createDirectories(out.toAbsolutePath().getParent());
         Files.writeString(out, text, StandardCharsets.UTF_8);

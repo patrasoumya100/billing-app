@@ -1,6 +1,7 @@
 package com.example.billing.licence;
 
 import com.example.billing.dto.CleanUpArea;
+import com.example.billing.model.Extra;
 import com.example.billing.model.Screen;
 
 import java.util.Arrays;
@@ -22,6 +23,12 @@ public class Features {
 
     public boolean has(Screen screen) {
         return licence == null || licence.features().contains(screen.soldWith().name());
+    }
+
+    /** An option comes with its screen, unless the licence leaves it out. */
+    public boolean has(Extra extra) {
+        return has(extra.getScreen())
+                && (licence == null || !licence.features().contains(Extra.WITHOUT + extra.name()));
     }
 
     public List<Screen> screens() {

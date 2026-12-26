@@ -7,11 +7,11 @@
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
     /* items and stock in one table: small boxes, so it fits a laptop */
-    .menu th, .menu td { padding: 8px 6px; }
+    .menu th, .menu td { padding: 8px 4px; }
     .menu td input { margin: 0; padding: 8px; }
-    .menu td input[type="number"] { width: 80px; }
+    .menu td input[type="number"] { width: 68px; }
     .menu td input.name { width: 150px; }
-    .menu td input[list] { width: 130px; }
+    .menu td input[list] { width: 100px; }
     .menu td input[type="checkbox"] { width: auto; }
     .menu th select { width: auto; margin: 0; padding: 4px 6px; font: inherit; color: inherit; text-transform: uppercase; }
     .menu .btn { min-width: 0; padding: 7px 12px; }
@@ -23,7 +23,7 @@
   <h1>Inventory</h1>
   <th:block th:replace="~{fragments/cafe-items-tabs :: tabs('items')}"></th:block>
   <p class="subtitle">Café items and prices. Prices include GST. Untick On sale when an item is sold out.
-    <th:block th:if="${stock}">Tick Count stock only for items you keep, enter what arrived or was thrown away, then save.</th:block></p>
+    <th:block th:if="${stock}">Tick Count stock only for items you keep, enter what arrived or was thrown away, then save. If a count is wrong, type what is really there under Actual count.</th:block></p>
   <p th:if="${message}" th:text="${message}" class="success"></p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
   <div class="actions" style="justify-content: flex-end; margin-bottom: 12px;" th:if="${stock and !items.isEmpty()}">
@@ -33,7 +33,7 @@
     <div class="card card-flush">
       <table class="menu">
         <thead><tr><th>Item</th><th>Category</th><th>Price (₹)</th><th>GST %</th><th>On sale</th><th>Options</th>
-          <th:block th:if="${stock}"><th>Count stock</th><th>In stock</th><th>Alert at</th><th>Received</th><th>Wasted</th><th>
+          <th:block th:if="${stock}"><th>Count stock</th><th>In stock</th><th>Actual count</th><th>Alert at</th><th>Received</th><th>Wasted</th><th>
             <select id="status" aria-label="Show status">
               <option value="">Status: All</option>
               <option>Out of stock</option><option>Low</option><option>OK</option><option>Not counted</option><option>Check</option>
@@ -56,9 +56,10 @@
           <th:block th:if="${stock}">
             <td><input type="checkbox" value="true" th:name="items[__${row.index}__].counted" th:checked="${item.counted}" th:aria-label="|Count stock of ${item.name}|"></td>
             <td><strong th:text="${item.trackStock} ? ${item.stockQuantity} : '–'">0</strong></td>
+            <td><input type="number" min="0" step="1" th:name="items[__${row.index}__].actual" th:value="${item.actual}" th:aria-label="|Actual count of ${item.name}|"></td>
             <td><input type="number" min="0" step="1" placeholder="5" th:name="items[__${row.index}__].lowAt" th:value="${item.lowAt}" th:aria-label="|Alert at, ${item.name}|"></td>
             <td><input type="number" min="0" step="1" th:name="items[__${row.index}__].received" th:value="${item.received}" th:aria-label="|Received ${item.name}|"></td>
-            <td><input type="number" min="0" step="1" th:name="items[__${row.index}__].wasted" th:value="${item.wasted}" th:aria-label="|Wasted ${item.name}|"></td>
+            <td><input type="number" min="0" step="1" th:if="${item.id != null}" th:name="items[__${row.index}__].wasted" th:value="${item.wasted}" th:aria-label="|Wasted ${item.name}|"></td>
             <td>
               <span class="hint" th:if="${!item.trackStock}">Not counted</span>
               <span class="error" th:if="${item.trackStock and item.stockQuantity < 0}">Check: more sold than entered</span>
@@ -79,6 +80,8 @@
     <div id="removed">
       <input type="hidden" name="removedIds" th:each="id : ${removedIds}" th:value="${id}">
     </div>
+    <th:block th:if="${stock}"><div class="field" style="max-width: 420px;"><label for="note">Why the count was wrong (optional, for actual counts)</label>
+      <input type="text" id="note" name="note" maxlength="100" placeholder="e.g. entered without counting"></div></th:block>
     <div class="actions">
       <button type="button" class="btn btn-secondary" id="addItem">+ Add item</button>
       <button type="submit" class="btn">Save</button>
@@ -99,9 +102,10 @@
       <th:block th:if="${allowed.contains('CAFE_STOCK')}">
         <td><input type="checkbox" name="items[__i__].counted" value="true" aria-label="Count stock"></td>
         <td>–</td>
+        <td></td>
         <td><input type="number" min="0" step="1" name="items[__i__].lowAt" placeholder="5" aria-label="Alert at"></td>
         <td><input type="number" min="0" step="1" name="items[__i__].received" aria-label="Received"></td>
-        <td><input type="number" min="0" step="1" name="items[__i__].wasted" aria-label="Wasted"></td>
+        <td></td>
         <td></td>
       </th:block>
       <td><button type="button" class="btn btn-secondary remove-row">Remove</button></td>
