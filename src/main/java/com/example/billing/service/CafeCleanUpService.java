@@ -38,6 +38,7 @@ public class CafeCleanUpService {
     public List<CafeBill> closedBills(LocalDate start, LocalDate end) {
         return billRepository.findBetween(start.atStartOfDay(), end.plusDays(1).atStartOfDay()).stream()
                 .filter(bill -> !bill.isOpen() && !CustomerAccountService.onCredit(bill))
+                .filter(bill -> !(bill.isPaid() && bill.isPending())) // items still to be entered
                 .toList();
     }
 

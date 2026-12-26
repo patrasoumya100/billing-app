@@ -14,6 +14,7 @@ public class FactorySetting {
     private String gstin;
     private String address;
     private String phone;
+    private String upiId; // for the QR a customer scans to pay; null for none
     private Boolean billOfSupply; // the heading printed on the bill
 
     public boolean isBillOfSupply() { return Boolean.TRUE.equals(billOfSupply); }
@@ -25,5 +26,7 @@ public class FactorySetting {
     public String getAddress() { return address; }
     public void setAddress(String address) { this.address = address; }
     public String getPhone() { return phone; }
+    public String getUpiId() { return upiId; }
+    public void setUpiId(String upiId) { this.upiId = upiId; }
     public void setPhone(String phone) { this.phone = phone; }
 }

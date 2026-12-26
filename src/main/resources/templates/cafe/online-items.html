@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="'Order items | ' + ${@brand.name}">Order items | Shop Billing</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>
+    .fill input { width: 110px; }
+    .fill-total { position: sticky; bottom: 0; background: #fff; }
+  </style>
+</head>
+<body>
+<!-- what a waiting online order was for; used by café and snacks -->
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <div class="page-head"><a class="btn btn-secondary" th:href="@{${back}}">&larr; Back</a>
+    <h1 th:text="|${bill.payment} order ${bill.partnerOrderNo}|">Order</h1></div>
+  <p class="subtitle" th:text="|Order amount ₹${bill.total}. Enter how many of each item. Leave the amounts empty to share the order amount, or type what the partner charged for a line.|">Order amount</p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+  <p th:if="${choices.isEmpty()}">There are no items on sale. Add them under Inventory.</p>
+  <form id="fill" th:action="@{${action}}" method="post" th:attr="data-total=${bill.total}" th:unless="${choices.isEmpty()}">
+    <div class="card"><input type="search" id="find" placeholder="Find item…" aria-label="Find item" autocomplete="off"></div>
+    <div class="card card-flush">
+      <table class="fill">
+        <thead><tr><th>Item</th><th>Shop price</th><th>In stock</th><th>Quantity</th><th>Amount (₹)</th></tr></thead>
+        <tbody>
+        <tr th:each="choice : ${choices}" th:attr="data-name=${choice.name}, data-price=${choice.price}, data-per=${choice.per}">
+          <td th:text="${choice.name}">Item</td>
+          <td th:text="${choice.shown}">₹0</td>
+          <td th:text="${choice.left == '' ? '-' : choice.left}">0</td>
+          <td><input type="number" class="quantity" min="0" step="1" th:name="'quantity|' + ${choice.key}" th:attr="aria-label=|Quantity of ${choice.name}|" th:placeholder="${choice.unit == '' ? '0' : (choice.unit == 'g' ? 'grams' : choice.unit)}">
+            <small class="hint weight" th:if="${choice.unit != ''}" th:data-unit="${choice.unit}" th:text="${choice.unit == 'g' ? 'grams' : choice.unit}">grams</small></td>
+          <td><input type="number" class="amount" min="0" step="0.01" th:name="'amount|' + ${choice.key}" th:attr="aria-label=|Amount for ${choice.name}|"></td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card fill-total">
+      <p><strong id="left" aria-live="polite"></strong></p>
+      <button type="button" class="btn btn-secondary" id="share">Share automatically</button>
+      <button type="submit" class="btn">Save items</button>
+    </div>
+  </form>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<script>
+  const form = document.getElementById('fill');
+  if (form) {
+    const total = Math.round(Number(form.dataset.total) * 100); // in paise
+    const rows = [...form.querySelectorAll('tbody tr')];
+    // the same sharing the server does, shown before saving
+    function show() {
+      const picked = rows.filter(row => Number(row.querySelector('.quantity').value) > 0);
+      rows.forEach(row => row.querySelector('.amount').placeholder = '');
+      const open = picked.filter(row => row.querySelector('.amount').value === '');
+      const rest = total - picked.reduce((sum, row) => sum + Math.round(Number(row.querySelector('.amount').value) * 100), 0);
+      const worth = row => Math.round(row.dataset.price * row.querySelector('.quantity').value / row.dataset.per * 100);
+      const weight = open.reduce((sum, row) => sum + worth(row), 0);
+      let left = rest;
+      open.forEach((row, i) => {
+        const part = i === open.length - 1 ? left : weight ? Math.floor(rest * worth(row) / weight) : Math.floor(rest / open.length);
+        row.querySelector('.amount').placeholder = (part / 100).toFixed(2);
+        left -= part;
+      });
+      // what is weighed is typed in g or ml, and shown as kg or litres too
+      rows.forEach(row => {
+        const note = row.querySelector('.weight');
+        if (!note) return;
+        const typed = Number(row.querySelector('.quantity').value);
+        const small = note.dataset.unit;
+        note.textContent = (small === 'g' ? 'grams' : small) + (typed > 0 ? ' = ' + typed / 1000 + (small === 'g' ? ' kg' : ' L') : '');
+      });
+      const text = document.getElementById('left');
+      text.textContent = !picked.length ? 'Order ₹' + (total / 100).toFixed(2)
+          : rest < 0 ? 'The amounts are ₹' + (-rest / 100).toFixed(2) + ' more than the order.'
+          : !open.length && rest > 0 ? '₹' + (rest / 100).toFixed(2) + ' of the order is not on any item.'
+          : 'Items add up to the order ₹' + (total / 100).toFixed(2) + '.';
+    }
+    form.addEventListener('input', show);
+    document.getElementById('share').addEventListener('click', () => {
+      rows.forEach(row => row.querySelector('.amount').value = '');
+      show();
+    });
+    const find = document.getElementById('find');
+    find.addEventListener('input', () => rows.forEach(row =>
+        row.hidden = !row.dataset.name.toLowerCase().includes(find.value.trim().toLowerCase())));
+    find.addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
+    show();
+  }
+</script>
+</body>
+</html>

@@ -39,6 +39,9 @@ final class SalesOverviews {
     private static Map<String, BigDecimal> shares(Sale sale) {
         BigDecimal subtotal = sale.categories().values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
         Map<String, BigDecimal> shares = new LinkedHashMap<>();
+        if (sale.categories().isEmpty() && sale.total().signum() > 0) {
+            shares.put("Items pending", sale.total()); // an online order with only its amount so far
+        }
         if (subtotal.signum() > 0) {
             sale.categories().forEach((category, amount) -> shares.put(category,
                     amount.multiply(sale.total().subtract(sale.parcel())).divide(subtotal, 4, RoundingMode.HALF_UP)));

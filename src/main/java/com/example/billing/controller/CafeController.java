@@ -3,6 +3,9 @@ package com.example.billing.controller;
 import java.util.stream.Collectors;
 import java.util.Set;
 import java.util.Map;
+import com.example.billing.model.Counter;
+import com.example.billing.licence.Features;
+import com.example.billing.service.CustomerAccountService;
 import com.example.billing.service.InvalidCashException;
 import com.example.billing.model.Screen;
 import com.example.billing.dto.CafeMenuForm;
@@ -25,8 +28,13 @@ public class CafeController {
 
     private final CafeService cafeService;
 
-    public CafeController(CafeService cafeService) {
+    private final CustomerAccountService accounts;
+    private final Features features;
+
+    public CafeController(CafeService cafeService, CustomerAccountService accounts, Features features) {
         this.cafeService = cafeService;
+        this.accounts = accounts;
+        this.features = features;
     }
 
     @GetMapping("/menu")
@@ -78,6 +86,18 @@ public class CafeController {
         return "redirect:/cafe/menu";
     }
 
+    @PostMapping("/setup/upi")
+    public String saveUpi(@RequestParam String upiId, @RequestParam(defaultValue = "false") boolean onBills,
+                          RedirectAttributes redirect) {
+        try {
+            cafeService.saveUpiId(upiId, onBills);
+            redirect.addFlashAttribute("message", "UPI ID saved.");
+        } catch (com.example.billing.service.InvalidCafeException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/cafe/setup";
+    }
+
     @PostMapping("/setup/parcel")
     public String saveParcelCharge(@RequestParam String charge, RedirectAttributes redirect) {
         try {
@@ -92,6 +112,9 @@ public class CafeController {
     @GetMapping("/setup")
     public String setup(Model model) {
         model.addAttribute("setting", cafeService.setting());
+        if (features.has(Screen.CAFE_CUSTOMERS)) {
+            model.addAttribute("rewards", accounts.setting(Counter.CAFE));
+        }
         model.addAttribute("tables", cafeService.tables());
         return "cafe/setup";
     }

@@ -57,6 +57,13 @@
             <optional>true</optional>
         </dependency>
         <!-- Excel downloads -->
+        <!-- draws the UPI QR -->
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>3.5.3</version>
+        </dependency>
+
         <dependency>
             <groupId>org.apache.poi</groupId>
             <artifactId>poi-ooxml</artifactId>

@@ -52,6 +52,8 @@
     </form>
   </div>
 
+  <th:block th:replace="~{fragments/upi :: card(@{/cafe/setup/upi}, ${setting.upiId}, ${setting.upiOnBills})}"></th:block>
+
   <div class="card">
     <h2>Parcel charge</h2>
     <p class="hint">Offered as a tick box on billing, for orders packed to take away. Leave it empty for no charge.</p>
@@ -60,6 +62,8 @@
       <button type="submit" class="btn">Save charge</button>
     </form>
   </div>
+
+  <th:block th:replace="~{fragments/rewards :: card(@{/cafe/customers/settings})}"></th:block>
 
   <div class="card">
     <h2>Online partners</h2>

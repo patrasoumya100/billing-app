@@ -72,6 +72,15 @@ public class DayCloseService {
         return counter == Counter.CAFE ? cafeBillRepository.findByStatusOrderById("OPEN").size() : 0;
     }
 
+    /** Online orders whose items are still to be entered, so their stock has not left yet. */
+    @Transactional(readOnly = true)
+    public int pendingOrders(Counter counter) {
+        return counter == Counter.CAFE
+                ? (int) cafeBillRepository.findByOrderAmountNotNullAndStatusOrderById("PAID").stream()
+                        .filter(com.example.billing.model.CafeBill::isPending).count()
+                : counter == Counter.SNACKS ? snackBillService.pendingOnline().size() : 0;
+    }
+
     /** True when bills were changed after the day was closed. */
     @Transactional(readOnly = true)
     public boolean salesChanged(Counter counter, DayClose closed) {

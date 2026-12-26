@@ -33,7 +33,6 @@ public class CustomerAccountController {
                             @RequestParam(required = false) String phone, Model model) {
         if (phone == null) {
             model.addAttribute("customers", accounts.customers(counter));
-            model.addAttribute("setting", accounts.setting(counter));
         } else {
             model.addAttribute("one", accounts.summary(counter, phone));
             model.addAttribute("visits", accounts.visits(counter, phone));
@@ -89,6 +88,6 @@ public class CustomerAccountController {
         } catch (InvalidCashException e) {
             redirect.addFlashAttribute("error", e.getMessage());
         }
-        return "redirect:" + counter.getPath() + "/customers";
+        return "redirect:" + counter.getPath() + "/setup";
     }
 }

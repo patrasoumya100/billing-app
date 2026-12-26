@@ -535,4 +535,169 @@ public class CafeBillService {
         settingRepository.save(setting);
         bill.setBillNo(next);
     }
+
+    /** A partner's order entered in a rush: its amount now, the items later. */
+    public CafeBill receiveOnline(String partner, String orderNo, String amount) {
+        if (!settingRepository.findById(CafeSetting.ID).orElseGet(CafeSetting::new).getAllPartners().contains(partner)) {
+            throw new InvalidCafeException("Choose the online partner.");
+        }
+        String number = orderNo == null ? "" : orderNo.trim();
+        if (number.isEmpty() || number.length() > 40) {
+            throw new InvalidCafeException("Enter the " + partner + " order number.");
+        }
+        if (billRepository.existsByPaymentAndPartnerOrderNoAndStatus(partner, number, CafeBill.PAID)) {
+            throw new InvalidCafeException(partner + " order " + number + " is already billed.");
+        }
+        BigDecimal total = orderAmount(amount);
+        if (total == null) {
+            throw new InvalidCafeException("Enter the order amount.");
+        }
+        CafeBill bill = start(null);
+        bill.setTableName("Online");
+        number(bill);
+        bill.setPayment(partner);
+        bill.setPartnerOrderNo(number);
+        bill.setOrderAmount(total);
+        bill.setStatus(CafeBill.PAID);
+        bill.setPaidAt(LocalDateTime.now());
+        bill.serve();
+        return billRepository.save(bill);
+    }
+
+    /** The typed amount of an online order, or null when left empty. */
+    public BigDecimal orderAmount(String typed) {
+        try {
+            return OnlineAmounts.read(typed);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidCafeException(e.getMessage());
+        }
+    }
+
+    /** An online order billed with its items, charged what the partner shows instead of the menu prices. */
+    public CafeBill chargeAs(Long billId, BigDecimal amount) {
+        CafeBill bill = bill(billId);
+        if (amount == null || bill.getPartnerOrderNo() == null || amount.compareTo(bill.getTotal()) == 0) {
+            return bill;
+        }
+        bill.setDiscount(Discount.NONE);
+        bill.setParcel(null);
+        bill.setOrderAmount(amount);
+        spread(bill.getItems(), OnlineAmounts.share(amount, bill.getItems().stream().map(CafeBillItem::getAmount).toList(),
+                java.util.Collections.nCopies(bill.getItems().size(), null)));
+        return bill;
+    }
+
+    /** Online orders whose items are still to be entered, oldest first. */
+    @Transactional(readOnly = true)
+    public List<CafeBill> pendingOnline() {
+        return billRepository.findByOrderAmountNotNullAndStatusOrderById(CafeBill.PAID).stream()
+                .filter(CafeBill::isPending).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public CafeBill pending(Long billId) {
+        CafeBill bill = bill(billId);
+        if (!bill.isPaid() || !bill.isPending()) {
+            throw new InvalidCafeException("That order is not waiting for items.");
+        }
+        return bill;
+    }
+
+    /**
+     * One thing that can be put on a waiting online order: a menu item, or one variation of it.
+     *
+     * @param key "itemId", or "itemId|variation"
+     */
+    public record OnlineChoice(String key, CafeMenuItem item, String name, BigDecimal price) {
+    }
+
+    @Transactional(readOnly = true)
+    public List<OnlineChoice> onlineChoices() {
+        List<OnlineChoice> choices = new java.util.ArrayList<>();
+        menuRepository.findAll().stream().filter(CafeMenuItem::isAvailable)
+                .sorted(java.util.Comparator.comparing(CafeMenuItem::getName, String.CASE_INSENSITIVE_ORDER))
+                .forEach(item -> {
+                    List<MenuOption> variations = MenuOption.parse(item.getVariations());
+                    if (variations.isEmpty()) {
+                        choices.add(new OnlineChoice(item.getId().toString(), item, item.getName(), item.getPrice()));
+                    }
+                    variations.forEach(option -> choices.add(new OnlineChoice(item.getId() + "|" + option.name(), item,
+                            item.getName() + " (" + option.name() + ")", option.price())));
+                });
+        return choices;
+    }
+
+    /**
+     * Enters what a waiting online order was for. The fields are "quantity|key" and "amount|key", the amount
+     * left empty to share the order amount. Counted stock leaves now.
+     */
+    public CafeBill fill(Long billId, java.util.Map<String, String> fields) {
+        CafeBill bill = pending(billId);
+        BigDecimal total = bill.getTotal();
+        List<BigDecimal> shop = new java.util.ArrayList<>(), typed = new java.util.ArrayList<>();
+        List<CafeBillItem> lines = new java.util.ArrayList<>();
+        for (OnlineChoice choice : onlineChoices()) {
+            String wanted = fields.getOrDefault("quantity|" + choice.key(), "").trim();
+            if (wanted.isEmpty() || wanted.equals("0")) {
+                continue;
+            }
+            int quantity;
+            try {
+                quantity = Integer.parseInt(wanted);
+            } catch (NumberFormatException e) {
+                quantity = 0;
+            }
+            if (quantity <= 0 || quantity > 1000) {
+                throw new InvalidCafeException("Enter a whole quantity for " + choice.name() + ".");
+            }
+            CafeBillItem line = new CafeBillItem(bill, choice.item());
+            line.choose(choice.name(), choice.price());
+            line.setQuantity(quantity);
+            line.setSentQuantity(quantity); // already made and gone
+            for (int i = 0; i < quantity; i++) {
+                stockService.requireStock(choice.item().getId());
+                if (stockService.take(choice.item().getId())) {
+                    line.setStockTaken(line.getStockTaken() + 1);
+                }
+            }
+            lines.add(line);
+            shop.add(line.getAmount());
+            typed.add(lineAmount(fields.get("amount|" + choice.key()), choice.name()));
+        }
+        if (lines.isEmpty()) {
+            throw new InvalidCafeException("Enter the quantity of at least one item.");
+        }
+        try {
+            spread(lines, OnlineAmounts.share(total, shop, typed));
+        } catch (IllegalArgumentException e) {
+            throw new InvalidCafeException(e.getMessage());
+        }
+        bill.getItems().addAll(lines);
+        return bill;
+    }
+
+    private static BigDecimal lineAmount(String typed, String name) {
+        if (typed == null || typed.isBlank()) {
+            return null;
+        }
+        try {
+            BigDecimal amount = new BigDecimal(typed.trim()).setScale(2, java.math.RoundingMode.UNNECESSARY);
+            if (amount.signum() >= 0 && amount.compareTo(new BigDecimal("1000000")) <= 0) {
+                return amount;
+            }
+        } catch (NumberFormatException | ArithmeticException e) {
+            // reported below
+        }
+        throw new InvalidCafeException("Enter the amount for " + name + " in rupees.");
+    }
+
+    /** Each line takes its share, with the rate that gives it. */
+    private static void spread(List<CafeBillItem> lines, List<BigDecimal> amounts) {
+        for (int i = 0; i < lines.size(); i++) {
+            CafeBillItem line = lines.get(i);
+            line.setTypedAmount(amounts.get(i));
+            line.setPrice(amounts.get(i).divide(BigDecimal.valueOf(line.getQuantity()), 2,
+                    java.math.RoundingMode.HALF_UP));
+        }
+    }
 }

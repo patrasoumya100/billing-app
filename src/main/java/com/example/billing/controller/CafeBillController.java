@@ -55,6 +55,8 @@ public class CafeBillController {
                 .map(item -> item.getName() + " (" + item.getStockQuantity() + ")").toList());
         model.addAttribute("takeaways", open.stream().filter(bill -> bill.getTableId() == null).toList());
         model.addAttribute("minutes", minutes);
+        model.addAttribute("partners", cafeService.setting().getPartners());
+        model.addAttribute("pending", billService.pendingOnline());
         return "cafe/tables";
     }
 
@@ -87,6 +89,52 @@ public class CafeBillController {
             return bill.getBillNo() == null ? "redirect:/cafe/tables" : "redirect:/cafe/bill/" + id + "/receipt";
         } catch (InvalidCafeException e) {
             return backToTables(redirect, e);
+        }
+    }
+
+    /** A partner's order with only its amount; the items are entered later. */
+    @PostMapping("/tables/online")
+    public String online(@RequestParam String payment, @RequestParam(defaultValue = "") String orderNo,
+                         @RequestParam(defaultValue = "") String orderAmount, RedirectAttributes redirect) {
+        try {
+            CafeBill bill = billService.receiveOnline(payment, orderNo, orderAmount);
+            redirect.addFlashAttribute("message", payment + " order " + bill.getPartnerOrderNo() + " of ₹"
+                    + bill.getTotal() + " saved. Add its items when you are free.");
+        } catch (InvalidCafeException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/cafe/tables";
+    }
+
+    @GetMapping("/tables/online/{id}")
+    public String onlineItems(@PathVariable Long id, Model model, RedirectAttributes redirect) {
+        try {
+            CafeBill bill = billService.pending(id);
+            model.addAttribute("bill", bill);
+            model.addAttribute("back", "/cafe/tables");
+            model.addAttribute("action", "/cafe/tables/online/" + id);
+            model.addAttribute("choices", billService.onlineChoices().stream()
+                    .map(choice -> Map.of("key", choice.key(), "name", choice.name(), "price", choice.price(),
+                            "per", 1, "unit", "", "shown", "₹" + choice.price(),
+                            "left", choice.item().isTrackStock() ? String.valueOf(choice.item().getStockQuantity()) : ""))
+                    .toList());
+            return "cafe/online-items";
+        } catch (InvalidCafeException e) {
+            return backToTables(redirect, e);
+        }
+    }
+
+    @PostMapping("/tables/online/{id}")
+    public String saveOnlineItems(@PathVariable Long id, @RequestParam Map<String, String> fields,
+                                  RedirectAttributes redirect) {
+        try {
+            CafeBill bill = billService.fill(id, fields);
+            redirect.addFlashAttribute("message", "Items of " + bill.getPayment() + " order "
+                    + bill.getPartnerOrderNo() + " saved.");
+            return "redirect:/cafe/tables";
+        } catch (InvalidCafeException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+            return "redirect:/cafe/tables/online/" + id;
         }
     }
 
@@ -235,10 +283,13 @@ public class CafeBillController {
                       @RequestParam(defaultValue = "") String discountValue,
                       @RequestParam(defaultValue = "") String discountType,
                       @RequestParam(defaultValue = "") String usePoints,
-                      @RequestParam(defaultValue = "") String parcel, RedirectAttributes redirect) {
+                      @RequestParam(defaultValue = "") String parcel, @RequestParam(defaultValue = "") String orderAmount,
+                      RedirectAttributes redirect) {
         try {
+            java.math.BigDecimal shownByPartner = billService.orderAmount(orderAmount); // checked before anything is saved
             CafeBill bill = billService.pay(id, payment, orderNo, new BillCustomer(customerName, customerPhone),
                     Discount.of(discountValue, discountType), usePoints.equals("yes"), parcel.equals("yes"));
+            bill = billService.chargeAs(bill.getId(), shownByPartner);
             redirect.addFlashAttribute("message",
                     bill.getTableName() + ": ₹" + bill.getTotal() + (CustomerAccountService.onCredit(bill) ? " to be paid later"
                             : bill.getPartnerOrderNo() != null
@@ -252,6 +303,22 @@ public class CafeBillController {
     }
 
     // also under /bills, so Bills can reprint without access to the Tables screen
+    /** The QR for the amount the screen shows, discount and all. */
+    @GetMapping(value = "/bill/upi", produces = "image/svg+xml")
+    @ResponseBody
+    public org.springframework.http.ResponseEntity<String> upiQr(@RequestParam java.math.BigDecimal amount) {
+        String qr = qr(amount);
+        return qr == null ? org.springframework.http.ResponseEntity.notFound().build()
+                : org.springframework.http.ResponseEntity.ok(qr);
+    }
+
+    private String qr(java.math.BigDecimal amount) {
+        var setting = cafeService.setting();
+        String shop = setting.getCompanyName();
+        return com.example.billing.service.Upi.qr(setting.getUpiId(),
+                shop == null || shop.isEmpty() ? brand.getName() : shop, amount);
+    }
+
     @GetMapping({"/bill/{id}/receipt", "/bills/{id}/receipt"})
     public String receipt(@PathVariable Long id, Model model, RedirectAttributes redirect) {
         try {
@@ -262,6 +329,11 @@ public class CafeBillController {
             model.addAttribute("bill", bill);
             model.addAttribute("setting", cafeService.setting());
             model.addAttribute("taxes", billService.taxes(bill));
+            // not for a partner's order: the partner has the money
+            if (!bill.isCancelled() && bill.getPartnerOrderNo() == null && (cafeService.setting().isUpiOnBills()
+                    || bill.isOpen() || CustomerAccountService.onCredit(bill))) {
+                model.addAttribute("upiQr", qr(bill.getTotal()));
+            }
             var details = cafeService.setting();
             String shop = details.getCompanyName();
             model.addAttribute("whatsapp", accounts.whatsappLink(new CustomerAccountService.Shop(
@@ -284,6 +356,7 @@ public class CafeBillController {
         // what is left of the counted items, by menu item
         model.addAttribute("stock", cafeService.menu().stream().filter(CafeMenuItem::isTrackStock)
                 .collect(Collectors.toMap(CafeMenuItem::getId, CafeMenuItem::getStockQuantity)));
+        model.addAttribute("upi", cafeService.setting().getUpiId() != null);
         model.addAttribute("payments", CafeBillService.PAYMENTS);
         model.addAttribute("partners", cafeService.setting().getPartners());
         model.addAttribute("low", cafeService.menu().stream().filter(CafeMenuItem::isLow).map(CafeMenuItem::getId)

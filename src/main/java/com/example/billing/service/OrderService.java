@@ -97,6 +97,11 @@ public class OrderService {
         return order;
     }
 
+    /** Whether nothing was entered for this customer after it, so its balance is what they owe now. */
+    public boolean isLatest(Order order) {
+        return orderRepository.findByNameAndIdGreaterThanOrderById(order.getName(), order.getId()).isEmpty();
+    }
+
     /** What was owed before this bill. */
     public BigDecimal previousDue(Order order) {
         return order.getPreviousDue();

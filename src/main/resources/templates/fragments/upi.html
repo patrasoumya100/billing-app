@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!-- the UPI ID in Setup; the QR on bills and on billing is made from it -->
+<div class="card" th:fragment="card(action, upiId, onBills)">
+  <h2>UPI QR</h2>
+  <p class="hint">The customer scans it and the amount is filled in. Leave it empty for no QR.</p>
+  <form th:action="${action}" method="post">
+    <div class="field"><label for="upiId">Your UPI ID</label><input type="text" id="upiId" name="upiId" maxlength="100" autocomplete="off" placeholder="shopname@bank" th:value="${upiId}"></div>
+    <label th:if="${onBills != null}" style="display: flex; gap: 8px; align-items: center;"><input type="checkbox" name="onBills" value="true" th:checked="${onBills}" style="width: auto;"> <span>Print the QR on every bill</span></label>
+    <button type="submit" class="btn">Save</button>
+  </form>
+</div>
+
+<!-- on a billing screen: the QR for what the confirm box would ask for -->
+<th:block th:fragment="scan(source)">
+  <p class="center"><button type="button" class="btn btn-secondary" id="upi-show" th:data-source="${source}">Show UPI QR</button></p>
+  <dialog id="upi" class="popup" style="text-align: center;">
+    <h2>Scan to pay <span id="upi-amount"></span></h2>
+    <img id="upi-image" alt="UPI QR code" width="220" height="220">
+    <p class="hint">Check that the money has arrived, then press UPI.</p>
+    <div class="popup-actions"><button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Close</button></div>
+  </dialog>
+  <script>
+    document.getElementById('upi-show').addEventListener('click', event => {
+      const amount = document.querySelector('#confirm-payment .popup-amount').textContent.replace('₹', '').trim();
+      document.getElementById('upi-amount').textContent = '₹' + amount;
+      document.getElementById('upi-image').src = event.target.dataset.source + '?amount=' + encodeURIComponent(amount);
+      document.getElementById('upi').showModal();
+    });
+  </script>
+</th:block>
+
+<!-- on a printed bill -->
+<div th:fragment="printed(qr)" th:if="${qr != null}" style="text-align: center; margin-top: 8px;">
+  <div th:utext="${qr}"></div>
+  <p>Scan and pay with any UPI app</p>
+</div>
+</body>
+</html>

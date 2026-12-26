@@ -86,9 +86,10 @@
               th:data-amount="${bill.total}">
           <button th:each="way : ${payments}" type="submit" name="payment" th:value="${way}" th:text="${way}" class="btn">Cash</button>
         </form>
+        <th:block th:if="${upi}"><th:block th:replace="~{fragments/upi :: scan(@{/cafe/bill/upi})}"></th:block></th:block>
         <p class="center"><button type="button" class="btn btn-secondary" onclick="openParts()">Part cash, part UPI or card</button></p>
         <p class="center" th:if="${payLater}"><button type="button" class="btn btn-secondary" onclick="document.getElementById('later').showModal()">Pay later</button></p>
-        <th:block th:replace="~{fragments/payment :: online(@{/cafe/bill/{id}/pay(id=${bill.id})}, ${partners})}"></th:block>
+        <th:block th:replace="~{fragments/payment :: online(@{/cafe/bill/{id}/pay(id=${bill.id})}, ${partners}, false)}"></th:block>
         <details class="table-actions">
           <summary>Move, join or split</summary>
           <form th:action="@{/cafe/bill/{id}/move(id=${bill.id})}" method="post">

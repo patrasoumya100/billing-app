@@ -19,6 +19,7 @@
   <p class="subtitle no-print">Count the cash in the drawer and check it against the day's bills and cash expenses.</p>
   <p th:if="${message}" th:text="${message}" class="success no-print"></p>
   <p th:if="${error}" th:text="${error}" class="error no-print"></p>
+  <p th:if="${pending > 0}" class="error no-print" th:text="|Online orders that still need items: ${pending}. Their amounts are in the sales, but their stock has not been reduced.|">Pending</p>
   <div class="card no-print">
     <form class="filters" th:action="@{${counter.path + '/day-close'}}" method="get">
       <div><label for="day">Date</label><input type="date" id="day" name="date" th:value="${date}" th:max="${today}" required></div>

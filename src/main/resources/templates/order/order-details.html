@@ -68,6 +68,7 @@
       <strong>Terms &amp; Conditions:</strong>
       <p>1. Goods once sold will not be taken back or exchanged.</p>
     </div>
+    <div th:replace="~{fragments/upi :: printed(${upiQr})}"></div>
     <div class="meta" style="margin-top: 14px;">
       <span>E &amp; O.E</span><span th:unless="${#strings.isEmpty(setting.companyName)}" th:text="|For &quot;${setting.companyName}&quot;|">For</span>
     </div>

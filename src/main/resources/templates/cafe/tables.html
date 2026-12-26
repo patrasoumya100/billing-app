@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title th:text="'Tables | ' + ${@brand.name}">Tables | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
-  <meta http-equiv="refresh" content="60">
 </head>
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
@@ -15,6 +14,8 @@
   <p th:if="${message}" th:text="${message}" class="success"></p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
   <p th:if="${!lowStock.isEmpty()}" class="unsent" th:text="|Low stock: ${#strings.listJoin(lowStock, ', ')}|">Low stock</p>
+
+  <th:block th:replace="~{fragments/online :: pending(${pending}, '/cafe/tables/online')}"></th:block>
 
   <div class="seats">
     <a th:each="table : ${tables}" th:with="open=${byTable.get(table.id)}" th:href="@{/cafe/tables/{id}(id=${table.id})}"
@@ -36,7 +37,16 @@
       </a>
     </div>
   </th:block>
+
+  <!-- in a rush, a partner's order can be saved with its amount alone -->
+  <div style="max-width: 420px;" th:unless="${partners.isEmpty()}">
+    <th:block th:replace="~{fragments/payment :: online(@{/cafe/tables/online}, ${partners}, true)}"></th:block>
+  </div>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
+<script>
+  // the waiting times are kept fresh, but not while an order is being typed
+  setInterval(() => { if (!document.querySelector('dialog[open]')) location.reload(); }, 60000);
+</script>
 </body>
 </html>
