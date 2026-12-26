@@ -1,5 +1,6 @@
 import com.example.billing.licence.Licence;
 import com.example.billing.licence.LicenceTool;
+import com.example.billing.model.Extra;
 import com.example.billing.model.Screen;
 
 import javax.swing.*;
@@ -28,10 +29,12 @@ public class ShopWindow {
     final JTextField factory = new JTextField(12);
     final JTextField cafe = new JTextField(12);
     final JTextField snacks = new JTextField(12);
-    final JTextField counter = new JTextField(18);
+    final JTextField cafePage = new JTextField(16);
+    final JTextField snacksPage = new JTextField(16);
     final JTextField folder = new JTextField(14);
     final JLabel logo = new JLabel("No logo chosen");
     final Map<Screen, JCheckBox> features = new EnumMap<>(Screen.class);
+    final Map<Extra, JCheckBox> extras = new EnumMap<>(Extra.class);
     final JTextArea log = new JTextArea(9, 60);
     final JButton zips = new JButton("Create zips");
     final JButton upgrade = new JButton("Upgrade file only");
@@ -51,28 +54,15 @@ public class ShopWindow {
         page.add(row(new JLabel("3. Features they bought:"), tickAll("Tick all", true), tickAll("Clear", false)));
         JPanel columns = new JPanel(new GridLayout(1, 4, 12, 0));
         for (String section : new String[]{"Factory", "Café", "Snacks", "Business"}) {
-            JPanel column = new JPanel();
-            column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
-            column.setBorder(BorderFactory.createTitledBorder(section));
-            // one box for each menu of the app; the screens inside a menu are sold together
-            Map<String, JCheckBox> menus = new HashMap<>();
-            for (Screen screen : Screen.values()) {
-                if (screen.getSection().equals(section)) {
-                    features.put(screen, menus.computeIfAbsent(screen.soldWith().getMenuLabel(), menu -> {
-                        JCheckBox box = new JCheckBox(screen == Screen.PRODUCTION ? menu + " & Inventory" : menu);
-                        column.add(box);
-                        return box;
-                    }));
-                }
-            }
-            columns.add(column);
+            columns.add(column(section));
         }
         columns.setAlignmentX(Component.LEFT_ALIGNMENT);
         page.add(columns);
 
         page.add(row(new JLabel("Their own section names (optional):")));
         page.add(row(new JLabel("Factory"), factory, new JLabel("Café"), cafe, new JLabel("Snacks"), snacks));
-        page.add(row(new JLabel("Name on café and snacks pages (optional):"), counter));
+        page.add(row(new JLabel("Name at the top of café pages (optional):"), cafePage));
+        page.add(row(new JLabel("Name at the top of snacks pages (optional):"), snacksPage));
         page.add(row(new JLabel("Data folder, only if they already have one:"), folder));
         page.add(row(zips, upgrade));
         log.setEditable(false);
@@ -87,9 +77,16 @@ public class ShopWindow {
         zips.addActionListener(e -> create(true));
         upgrade.addActionListener(e -> create(false));
 
-        frame.setContentPane(page);
+        JScrollPane whole = new JScrollPane(page);
+        whole.getVerticalScrollBar().setUnitIncrement(16);
+        frame.setContentPane(whole);
         frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
         frame.pack();
+        // the list of features is long: on a small screen the window scrolls
+        if (!GraphicsEnvironment.isHeadless()) {
+            Rectangle room = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+            frame.setSize(Math.min(frame.getWidth() + 20, room.width), Math.min(frame.getHeight(), room.height));
+        }
     }
 
     public static void main(String[] args) {
@@ -109,9 +106,74 @@ public class ShopWindow {
         return row;
     }
 
+    /** A section's menus, the screens in each, and the options sold inside a screen. */
+    private JPanel column(String section) {
+        JPanel column = new JPanel();
+        column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
+        column.setBorder(BorderFactory.createTitledBorder(section));
+        Map<String, List<Screen>> menus = new LinkedHashMap<>();
+        Arrays.stream(Screen.values()).filter(screen -> screen.getSection().equals(section) && screen.soldWith() == screen)
+                .forEach(screen -> menus.computeIfAbsent(screen.getMenuLabel(), menu -> new ArrayList<>()).add(screen));
+        menus.forEach((menu, screens) -> {
+            boolean several = screens.size() > 1;
+            JCheckBox heading = several ? new JCheckBox(menu) : null;
+            if (several) {
+                heading.setFont(heading.getFont().deriveFont(Font.BOLD));
+                column.add(heading);
+                heading.addActionListener(e -> screens.forEach(screen -> features.get(screen).setSelected(heading.isSelected())));
+            }
+            for (Screen screen : screens) {
+                JCheckBox box = new JCheckBox(several ? partName(screen)
+                        : screen == Screen.PRODUCTION ? menu + " & Inventory" : menu);
+                indent(box, several ? 1 : 0);
+                features.put(screen, box);
+                column.add(box);
+                List<JCheckBox> options = new ArrayList<>();
+                for (Extra extra : Extra.values()) {
+                    if (extra.getScreen() == screen) {
+                        JCheckBox option = new JCheckBox(extra.getLabel());
+                        indent(option, several ? 2 : 1);
+                        option.setEnabled(false);
+                        extras.put(extra, option);
+                        options.add(option);
+                        column.add(option);
+                    }
+                }
+                // ticking a screen ticks its options; each can then be left out
+                box.addItemListener(e -> {
+                    options.forEach(option -> {
+                        option.setEnabled(box.isSelected());
+                        option.setSelected(box.isSelected());
+                    });
+                    if (heading != null) {
+                        heading.setSelected(screens.stream().anyMatch(one -> features.containsKey(one)
+                                && features.get(one).isSelected()));
+                    }
+                });
+            }
+        });
+        // the raw material stock is sold with the calculator
+        if (features.containsKey(Screen.PRODUCTION)) {
+            features.put(Screen.INVENTORY, features.get(Screen.PRODUCTION));
+        }
+        return column;
+    }
+
+    private static void indent(JCheckBox box, int level) {
+        box.setBorder(BorderFactory.createEmptyBorder(1, 4 + 20 * level, 1, 4));
+    }
+
+    private static String partName(Screen screen) {
+        String name = screen == Screen.CAFE_SALES ? "summary" : screen.getContent();
+        return Character.toUpperCase(name.charAt(0)) + name.substring(1);
+    }
+
     private JButton tickAll(String label, boolean on) {
         JButton button = new JButton(label);
-        button.addActionListener(e -> features.values().forEach(box -> box.setSelected(on)));
+        button.addActionListener(e -> {
+            features.values().forEach(box -> box.setSelected(on));
+            extras.forEach((extra, box) -> box.setSelected(on));
+        });
         return button;
     }
 
@@ -138,7 +200,7 @@ public class ShopWindow {
         chosenLogo = null;
         logo.setText("No logo chosen");
         name.setText("");
-        Stream.of(factory, cafe, snacks, counter, folder).forEach(field -> field.setText(""));
+        Stream.of(factory, cafe, snacks, cafePage, snacksPage, folder).forEach(field -> field.setText(""));
         features.values().forEach(box -> box.setSelected(false));
         if (NEW_SHOP.equals(shop)) {
             return;
@@ -152,10 +214,17 @@ public class ShopWindow {
                     box.setSelected(true);
                 }
             });
+            extras.forEach((extra, box) -> {
+                if (licence.features().contains(Extra.WITHOUT + extra.name())) {
+                    box.setSelected(false);
+                }
+            });
             factory.setText(licence.names().getOrDefault("factory", ""));
             cafe.setText(licence.names().getOrDefault("cafe", ""));
             snacks.setText(licence.names().getOrDefault("snacks", ""));
-            counter.setText(licence.names().getOrDefault("counter", ""));
+            String both = licence.names().getOrDefault("counter", ""); // one name for both, in an older licence
+            cafePage.setText(licence.names().getOrDefault("cafecounter", both));
+            snacksPage.setText(licence.names().getOrDefault("snackscounter", both));
             folder.setText(licence.names().getOrDefault("folder", ""));
             if (savedLogo(shop) != null) {
                 logo.setText("Saved logo");
@@ -180,22 +249,27 @@ public class ShopWindow {
         String picked = (String) shops.getSelectedItem();
         String file = NEW_SHOP.equals(picked) ? shortName(shop) : picked;
         List<Screen> ticked = features.entrySet().stream().filter(e -> e.getValue().isSelected())
-                .map(Map.Entry::getKey).toList();
+                .map(Map.Entry::getKey).filter(screen -> screen.soldWith() == screen).toList();
         if (shortName(shop).isEmpty() || ticked.isEmpty()) {
             log.setText("Give the shop's name and tick at least one feature.");
             return;
         }
-        List<Screen> all = withWholeMenus(ticked);
+        List<Screen> all = LicenceTool.withNeeded(ticked);
         log.setText("");
         if (all.size() > ticked.size()) {
             log.append("Also ticked, because the others need them: " + all.stream().filter(s -> !ticked.contains(s))
-                    .map(s -> s.getSection() + " " + s.getMenuLabel()).distinct().toList() + "\n");
+                    .map(s -> s.getSection() + " " + s.getLabel()).distinct().toList() + "\n");
             all.forEach(screen -> features.get(screen).setSelected(true));
         }
 
+        // what is not ticked inside a screen they have is named as left out
+        Stream<String> without = extras.entrySet().stream()
+                .filter(e -> all.contains(e.getKey().getScreen()) && !e.getValue().isSelected())
+                .map(e -> Extra.WITHOUT + e.getKey().name());
         List<String> make = new ArrayList<>(List.of("packaging/licence.sh", "make", file, shop,
-                String.join(",", all.stream().map(Screen::name).toList())));
-        Map.of("factory", factory, "cafe", cafe, "snacks", snacks, "counter", counter, "folder", folder).forEach((key, field) -> {
+                String.join(",", Stream.concat(all.stream().map(Screen::name), without).toList())));
+        Map.of("factory", factory, "cafe", cafe, "snacks", snacks, "cafecounter", cafePage,
+                "snackscounter", snacksPage, "folder", folder).forEach((key, field) -> {
             if (!field.getText().isBlank()) {
                 make.add(key + "=" + field.getText().strip());
             }
@@ -234,15 +308,6 @@ public class ShopWindow {
                 busy(false);
             });
         }).start();
-    }
-
-    /** The ticked screens and all they need, each with the rest of its menu. */
-    private List<Screen> withWholeMenus(List<Screen> ticked) {
-        List<Screen> all = LicenceTool.withNeeded(ticked);
-        Set<JCheckBox> menus = new HashSet<>();
-        all.forEach(screen -> menus.add(features.get(screen)));
-        return LicenceTool.withNeeded(features.keySet().stream()
-                .filter(screen -> menus.contains(features.get(screen))).toList());
     }
 
     private void busy(boolean working) {

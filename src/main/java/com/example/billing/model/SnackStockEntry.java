@@ -16,9 +16,25 @@ public class SnackStockEntry {
     private String type;
     private int quantity;
     private LocalDateTime recordedAt;
+    // only on a correction: the count before it, who made it and why
+    private Integer countBefore;
+    private String enteredBy;
+    private String note;
 
     public SnackStockEntry() {
     }
+
+    /** Records a correction; its quantity is the new count less the old. */
+    public SnackStockEntry correcting(int before, String who, String why) {
+        this.countBefore = before;
+        this.enteredBy = who;
+        this.note = why;
+        return this;
+    }
+
+    public Integer getCountBefore() { return countBefore; }
+    public String getEnteredBy() { return enteredBy; }
+    public String getNote() { return note; }
 
     public SnackStockEntry(Long itemId, String itemName, String type, int quantity, LocalDateTime recordedAt) {
         this.itemId = itemId;

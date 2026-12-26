@@ -55,7 +55,7 @@
     </div>
 
     <aside class="card">
-      <th:block th:unless="${held.isEmpty()}">
+      <th:block th:if="${extras.contains('SNACK_HOLD') and !held.isEmpty()}">
         <h2>Held bills</h2>
         <div class="line" th:each="one : ${held}">
           <span class="line-name"><span th:text="|${one.no} · ${one.at}|">1</span> <small class="hint" th:text="${one.items}">items</small></span>
@@ -108,7 +108,7 @@
         <p class="center" th:if="${payLater}"><button type="button" class="btn btn-secondary" onclick="document.getElementById('later').showModal()">Pay later</button></p>
         <th:block th:replace="~{fragments/payment :: online(@{/snacks/billing/pay}, ${partners}, false)}"></th:block>
         <th:block th:if="${upi}"><th:block th:replace="~{fragments/upi :: scan(@{/snacks/billing/upi})}"></th:block></th:block>
-        <form class="center actions keep-customer" style="justify-content: center;" th:action="@{/snacks/billing/hold}" method="post">
+        <form th:if="${extras.contains('SNACK_HOLD')}" class="center actions keep-customer" style="justify-content: center;" th:action="@{/snacks/billing/hold}" method="post">
           <input type="hidden" name="customer">
           <button type="submit" class="btn btn-secondary">Hold bill</button>
         </form>

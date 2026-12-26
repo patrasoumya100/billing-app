@@ -5,7 +5,7 @@
 <nav class="tabs" th:fragment="tabs(active)">
   <a th:if="${allowed.contains('CAFE_SALES')}" th:href="@{/cafe/sales}" th:classappend="${active == 'summary'} ? 'active'">Summary</a>
   <a th:if="${allowed.contains('CAFE_BILLS')}" th:href="@{/cafe/bills}" th:classappend="${active == 'bills'} ? 'active'">Bills</a>
-  <a th:if="${allowed.contains('CAFE_SALES')}" th:href="@{/cafe/sales/trends}" th:classappend="${active == 'trends'} ? 'active'">Trending</a>
+  <a th:if="${allowed.contains('CAFE_SALES') and extras.contains('CAFE_TRENDS')}" th:href="@{/cafe/sales/trends}" th:classappend="${active == 'trends'} ? 'active'">Trending</a>
 </nav>
 </body>
 </html>

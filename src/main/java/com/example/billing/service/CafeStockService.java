@@ -62,12 +62,16 @@ public class CafeStockService {
     /**
      * Saves the Stock screen: for each row shown, whether it is counted and what came in or was thrown
      * away. The fields are "received|id" and "wasted|id". Entering something received starts the count.
+     * "actual|id" is what was counted on the shelf, after those; a different count is corrected to it,
+     * with the one "note" of the screen.
      */
     public void save(List<Long> shown, Set<Long> tracked, Map<String, String> fields) {
         for (CafeMenuItem item : menuRepository.findAllById(shown)) {
             int received = number(fields.get("received|" + item.getId()), item);
             int wasted = number(fields.get("wasted|" + item.getId()), item);
-            if (!tracked.contains(item.getId()) && received == 0 && wasted == 0) {
+            String typed = fields.get("actual|" + item.getId());
+            Integer actual = typed == null || typed.isBlank() ? null : number(typed, item);
+            if (!tracked.contains(item.getId()) && received == 0 && wasted == 0 && actual == null) {
                 item.setTrackStock(false); // the count is kept, so the report still adds up
                 continue;
             }
@@ -78,6 +82,12 @@ public class CafeStockService {
             item.setStockQuantity(item.getStockQuantity() + received - wasted);
             record(item, CafeStockEntry.RECEIVED, received);
             record(item, CafeStockEntry.WASTED, wasted);
+            if (actual != null && actual != item.getStockQuantity()) {
+                entryRepository.save(new CafeStockEntry(item.getId(), item.getName(), CafeStockEntry.ADJUSTED,
+                        actual - item.getStockQuantity())
+                        .correcting(item.getStockQuantity(), CurrentUser.name(), CurrentUser.note(fields.get("note"))));
+                item.setStockQuantity(actual);
+            }
         }
     }
 
@@ -89,7 +99,8 @@ public class CafeStockService {
         return StockLedger.report(entryRepository.findByRecordedAtBeforeOrderByRecordedAt(to.plusDays(1).atStartOfDay())
                 .stream()
                 .map(entry -> new StockLedger.Movement(names.getOrDefault(entry.getMenuItemId(), entry.getItemName()),
-                        entry.getType(), entry.getQuantity(), entry.getRecordedAt()))
+                        entry.getType(), entry.getQuantity(), entry.getRecordedAt(), entry.getCountBefore(),
+                        entry.getEnteredBy(), entry.getNote()))
                 .toList(), from);
     }
 

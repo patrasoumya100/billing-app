@@ -59,6 +59,8 @@ public class CafeMenuItem {
     private String received;
     @Transient
     private String wasted;
+    @Transient
+    private String actual;
 
     public boolean isCounted() { return counted; }
     public void setCounted(boolean counted) { this.counted = counted; }
@@ -66,6 +68,8 @@ public class CafeMenuItem {
     public void setReceived(String received) { this.received = received; }
     public String getWasted() { return wasted; }
     public void setWasted(String wasted) { this.wasted = wasted; }
+    public String getActual() { return actual; }
+    public void setActual(String actual) { this.actual = actual; }
 
     public String getStockStatus() {
         if (!isTrackStock()) {

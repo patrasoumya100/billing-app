@@ -61,7 +61,7 @@ public class CafeController {
         try {
             // stock typed by someone who may not enter it is ignored
             if (allowed.contains(Screen.CAFE_STOCK.name())) {
-                cafeService.saveMenuAndStock(form.getItems(), removed);
+                cafeService.saveMenuAndStock(form.getItems(), removed, request.getParameter("note"));
             } else {
                 cafeService.saveMenu(form.getItems(), removed);
             }

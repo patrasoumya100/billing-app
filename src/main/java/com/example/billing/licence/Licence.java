@@ -25,7 +25,8 @@ public record Licence(String shop, Set<String> features, LocalDate issued, Map<S
      * The optional lines: a shop's own section names, the name shown on its café and snacks pages
      * (counter), and the data folder of a shop that already has one.
      */
-    static final List<String> NAMES = List.of("factory", "cafe", "snacks", "counter", "folder");
+    static final List<String> NAMES = List.of("factory", "cafe", "snacks", "counter", "cafecounter",
+            "snackscounter", "folder");
 
     private static final String ALGORITHM = "Ed25519";
 

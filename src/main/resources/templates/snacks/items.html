@@ -12,6 +12,13 @@
     .tick { display: flex; gap: 8px; align-items: center; font-weight: 400; }
     .tick input { width: auto; }
     th select { width: auto; font: inherit; }
+    .change { border: 0; padding: 0; margin: 8px 0; }
+    .change legend { font-weight: 600; margin-bottom: 8px; }
+    .ways { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .ways input { position: absolute; opacity: 0; width: 1px; }
+    .ways span { display: inline-block; padding: 9px 16px; border: 1px solid #d0d5dd; border-radius: 999px; cursor: pointer; }
+    .ways input:checked + span { background: #c8322b; border-color: #c8322b; color: #fff; }
+    .ways input:focus-visible + span { outline: 2px solid #c8322b; outline-offset: 2px; }
   </style>
 </head>
 <body>
@@ -46,15 +53,27 @@
       <div class="field"><label for="unit">Sold by</label>
         <select id="unit" name="unit">
           <option th:each="way : ${saleUnits}" th:value="${way.name()}" th:text="${way.label}"
-                  th:attr="data-priced=${way.priced}, data-step=${way.per > 1} ? '0.001' : '1'"
+                  th:attr="data-priced=${way.priced}, data-per=${way.per}, data-step=${way.per > 1} ? '0.001' : '1'"
                   th:selected="${item != null and item.unit == way}">piece</option>
         </select></div>
       <div class="field"><label for="price" id="priceLabel">Price with GST (₹)</label><input type="number" id="price" name="price" min="0" max="100000" step="0.01" th:value="${item != null ? item.price : ''}" required></div>
       <div class="field"><label for="gstRate">GST %</label><input type="number" id="gstRate" name="gstRate" min="0" max="40" step="0.01" th:value="${item != null ? item.gstRate : 0}" required></div>
-      <div class="field"><label for="received" id="receivedLabel">Add received</label><input type="number" id="received" name="received" min="0" max="100000" th:autofocus="${item != null}"></div>
-      <div class="field"><label for="wasted" id="wastedLabel">Wasted</label><input type="number" id="wasted" name="wasted" min="0" max="100000"></div>
+      <div class="field" th:if="${item == null}"><label for="quantity" id="quantityLabel">Opening stock</label><input type="number" id="quantity" name="received" min="0" max="10000000"></div>
       <div class="field"><label for="lowAt" id="lowAtLabel">Alert at or below</label><input type="number" id="lowAt" name="lowAt" min="0" max="100000" th:value="${item != null ? item.lowAtText : ''}"></div>
     </div>
+    <fieldset class="change" th:if="${item != null}" th:attr="data-stock=${item.stockQuantity}, data-text=${item.stockText}">
+      <legend>Stock change</legend>
+      <div class="ways">
+        <label><input type="radio" name="change" value="received" data-label="Quantity received" checked><span>Received</span></label>
+        <label><input type="radio" name="change" value="wasted" data-label="Quantity wasted"><span>Wasted</span></label>
+        <label><input type="radio" name="change" value="actual" data-label="What is really there"><span>Correct count</span></label>
+      </div>
+      <div class="entry">
+        <div class="field"><label for="quantity" id="quantityLabel">Quantity received</label><input type="number" id="quantity" name="received" min="0" max="10000000" autofocus></div>
+        <div class="field"><label for="note">Note (optional)</label><input type="text" id="note" name="note" maxlength="100" placeholder="e.g. expired"></div>
+      </div>
+      <p class="hint" id="after" aria-live="polite"></p>
+    </fieldset>
     <label class="tick"><input type="checkbox" name="available" value="true" th:checked="${item == null or item.available}"> On sale</label>
     <div class="actions">
       <a class="btn btn-secondary" th:href="@{/snacks/items}">Cancel</a>
@@ -94,16 +113,37 @@
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 <th:block th:replace="~{fragments/status-filter :: script}"></th:block>
 <script>
+  // one quantity box: the button picked says what the number means, and the result shows before saving
+  function showQuantity() {
+    const box = document.getElementById('quantity');
+    const way = document.querySelector('input[name="change"]:checked');
+    const { priced, per } = sold.selectedOptions[0].dataset;
+    const unit = priced ? ' (' + priced + ')' : '';
+    document.getElementById('quantityLabel').textContent = (way ? way.dataset.label : 'Opening stock') + unit;
+    if (!way) return;
+    box.name = way.value;
+    const { stock, text } = document.querySelector('.change').dataset;
+    const word = priced || text.replace(/^[-\d.,]+\s*/, '');
+    const show = n => Math.round(n * 1000) / 1000 + (word ? ' ' + word : '');
+    const now = stock / per, typed = Number(box.value);
+    const after = way.value === 'received' ? now + typed : way.value === 'wasted' ? now - typed : typed;
+    document.getElementById('after').textContent = box.value === '' ? ''
+      : after < 0 ? 'There is not that much to waste.' : 'After saving: ' + show(after);
+  }
+  const quantity = document.getElementById('quantity');
+  if (quantity) {
+    quantity.addEventListener('input', showQuantity);
+    document.querySelectorAll('input[name="change"]').forEach(way => way.addEventListener('change', showQuantity));
+  }
   // the boxes say which unit they are in, so 5 kg is never entered as 5 pieces
   const sold = document.getElementById('unit');
   if (sold) {
     const show = () => {
       const { priced, step } = sold.selectedOptions[0].dataset;
       document.getElementById('priceLabel').textContent = 'Price with GST (₹' + (priced ? ' per ' + priced : '') + ')';
-      document.getElementById('receivedLabel').textContent = 'Add received' + (priced ? ' (' + priced + ')' : '');
-      document.getElementById('wastedLabel').textContent = 'Wasted' + (priced ? ' (' + priced + ')' : '');
       document.getElementById('lowAtLabel').textContent = 'Alert at or below' + (priced ? ' (' + priced + ')' : '');
-      ['received', 'wasted', 'lowAt'].forEach(id => document.getElementById(id).step = step);
+      ['quantity', 'lowAt'].forEach(id => document.getElementById(id).step = step);
+      showQuantity();
     };
     sold.addEventListener('change', show);
     show();

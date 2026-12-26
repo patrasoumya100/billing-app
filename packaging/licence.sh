@@ -3,7 +3,8 @@
 #   packaging/licence.sh features                                  what can be sold
 #   packaging/licence.sh keys                                      once: makes your keys
 #   packaging/licence.sh make <short-name> "<Shop Name>" <FEATURE,FEATURE,...|ALL> [factory=Name] [cafe=Name] [snacks=Name]
-#        [counter=Name shown on café and snacks pages] [folder=DataFolderName]
+#        [cafecounter=Name at the top of café pages] [snackscounter=...for snacks pages] [folder=DataFolderName]
+#        NO_<OPTION> in the features leaves out an option inside a screen, such as NO_SNACK_HOLD (model/Extra)
 #   A logo for the shop: licences/<short-name>.png or .jpg
 #   packaging/licence.sh check licences/<short-name>.licence
 set -euo pipefail
