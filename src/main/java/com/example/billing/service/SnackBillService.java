@@ -1,5 +1,6 @@
 package com.example.billing.service;
 
+import com.example.billing.dto.ChannelSales;
 import com.example.billing.dto.BillCustomer;
 import com.example.billing.dto.Discount;
 import com.example.billing.dto.CafeSales;
@@ -72,6 +73,12 @@ public class SnackBillService {
     @Transactional(readOnly = true)
     public void addMeasured(Map<Long, Integer> cart, Map<Long, BigDecimal> charges, Long itemId,
                             String quantity, String money) {
+        addMeasured(cart, charges, itemId, quantity, money, null);
+    }
+
+    /** At a partner's price, for an order of theirs; null is the counter. */
+    public void addMeasured(Map<Long, Integer> cart, Map<Long, BigDecimal> charges, Long itemId,
+                            String quantity, String money, String partner) {
         SnackItem item = onSale(itemId);
         SaleUnit unit = item.getUnit();
         boolean byMoney = money != null && !money.isBlank();
@@ -80,9 +87,9 @@ public class SnackBillService {
         try {
             if (byMoney) {
                 paid = new BigDecimal(money.trim()).setScale(2);
-                if (paid.signum() > 0 && item.getPrice().signum() > 0) {
+                if (paid.signum() > 0 && item.priceFor(partner).signum() > 0) {
                     more = paid.multiply(BigDecimal.valueOf(unit.getPer()))
-                            .divide(item.getPrice(), 0, RoundingMode.HALF_UP).intValueExact();
+                            .divide(item.priceFor(partner), 0, RoundingMode.HALF_UP).intValueExact();
                 }
             } else {
                 more = Integer.parseInt(quantity.trim());
@@ -96,8 +103,8 @@ public class SnackBillService {
         int before = cart.getOrDefault(itemId, 0);
         put(cart, item, more);
         if (byMoney || charges.containsKey(itemId)) {
-            BigDecimal sofar = charges.getOrDefault(itemId, unit.amount(item.getPrice(), before));
-            charges.put(itemId, sofar.add(byMoney ? paid : unit.amount(item.getPrice(), more)));
+            BigDecimal sofar = charges.getOrDefault(itemId, unit.amount(item.priceFor(partner), before));
+            charges.put(itemId, sofar.add(byMoney ? paid : unit.amount(item.priceFor(partner), more)));
         }
     }
 
@@ -132,11 +139,16 @@ public class SnackBillService {
 
     @Transactional(readOnly = true)
     public List<CartLine> lines(Map<Long, Integer> cart, Map<Long, BigDecimal> charges) {
+        return lines(cart, charges, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CartLine> lines(Map<Long, Integer> cart, Map<Long, BigDecimal> charges, String partner) {
         return cart.entrySet().stream().map(entry -> {
             SnackItem item = itemService.item(entry.getKey());
             BigDecimal amount = charges.containsKey(item.getId()) ? charges.get(item.getId())
-                    : item.getUnit().amount(item.getPrice(), entry.getValue());
-            return new CartLine(item.getId(), item.getName(), entry.getValue(), item.getPrice(), amount,
+                    : item.getUnit().amount(item.priceFor(partner), entry.getValue());
+            return new CartLine(item.getId(), item.getName(), entry.getValue(), item.priceFor(partner), amount,
                     item.getStockQuantity(), item.getUnit());
         }).toList();
     }
@@ -198,6 +210,9 @@ public class SnackBillService {
         cart.forEach((itemId, quantity) -> {
             itemService.sell(itemId, quantity);
             SnackBillItem line = new SnackBillItem(bill, itemService.item(itemId), quantity);
+            if (online) {
+                line.setPrice(itemService.item(itemId).priceFor(payment));
+            }
             line.setTypedAmount(charges.get(itemId));
             bill.getItems().add(line);
         });
@@ -205,6 +220,9 @@ public class SnackBillService {
         bill.setPayment(payment);
         bill.setPartnerOrderNo(online ? number : null);
         bill.setCustomer(customer);
+        if (online) { // the partner runs its own offers
+            discount = Discount.NONE;
+        }
         if (!discount.fits(bill.getSubtotal())) {
             throw new InvalidSnackException("The discount cannot be more than the bill.");
         }
@@ -311,6 +329,16 @@ public class SnackBillService {
             amounts.replaceAll((rate, amount) -> amount.multiply(total).divide(subtotal, 6, java.math.RoundingMode.HALF_UP));
         }
         return CafeTax.inside(amounts);
+    }
+
+    /** Each item at the counter and on each partner; orders still waiting for items have none to count. */
+    @Transactional(readOnly = true)
+    public ChannelSales channels(LocalDate from, LocalDate to) {
+        return ChannelSales.of(billsBetween(from, to).stream().filter(SnackBill::isPaid)
+                .flatMap(bill -> bill.getItems().stream().map(item -> new ChannelSales.Line(
+                        bill.getPartnerOrderNo() != null ? bill.getPayment() : ChannelSales.COUNTER, item.getName(),
+                        item.getQuantity(), item.getAmount(), item.getUnit()::show)))
+                .toList());
     }
 
     @Transactional(readOnly = true)
@@ -475,6 +503,7 @@ public class SnackBillService {
                 throw new InvalidSnackException("Enter a whole quantity for " + item.getName() + ".");
             }
             SnackBillItem line = new SnackBillItem(bill, item, quantity);
+            line.setPrice(item.priceFor(bill.getPayment()));
             lines.add(line);
             shop.add(line.getAmount());
             typed.add(lineAmount(fields.get("amount|" + item.getId()), item.getName()));

@@ -46,6 +46,7 @@ public class SnackController {
 
     private static final String CART = "snackCart";
     private static final String CHARGES = "snackCharges";
+    private static final String CHANNEL = "snackChannel";
     private static final String HELD = "snackHeld";
 
     private final SnackItemService itemService;
@@ -79,7 +80,11 @@ public class SnackController {
         model.addAttribute("lowStock", itemService.items().stream().filter(item -> item.isAvailable() && item.isLow())
                 .map(item -> item.getName() + " (" + item.getStockText() + ")").toList());
         Map<Long, Integer> cart = cart(session);
-        List<SnackBillService.CartLine> lines = billService.lines(cart, charges(session));
+        String channel = channel(session);
+        model.addAttribute("channel", channel);
+        model.addAttribute("prices", itemService.items().stream()
+                .collect(Collectors.toMap(SnackItem::getId, item -> item.priceText(channel))));
+        List<SnackBillService.CartLine> lines = billService.lines(cart, charges(session), channel);
         model.addAttribute("lines", lines);
         model.addAttribute("total", lines.stream().map(SnackBillService.CartLine::amount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add));
@@ -91,7 +96,7 @@ public class SnackController {
         model.addAttribute("searchable", itemService.items().stream().filter(SnackItem::isAvailable)
                 .map(item -> Map.of("id", item.getId(), "name", item.getName(),
                         "barcode", item.getBarcode() == null ? "" : item.getBarcode(),
-                        "price", item.getPriceText(), "stock", item.getStockQuantity(),
+                        "price", item.priceText(channel), "stock", item.getStockQuantity(),
                         "left", item.getStockText(), "unit", item.getUnit().name(),
                         "measured", item.getUnit().isMeasured()))
                 .toList());
@@ -101,6 +106,7 @@ public class SnackController {
                 features.has(com.example.billing.model.Extra.SNACK_PARCEL) ? itemService.setting().getParcelCharge() : null);
         model.addAttribute("upi", features.has(com.example.billing.model.Extra.SNACK_UPI) && itemService.setting().getUpiId() != null);
         model.addAttribute("held", held(session).stream().map(one -> Map.of("no", one.no(),
+                "channel", one.partner() == null ? "" : one.partner(),
                 "at", one.at().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
                 "total", heldLines(one).stream().map(SnackBillService.CartLine::amount)
                         .reduce(BigDecimal.ZERO, BigDecimal::add),
@@ -136,7 +142,7 @@ public class SnackController {
             if (quantity == null && money == null) {
                 billService.add(cart, itemId);
             } else {
-                billService.addMeasured(cart, charges, itemId, quantity, money);
+                billService.addMeasured(cart, charges, itemId, quantity, money, channel(session));
             }
             session.setAttribute(CART, cart);
             session.setAttribute(CHARGES, charges);
@@ -163,7 +169,26 @@ public class SnackController {
     public String clear(HttpSession session) {
         session.removeAttribute(CART);
         session.removeAttribute(CHARGES);
+        session.removeAttribute(CHANNEL);
         return "redirect:/snacks/billing";
+    }
+
+    /** Whose prices the bill is at: a partner's, or blank for the counter. */
+    @PostMapping("/billing/channel")
+    public String channel(@RequestParam(defaultValue = "") String partner, HttpSession session) {
+        if (itemService.setting().getPartners().contains(partner)) {
+            session.setAttribute(CHANNEL, partner);
+        } else {
+            session.removeAttribute(CHANNEL);
+        }
+        session.removeAttribute(CHARGES); // sums typed at the other prices
+        return "redirect:/snacks/billing";
+    }
+
+    private String channel(HttpSession session) {
+        String channel = (String) session.getAttribute(CHANNEL);
+        return channel != null && features.has(com.example.billing.model.Extra.SNACK_ONLINE)
+                && itemService.setting().getPartners().contains(channel) ? channel : null;
     }
 
     /** A partner's order with only its amount; the items are entered later. */
@@ -189,8 +214,8 @@ public class SnackController {
             model.addAttribute("action", "/snacks/billing/online/" + id);
             model.addAttribute("choices", itemService.items().stream().filter(SnackItem::isAvailable)
                     .map(item -> Map.of("key", item.getId().toString(), "name", item.getName(),
-                            "price", item.getPrice(), "per", item.getUnit().getPer(), "unit", item.getUnit().getSmall(),
-                            "shown", item.getPriceText(), "left", item.getStockText()))
+                            "price", item.priceFor(bill.getPayment()), "per", item.getUnit().getPer(), "unit", item.getUnit().getSmall(),
+                            "shown", item.priceText(bill.getPayment()), "left", item.getStockText()))
                     .toList());
             return "cafe/online-items";
         } catch (InvalidSnackException e) {
@@ -219,10 +244,11 @@ public class SnackController {
                        RedirectAttributes redirect) {
         try {
             List<HeldBills.Held> held = held(session);
-            HeldBills.Held one = HeldBills.hold(held, cart(session), charges(session), customer);
+            HeldBills.Held one = HeldBills.hold(held, cart(session), charges(session), customer, channel(session));
             session.setAttribute(HELD, held);
             session.removeAttribute(CART);
             session.removeAttribute(CHARGES);
+            session.removeAttribute(CHANNEL);
             redirect.addFlashAttribute("message", "Bill held as number " + one.no() + ".");
             redirect.addFlashAttribute("restore", ""); // the next bill starts with no customer
         } catch (InvalidSnackException e) {
@@ -239,7 +265,7 @@ public class SnackController {
             List<HeldBills.Held> held = held(session);
             HeldBills.Held one = HeldBills.take(held, no);
             if (!cart(session).isEmpty()) {
-                HeldBills.hold(held, cart(session), charges(session), customer);
+                HeldBills.hold(held, cart(session), charges(session), customer, channel(session));
             }
             Map<Long, Integer> cart = new LinkedHashMap<>(one.cart());
             Map<Long, BigDecimal> charges = new HashMap<>(one.charges());
@@ -249,6 +275,11 @@ public class SnackController {
             session.setAttribute(HELD, held);
             session.setAttribute(CART, cart);
             session.setAttribute(CHARGES, charges);
+            if (one.partner() == null) {
+                session.removeAttribute(CHANNEL);
+            } else {
+                session.setAttribute(CHANNEL, one.partner());
+            }
             redirect.addFlashAttribute("restore", one.customer());
         } catch (InvalidSnackException e) {
             redirect.addFlashAttribute("error", e.getMessage());
@@ -286,7 +317,7 @@ public class SnackController {
         Set<Long> known = itemService.items().stream().map(SnackItem::getId).collect(Collectors.toSet());
         Map<Long, Integer> cart = new LinkedHashMap<>(one.cart());
         cart.keySet().retainAll(known);
-        return billService.lines(cart, one.charges());
+        return billService.lines(cart, one.charges(), one.partner());
     }
 
     @SuppressWarnings("unchecked")
@@ -325,6 +356,7 @@ public class SnackController {
                     usePoints.equals("yes"), parcel.equals("yes"));
             session.removeAttribute(CART);
             session.removeAttribute(CHARGES);
+            session.removeAttribute(CHANNEL);
             bill = billService.chargeAs(bill.getId(), shownByPartner);
             redirect.addFlashAttribute("message", CustomerAccountService.onCredit(bill)
                     ? "₹" + bill.getTotal() + " to be paid later." : bill.getPartnerOrderNo() != null
@@ -382,6 +414,8 @@ public class SnackController {
                         @RequestParam(required = false) Long id,
                         @RequestParam(defaultValue = "false") boolean add,
                         Model model) {
+        model.addAttribute("partners",
+                features.has(com.example.billing.model.Extra.SNACK_ONLINE) ? itemService.setting().getPartners() : List.of());
         SnackItem item = null;
         if (id != null) {
             item = itemService.items().stream().filter(one -> one.getId().equals(id)).findFirst().orElse(null);
@@ -431,10 +465,11 @@ public class SnackController {
                        @RequestParam(required = false) String lowAt,
                        @RequestParam(defaultValue = "") String actual,
                        @RequestParam(defaultValue = "") String note,
+                       @RequestParam Map<String, String> fields,
                        RedirectAttributes redirect) {
         try {
             SnackItem item = itemService.saveCounted(id, barcode, name, price, gstRate, available, received, wasted,
-                    category, unit, lowAt, actual, note);
+                    category, unit, lowAt, actual, note, partnerPrices(fields));
             redirect.addFlashAttribute("message", item.getName() + " saved. In stock: " + item.getStockText() + ".");
             return "redirect:/snacks/items";
         } catch (InvalidSnackException e) {
@@ -448,6 +483,28 @@ public class SnackController {
             }
             return "redirect:/snacks/items";
         }
+    }
+
+    /** The fields "rate|Partner", sent only by a shop that has online orders. */
+    private Map<String, String> partnerPrices(Map<String, String> fields) {
+        if (!features.has(com.example.billing.model.Extra.SNACK_ONLINE)) {
+            return Map.of();
+        }
+        List<String> partners = itemService.setting().getPartners();
+        return fields.entrySet().stream()
+                .filter(field -> field.getKey().startsWith("rate|") && partners.contains(field.getKey().substring(5)))
+                .collect(Collectors.toMap(field -> field.getKey().substring(5), Map.Entry::getValue));
+    }
+
+    @PostMapping("/items/rates")
+    public String fillRates(@RequestParam String partner, @RequestParam String percent, RedirectAttributes redirect) {
+        try {
+            int filled = itemService.fillRates(partner, percent);
+            redirect.addFlashAttribute("message", partner + " price filled in for " + filled + " items.");
+        } catch (InvalidSnackException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/snacks/items";
     }
 
     /** The items with the status picked on screen, or all of them. */
@@ -513,6 +570,7 @@ public class SnackController {
             model.addAttribute("error", "The end date is before the start date.");
         } else {
             model.addAttribute("sales", billService.sales(start, end));
+            model.addAttribute("channels", billService.channels(start, end));
             model.addAttribute("units", billService.units(start, end));
         }
         return "snacks/summary";

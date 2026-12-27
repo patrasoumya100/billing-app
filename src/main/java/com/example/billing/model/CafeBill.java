@@ -35,6 +35,7 @@ public class CafeBill implements CustomerBill {
     private BigDecimal parcelCharge; // for packing; null for none
     @Column(length = 40)
     private String partnerOrderNo; // the partner's number for an online order
+    private String channel; // the partner whose prices an open order is at; null for the shop's own
     @Column(precision = 12, scale = 2)
     private BigDecimal orderAmount; // of an online order, as the partner shows it
     private Long billNo; // given when the bill is paid
@@ -51,6 +52,9 @@ public class CafeBill implements CustomerBill {
     public Long getId() { return id; }
     public Long getTableId() { return tableId; }
     public void setTableId(Long tableId) { this.tableId = tableId; }
+    public String getChannel() { return channel; }
+    public void setChannel(String channel) { this.channel = channel; }
+
     public String getTableName() { return tableName; }
     public void setTableName(String tableName) { this.tableName = tableName; }
     public String getStatus() { return status; }

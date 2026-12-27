@@ -68,6 +68,12 @@ public class CafeBillService {
 
     /** With the variation chosen, for an item that has them, and any add-ons. */
     public CafeBill add(Long billId, Long tableId, Long menuItemId, String variation, List<String> addOns) {
+        return add(billId, tableId, menuItemId, variation, addOns, null);
+    }
+
+    /** {@code channel} is the partner a new takeaway order is for, whose prices it takes. */
+    public CafeBill add(Long billId, Long tableId, Long menuItemId, String variation, List<String> addOns,
+                        String channel) {
         CafeMenuItem item = menuRepository.findById(menuItemId)
                 .filter(CafeMenuItem::isAvailable)
                 .orElseThrow(() -> new InvalidCafeException("That item is not available."));
@@ -79,17 +85,18 @@ public class CafeBillService {
             bill = openBillAt(tableId).orElseGet(() -> start(table(tableId)));
         } else {
             bill = start(null);
+            bill.setChannel(partner(channel));
         }
         String name = item.getName();
-        BigDecimal price = item.getPrice();
-        List<MenuOption> variations = MenuOption.parse(item.getVariations());
+        BigDecimal price = item.priceFor(bill.getChannel());
+        List<MenuOption> variations = item.variationsFor(bill.getChannel());
         if (!variations.isEmpty()) {
             MenuOption chosen = variations.stream().filter(option -> option.name().equals(variation)).findFirst()
                     .orElseThrow(() -> new InvalidCafeException("Choose which " + item.getName() + "."));
             name += " (" + chosen.name() + ")";
             price = chosen.price();
         }
-        for (MenuOption option : MenuOption.parse(item.getAddOns())) {
+        for (MenuOption option : item.addOnsFor(bill.getChannel())) {
             if (addOns.contains(option.name())) {
                 name += " + " + option.name();
                 price = price.add(option.price());
@@ -111,6 +118,53 @@ public class CafeBillService {
             line.setStockTaken(line.getStockTaken() + 1);
         }
         return billRepository.save(bill);
+    }
+
+    /** Makes an open takeaway order a partner's, or the counter's again, at those prices. */
+    public void channel(Long billId, String channel) {
+        CafeBill bill = openBill(billId);
+        if (bill.getTableId() != null) {
+            throw new InvalidCafeException("A table cannot be an online order. Move it to takeaway first.");
+        }
+        bill.setChannel(partner(channel));
+        reprice(bill, bill.getChannel());
+    }
+
+    /** The partner named, or null for none. */
+    private String partner(String name) {
+        if (name == null || name.isBlank()) {
+            return null;
+        }
+        if (!settingRepository.findById(CafeSetting.ID).orElseGet(CafeSetting::new).getAllPartners().contains(name)) {
+            throw new InvalidCafeException("Choose the online partner.");
+        }
+        return name;
+    }
+
+    /** Each line at the partner's price for its item, variation and add-ons; null is the shop's. */
+    private void reprice(CafeBill bill, String partner) {
+        for (CafeBillItem line : bill.getItems()) {
+            CafeMenuItem item = line.getMenuItemId() == null ? null
+                    : menuRepository.findById(line.getMenuItemId()).orElse(null);
+            if (item == null || !line.getName().startsWith(item.getName())) {
+                continue; // taken off the menu or renamed since: it keeps what it was
+            }
+            BigDecimal price = item.variationsFor(partner).stream()
+                    .filter(one -> line.getName().startsWith(item.getName() + " (" + one.name() + ")"))
+                    .map(MenuOption::price).findFirst().orElse(item.priceFor(partner));
+            for (MenuOption extra : item.addOnsFor(partner)) {
+                if (line.getName().contains(" + " + extra.name())) {
+                    price = price.add(extra.price());
+                }
+            }
+            line.setPrice(price);
+        }
+    }
+
+    private static void requireCounter(CafeBill bill) {
+        if (bill.getChannel() != null) {
+            throw new InvalidCafeException("This is a " + bill.getChannel() + " order. Make it a counter order first.");
+        }
     }
 
     /**
@@ -171,6 +225,7 @@ public class CafeBillService {
     /** Moves an open order to a free table, or to takeaway with no table. */
     public void move(Long billId, Long tableId) {
         CafeBill bill = openBill(billId);
+        requireCounter(bill);
         if (tableId == null) {
             bill.setTableId(null);
             bill.setTableName("Takeaway");
@@ -191,6 +246,8 @@ public class CafeBillService {
         if (bill.getId().equals(other.getId())) {
             throw new InvalidCafeException("Choose a different order to join.");
         }
+        requireCounter(bill);
+        requireCounter(other);
         for (CafeBillItem from : other.getItems()) {
             CafeBillItem same = bill.getItems().stream()
                     .filter(line -> line.sameAs(from.getName(), from.getPrice(), from.getGstRate(), from.getNote()))
@@ -211,6 +268,7 @@ public class CafeBillService {
     /** Puts the chosen quantities, by line, on a bill of their own to be paid separately. */
     public CafeBill split(Long billId, Map<Long, Integer> quantities) {
         CafeBill bill = openBill(billId);
+        requireCounter(bill);
         int chosen = 0;
         for (CafeBillItem line : bill.getItems()) {
             int quantity = quantities.getOrDefault(line.getId(), 0);
@@ -374,6 +432,13 @@ public class CafeBillService {
             throw new InvalidCafeException(payment + " order " + number + " is already billed.");
         }
         CafeBill bill = openBill(billId);
+        if (online) {
+            reprice(bill, payment);
+            bill.setChannel(payment);
+            discount = Discount.NONE; // the partner runs its own offers
+        } else {
+            requireCounter(bill);
+        }
         if (!discount.fits(bill.getSubtotal())) {
             throw new InvalidCafeException("The discount cannot be more than the bill.");
         }
@@ -613,13 +678,19 @@ public class CafeBillService {
 
     @Transactional(readOnly = true)
     public List<OnlineChoice> onlineChoices() {
+        return onlineChoices(null);
+    }
+
+    /** At a partner's prices. */
+    @Transactional(readOnly = true)
+    public List<OnlineChoice> onlineChoices(String partner) {
         List<OnlineChoice> choices = new java.util.ArrayList<>();
         menuRepository.findAll().stream().filter(CafeMenuItem::isAvailable)
                 .sorted(java.util.Comparator.comparing(CafeMenuItem::getName, String.CASE_INSENSITIVE_ORDER))
                 .forEach(item -> {
-                    List<MenuOption> variations = MenuOption.parse(item.getVariations());
+                    List<MenuOption> variations = item.variationsFor(partner);
                     if (variations.isEmpty()) {
-                        choices.add(new OnlineChoice(item.getId().toString(), item, item.getName(), item.getPrice()));
+                        choices.add(new OnlineChoice(item.getId().toString(), item, item.getName(), item.priceFor(partner)));
                     }
                     variations.forEach(option -> choices.add(new OnlineChoice(item.getId() + "|" + option.name(), item,
                             item.getName() + " (" + option.name() + ")", option.price())));
@@ -636,7 +707,7 @@ public class CafeBillService {
         BigDecimal total = bill.getTotal();
         List<BigDecimal> shop = new java.util.ArrayList<>(), typed = new java.util.ArrayList<>();
         List<CafeBillItem> lines = new java.util.ArrayList<>();
-        for (OnlineChoice choice : onlineChoices()) {
+        for (OnlineChoice choice : onlineChoices(bill.getPayment())) {
             String wanted = fields.getOrDefault("quantity|" + choice.key(), "").trim();
             if (wanted.isEmpty() || wanted.equals("0")) {
                 continue;

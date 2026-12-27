@@ -146,6 +146,7 @@ public class CafeReportController {
             model.addAttribute("error", "The end date is before the start date.");
         } else {
             model.addAttribute("sales", reportService.sales(start, end));
+            model.addAttribute("channels", reportService.channels(start, end));
         }
         return "cafe/sales";
     }

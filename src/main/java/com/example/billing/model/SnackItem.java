@@ -27,6 +27,9 @@ public class SnackItem {
     private int stockQuantity;
     private Integer lowAt; // alert level in pieces, g or ml; null for 5 pieces, a kg or a litre
 
+    @Column(length = 2000)
+    private String partnerRates;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getBarcode() { return barcode; }
@@ -64,7 +67,19 @@ public class SnackItem {
     public SaleUnit getUnit() { return unit != null ? unit : SaleUnit.PIECE; }
     public void setUnit(SaleUnit unit) { this.unit = unit; }
     public String getStockText() { return getUnit().show(stockQuantity); }
+    /** The partner's price as typed, for the Inventory form. */
+    public java.math.BigDecimal ownPrice(String partner) { return PartnerRates.of(partnerRates, partner).price(); }
+    public String priceText(String partner) { return "₹" + priceFor(partner) + getUnit().getPriceSuffix(); }
     public String getPriceText() { return "₹" + price + getUnit().getPriceSuffix(); }
+
+    public String getPartnerRates() { return partnerRates; }
+    public void setPartnerRates(String partnerRates) { this.partnerRates = partnerRates; }
+
+    /** What it costs on a partner; for the counter (null) and where none was entered, the shop's price. */
+    public java.math.BigDecimal priceFor(String partner) {
+        java.math.BigDecimal own = PartnerRates.of(partnerRates, partner).price();
+        return own != null ? own : getPrice();
+    }
 
     public boolean isAvailable() { return available; }
     public void setAvailable(boolean available) { this.available = available; }

@@ -48,7 +48,7 @@
     <div class="pay-online">
       <button type="button" class="btn" th:each="name : ${partners}" th:data-partner="${name}"
               onclick="const box = document.getElementById('online'); box.querySelector('h2').textContent = this.dataset.partner + ' order'; box.querySelector('[name=payment]').value = this.dataset.partner; box.querySelector('[name=orderNo]').value = ''; box.querySelector('[name=orderAmount]').value = (document.querySelector('#confirm-payment .popup-amount')?.textContent || '').replace('₹', '').trim(); box.showModal();"
-              th:text="${name}">Swiggy</button>
+              th:text="${partners.size() == 1 ? 'Bill ' + name + ' order' : name}">Swiggy</button>
     </div>
     <dialog id="online" class="popup">
       <h2>Online order</h2>
@@ -60,7 +60,7 @@
           <input type="number" id="orderAmount" name="orderAmount" min="0.01" step="0.01" th:required="${needsAmount}"></div>
         <div class="popup-actions">
           <button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Cancel</button>
-          <button type="submit" class="btn">Save bill</button>
+          <button type="submit" class="btn">Bill order</button>
         </div>
       </form>
     </dialog>

@@ -61,6 +61,15 @@ public class CafeMenuItem {
     private String wasted;
     @Transient
     private String actual;
+    @Column(length = 4000)
+    private String partnerRates;
+    // the partner prices typed on the Menu screen, by partner; not kept as such
+    @Transient
+    private java.util.Map<String, String> ratePrice = new java.util.LinkedHashMap<>();
+    @Transient
+    private java.util.Map<String, String> rateVariations = new java.util.LinkedHashMap<>();
+    @Transient
+    private java.util.Map<String, String> rateAddOns = new java.util.LinkedHashMap<>();
 
     public boolean isCounted() { return counted; }
     public void setCounted(boolean counted) { this.counted = counted; }
@@ -68,8 +77,58 @@ public class CafeMenuItem {
     public void setReceived(String received) { this.received = received; }
     public String getWasted() { return wasted; }
     public void setWasted(String wasted) { this.wasted = wasted; }
+    public java.util.Map<String, String> getRatePrice() { return ratePrice; }
+    public void setRatePrice(java.util.Map<String, String> ratePrice) { this.ratePrice = ratePrice; }
+    public java.util.Map<String, String> getRateVariations() { return rateVariations; }
+    public void setRateVariations(java.util.Map<String, String> rateVariations) { this.rateVariations = rateVariations; }
+    public java.util.Map<String, String> getRateAddOns() { return rateAddOns; }
+    public void setRateAddOns(java.util.Map<String, String> rateAddOns) { this.rateAddOns = rateAddOns; }
+
+    /** A partner's rate as the Menu screen shows it: what was just typed, or else what is kept. */
+    public String typedPrice(String partner) {
+        if (ratePrice.containsKey(partner)) {
+            return ratePrice.get(partner);
+        }
+        java.math.BigDecimal price = PartnerRates.of(partnerRates, partner).price();
+        return price == null ? "" : price.toPlainString();
+    }
+
+    public String typedVariations(String partner) {
+        return rateVariations.getOrDefault(partner, PartnerRates.of(partnerRates, partner).variations());
+    }
+
+    public String typedAddOns(String partner) {
+        return rateAddOns.getOrDefault(partner, PartnerRates.of(partnerRates, partner).addOns());
+    }
+
+    /** The variations with the partner's prices, where it has its own. */
+    public java.util.List<com.example.billing.dto.MenuOption> variationsFor(String partner) {
+        return priced(variations, PartnerRates.of(partnerRates, partner).variations());
+    }
+
+    public java.util.List<com.example.billing.dto.MenuOption> addOnsFor(String partner) {
+        return priced(addOns, PartnerRates.of(partnerRates, partner).addOns());
+    }
+
+    private static java.util.List<com.example.billing.dto.MenuOption> priced(String shop, String partner) {
+        var own = com.example.billing.dto.MenuOption.parse(partner);
+        return com.example.billing.dto.MenuOption.parse(shop).stream()
+                .map(option -> own.stream().filter(one -> one.name().equalsIgnoreCase(option.name())).findFirst()
+                        .map(one -> new com.example.billing.dto.MenuOption(option.name(), one.price())).orElse(option))
+                .toList();
+    }
+
     public String getActual() { return actual; }
     public void setActual(String actual) { this.actual = actual; }
+
+    public String getPartnerRates() { return partnerRates; }
+    public void setPartnerRates(String partnerRates) { this.partnerRates = partnerRates; }
+
+    /** What it costs on a partner; for the counter (null) and where none was entered, the shop's price. */
+    public java.math.BigDecimal priceFor(String partner) {
+        java.math.BigDecimal own = PartnerRates.of(partnerRates, partner).price();
+        return own != null ? own : getPrice();
+    }
 
     public String getStockStatus() {
         if (!isTrackStock()) {

@@ -37,6 +37,23 @@ public class CafeController {
         this.features = features;
     }
 
+    /** The partners whose prices are typed beside each item; none where online orders were not bought. */
+    @ModelAttribute("ratePartners")
+    public List<String> ratePartners() {
+        return features.has(com.example.billing.model.Extra.CAFE_ONLINE) ? cafeService.setting().getPartners() : List.of();
+    }
+
+    @PostMapping("/menu/rates")
+    public String fillRates(@RequestParam String partner, @RequestParam String percent, RedirectAttributes redirect) {
+        try {
+            int filled = cafeService.fillRates(partner, percent);
+            redirect.addFlashAttribute("message", partner + " price filled in for " + filled + " items.");
+        } catch (com.example.billing.service.InvalidCafeException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/cafe/menu";
+    }
+
     @GetMapping("/menu")
     public String menu(Model model) {
         List<CafeMenuItem> items = cafeService.menu();

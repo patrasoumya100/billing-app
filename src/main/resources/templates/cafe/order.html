@@ -14,6 +14,23 @@
 
   <div class="order-layout">
     <div>
+      <!-- the channel comes first: it decides the prices. Tables are always the counter.
+           These start an order; an open one changes partner only on purpose, below -->
+      <th:block th:if="${!partners.isEmpty() and tableId == null and (bill == null or bill.tableId == null)}">
+        <div class="channels">
+          <a class="btn" th:href="@{/cafe/tables/takeaway}" th:classappend="${channel != null} ? 'btn-secondary'">Counter</a>
+          <a class="btn" th:each="name : ${partners}" th:href="@{/cafe/tables/takeaway(channel=${name})}" th:text="${name}"
+             th:classappend="${channel != name} ? 'btn-secondary'">Swiggy</a>
+        </div>
+        <details class="change-channel" th:if="${bill != null}">
+          <summary>Wrong channel for this order?</summary>
+          <form class="channels" th:action="@{/cafe/bill/{id}/channel(id=${bill.id})}" method="post">
+            <button type="submit" name="partner" value="" class="btn btn-secondary" th:if="${channel != null}">Change to Counter</button>
+            <button type="submit" name="partner" class="btn btn-secondary" th:each="name : ${partners}" th:if="${channel != name}"
+                    th:value="${name}" th:text="|Change to ${name}|">Change to Swiggy</button>
+          </form>
+        </details>
+      </th:block>
       <p th:if="${menu.isEmpty()}">The menu is empty. Add them under Inventory.</p>
       <div class="chips" id="categories" th:if="${menu.size() > 1}">
         <a href="#" class="active" data-category="">All</a>
@@ -26,8 +43,9 @@
             <input type="hidden" name="itemId" th:value="${item.id}">
             <input type="hidden" name="billId" th:value="${bill != null ? bill.id : null}" th:disabled="${bill == null}">
             <input type="hidden" name="tableId" th:value="${tableId}" th:disabled="${tableId == null}">
+            <input type="hidden" name="channel" th:value="${channel}" th:disabled="${channel == null or bill != null}">
             <button class="dish" th:type="${choice} ? 'button' : 'submit'" th:attr="data-choose=${choice}"
-                    th:with="left=${stock.get(item.id)}" th:disabled="${left != null and left <= 0}"><strong th:text="${item.name}">Latte</strong><span th:text="${kinds.isEmpty()} ? |₹${item.price}| : 'Choose'">₹0</span>
+                    th:with="left=${stock.get(item.id)}" th:disabled="${left != null and left <= 0}"><strong th:text="${item.name}">Latte</strong><span th:text="${kinds.isEmpty()} ? |₹${prices.get(item.id)}| : 'Choose'">₹0</span>
               <small th:if="${left != null}" th:classappend="${low.contains(item.id)} ? 'unsent'" th:text="${left > 0} ? |${left} left| : 'No stock'">4 left</small></button>
             <dialog class="popup" th:if="${choice}">
               <h2 th:text="${item.name}">Pizza</h2>
@@ -45,7 +63,7 @@
       </div>
     </div>
 
-    <aside class="card">
+    <aside class="card" th:classappend="${channel != null} ? 'online'">
       <h2>Order</h2>
       <p class="hint" th:if="${bill == null}">Nothing added yet. Tap an item.</p>
       <th:block th:if="${bill != null}">
@@ -80,17 +98,19 @@
         </form>
         </div>
         <p class="center" th:if="${extras.contains('CAFE_KITCHEN_SLIP') and bill.kitchenSlip}"><a th:href="@{/cafe/bill/{id}/kitchen(id=${bill.id})}">Print last kitchen slip again</a></p>
-        <th:block th:replace="~{fragments/customer :: fields(${'cafeCustomer' + bill.id}, ${bill.subtotal}, @{/cafe/bill/customer}, ${#strings.startsWith(bill.tableName, 'Takeaway')})}"></th:block>
-        <p class="hint paid-by">Paid by</p>
+        <th:block th:replace="~{fragments/customer :: fields(${'cafeCustomer' + bill.id}, ${bill.subtotal}, @{/cafe/bill/customer}, ${channel == null and #strings.startsWith(bill.tableName, 'Takeaway')})}"></th:block>
+        <p class="hint paid-by" th:if="${channel == null}">Paid by</p>
         <form id="payForm" class="pay" th:action="@{/cafe/bill/{id}/pay(id=${bill.id})}" method="post"
               th:data-amount="${bill.total}">
-          <button th:each="way : ${payments}" type="submit" name="payment" th:value="${way}" th:text="${way}" class="btn">Cash</button>
+          <button th:each="way : ${payments}" th:if="${channel == null}" type="submit" name="payment" th:value="${way}" th:text="${way}" class="btn">Cash</button>
         </form>
-        <th:block th:if="${upi}"><th:block th:replace="~{fragments/upi :: scan(@{/cafe/bill/upi})}"></th:block></th:block>
-        <p class="center" th:if="${extras.contains('CAFE_PART_PAYMENT')}"><button type="button" class="btn btn-secondary" onclick="openParts()">Part cash, part UPI or card</button></p>
-        <p class="center" th:if="${payLater}"><button type="button" class="btn btn-secondary" onclick="document.getElementById('later').showModal()">Pay later</button></p>
-        <th:block th:replace="~{fragments/payment :: online(@{/cafe/bill/{id}/pay(id=${bill.id})}, ${partners}, false)}"></th:block>
-        <details class="table-actions" th:if="${extras.contains('CAFE_MOVE_SPLIT')}">
+        <th:block th:if="${upi and channel == null}"><th:block th:replace="~{fragments/upi :: scan(@{/cafe/bill/upi})}"></th:block></th:block>
+        <p class="center" th:if="${extras.contains('CAFE_PART_PAYMENT') and channel == null}"><button type="button" class="btn btn-secondary" onclick="openParts()">Part cash, part UPI or card</button></p>
+        <p class="center" th:if="${payLater and channel == null}"><button type="button" class="btn btn-secondary" onclick="document.getElementById('later').showModal()">Pay later</button></p>
+        <th:block th:if="${channel != null}">
+          <th:block th:replace="~{fragments/payment :: online(@{/cafe/bill/{id}/pay(id=${bill.id})}, ${ {channel} }, false)}"></th:block>
+        </th:block>
+        <details class="table-actions" th:if="${extras.contains('CAFE_MOVE_SPLIT') and channel == null}">
           <summary>Move, join or split</summary>
           <form th:action="@{/cafe/bill/{id}/move(id=${bill.id})}" method="post">
             <label for="moveTo">Move to</label>

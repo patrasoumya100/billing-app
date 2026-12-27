@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!-- shown once something sold online in the period; used by café and snacks -->
+<th:block th:fragment="table(sales)" th:if="${sales != null and !sales.rows().isEmpty()}">
+  <h2 class="section-title">Items by channel</h2>
+  <p class="hint">Quantity and amount before discounts. Online orders still waiting for items are not in it.</p>
+  <div class="card card-flush">
+    <table>
+      <thead><tr><th>Item</th><th th:each="channel : ${sales.channels()}" th:text="${channel}">Counter</th></tr></thead>
+      <tbody>
+      <tr th:each="row : ${sales.rows()}">
+        <td th:text="${row.item()}">Cake</td><td th:each="cell : ${row.cells()}" th:text="${cell}">-</td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</th:block>
+</body>
+</html>

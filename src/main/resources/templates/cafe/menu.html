@@ -13,6 +13,7 @@
     .menu td input.name { width: 150px; }
     .menu td input[list] { width: 100px; }
     .menu td input[type="checkbox"] { width: auto; }
+    .menu td input[type="number"].rate { display: block; width: 100%; }
     .menu th select { width: auto; margin: 0; padding: 4px 6px; font: inherit; color: inherit; text-transform: uppercase; }
     .menu .btn { min-width: 0; padding: 7px 12px; }
   </style>
@@ -29,10 +30,11 @@
   <div class="actions" style="justify-content: flex-end; margin-bottom: 12px;" th:if="${stock and !items.isEmpty()}">
     <a class="btn btn-secondary" style="text-decoration: none;" id="download" th:href="@{/cafe/stock/download}">Download</a>
   </div>
+  <th:block th:if="${!items.isEmpty()}"><th:block th:replace="~{fragments/rates :: fill(@{/cafe/menu/rates}, ${ratePartners})}"></th:block></th:block>
   <form th:action="@{/cafe/menu/save}" method="post">
     <div class="card card-flush">
       <table class="menu">
-        <thead><tr><th>Item</th><th>Category</th><th>Price (₹)</th><th>GST %</th><th>On sale</th><th>Options</th>
+        <thead><tr><th>Item</th><th>Category</th><th>Price (₹)</th><th>GST %</th><th>On sale</th><th th:text="${ratePartners.isEmpty()} ? 'Options' : 'Options &amp; partner prices'">Options</th>
           <th:block th:if="${stock}"><th>Count stock</th><th>In stock</th><th>Actual count</th><th>Alert at</th><th>Received</th><th>Wasted</th><th>
             <select id="status" aria-label="Show status">
               <option value="">Status: All</option>
@@ -49,9 +51,14 @@
           <td><input type="number" step="0.01" min="0" aria-label="Price" required th:name="items[__${row.index}__].price" th:value="${item.price}"></td>
           <td><input type="number" step="0.01" min="0" max="100" aria-label="GST percent" required th:name="items[__${row.index}__].gstRate" th:value="${item.gstRate}"></td>
           <td><input type="checkbox" aria-label="On sale" style="width: auto;" value="true" th:name="items[__${row.index}__].available" th:checked="${item.available}"></td>
-          <td><details><summary th:text="${item.variations != null or item.addOns != null} ? 'Edit' : 'Add'">Add</summary>
+          <td><details><summary th:text="${item.variations != null or item.addOns != null or item.partnerRates != null} ? 'Edit' : 'Add'">Add</summary>
             <label>Variations<input type="text" maxlength="300" placeholder="Half:60, Full:100" th:name="items[__${row.index}__].variations" th:value="${item.variations}"></label>
             <label>Add-ons<input type="text" maxlength="300" placeholder="Extra cheese:20" th:name="items[__${row.index}__].addOns" th:value="${item.addOns}"></label>
+            <th:block th:each="name : ${ratePartners}">
+              <label><span th:text="|${name} price|">Swiggy price</span><input type="number" class="rate" min="0" step="0.01" placeholder="Same as shop" th:name="items[__${row.index}__].ratePrice[__${name}__]" th:value="${item.typedPrice(name)}"></label>
+              <label th:if="${item.variations != null}"><span th:text="|${name} variations|">Swiggy variations</span><input type="text" maxlength="300" placeholder="Half:70, Full:120" th:name="items[__${row.index}__].rateVariations[__${name}__]" th:value="${item.typedVariations(name)}"></label>
+              <label th:if="${item.addOns != null}"><span th:text="|${name} add-ons|">Swiggy add-ons</span><input type="text" maxlength="300" placeholder="Extra cheese:30" th:name="items[__${row.index}__].rateAddOns[__${name}__]" th:value="${item.typedAddOns(name)}"></label>
+            </th:block>
           </details></td>
           <th:block th:if="${stock}">
             <td><input type="checkbox" value="true" th:name="items[__${row.index}__].counted" th:checked="${item.counted}" th:aria-label="|Count stock of ${item.name}|"></td>
@@ -98,6 +105,9 @@
       <td><details><summary>Add</summary>
         <label>Variations<input type="text" name="items[__i__].variations" maxlength="300" placeholder="Half:60, Full:100"></label>
         <label>Add-ons<input type="text" name="items[__i__].addOns" maxlength="300" placeholder="Extra cheese:20"></label>
+        <th:block th:each="name : ${ratePartners}">
+          <label><span th:text="|${name} price|">Swiggy price</span><input type="number" class="rate" min="0" step="0.01" placeholder="Same as shop" th:name="items[__i__].ratePrice[__${name}__]"></label>
+        </th:block>
       </details></td>
       <th:block th:if="${allowed.contains('CAFE_STOCK')}">
         <td><input type="checkbox" name="items[__i__].counted" value="true" aria-label="Count stock"></td>

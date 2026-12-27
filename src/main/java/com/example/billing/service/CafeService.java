@@ -3,6 +3,7 @@ package com.example.billing.service;
 import com.example.billing.dto.MenuOption;
 import com.example.billing.model.CafeBill;
 import com.example.billing.model.CafeMenuItem;
+import com.example.billing.model.PartnerRates;
 import com.example.billing.model.CafeSetting;
 import com.example.billing.model.CafeTable;
 import com.example.billing.repository.CafeBillRepository;
@@ -106,9 +107,77 @@ public class CafeService implements ApplicationRunner {
                     item.setTrackStock(saved.isTrackStock());
                     item.setStockQuantity(saved.getStockQuantity());
                     item.setLowAt(saved.getLowAt());
+                    item.setPartnerRates(saved.getPartnerRates());
                 }));
+        items.forEach(CafeService::takeRates);
         menuRepository.deleteAllById(removedIds);
         menuRepository.saveAll(items);
+    }
+
+    /** Puts the partner prices typed on a row onto the item. Partners not on the screen keep theirs. */
+    private static void takeRates(CafeMenuItem item) {
+        Set<String> partners = new LinkedHashSet<>(item.getRatePrice().keySet());
+        partners.addAll(item.getRateVariations().keySet());
+        partners.addAll(item.getRateAddOns().keySet());
+        for (String partner : partners) {
+            BigDecimal price;
+            try {
+                price = PartnerRates.price(item.getRatePrice().get(partner));
+            } catch (IllegalArgumentException e) {
+                throw new InvalidCafeException(partner + " price of " + item.getName() + ": " + e.getMessage());
+            }
+            item.setPartnerRates(PartnerRates.with(item.getPartnerRates(), partner, new PartnerRates.Rate(price,
+                    partnerOptions(item.getRateVariations().get(partner), item.getVariations(), partner, item),
+                    partnerOptions(item.getRateAddOns().get(partner), item.getAddOns(), partner, item))));
+        }
+    }
+
+    /** Partner prices of variations or add-ons; each has to be one the item has, or it would never be used. */
+    private static String partnerOptions(String typed, String shop, String partner, CafeMenuItem item) {
+        String text = options(typed, item);
+        List<String> known = MenuOption.parse(shop).stream().map(one -> one.name().toLowerCase(Locale.ROOT)).toList();
+        for (MenuOption one : MenuOption.parse(text)) {
+            if (!known.contains(one.name().toLowerCase(Locale.ROOT))) {
+                throw new InvalidCafeException(partner + " price of " + item.getName() + ": it has no " + one.name() + ".");
+            }
+        }
+        return text == null ? "" : text;
+    }
+
+    /** Gives every item without prices for this partner the shop's plus so many percent. Returns how many. */
+    @Transactional
+    public int fillRates(String partner, String percent) {
+        if (!setting().getPartners().contains(partner)) {
+            throw new InvalidCafeException("Choose the online partner.");
+        }
+        BigDecimal more;
+        try {
+            more = new BigDecimal(percent.trim());
+        } catch (NumberFormatException e) {
+            more = null;
+        }
+        if (more == null || more.signum() < 0 || more.compareTo(new BigDecimal("500")) > 0) {
+            throw new InvalidCafeException("Enter the percent to add, from 0 to 500.");
+        }
+        int filled = 0;
+        for (CafeMenuItem item : menuRepository.findAll()) {
+            PartnerRates.Rate rate = PartnerRates.of(item.getPartnerRates(), partner);
+            if (rate.price() != null) {
+                continue;
+            }
+            item.setPartnerRates(PartnerRates.with(item.getPartnerRates(), partner, new PartnerRates.Rate(
+                    PartnerRates.markUp(item.getPrice(), more),
+                    rate.variations().isEmpty() ? marked(item.getVariations(), more) : rate.variations(),
+                    rate.addOns().isEmpty() ? marked(item.getAddOns(), more) : rate.addOns())));
+            filled++;
+        }
+        return filled;
+    }
+
+    private static String marked(String options, BigDecimal percent) {
+        String text = MenuOption.text(MenuOption.parse(options).stream()
+                .map(one -> new MenuOption(one.name(), PartnerRates.markUp(one.price(), percent))).toList());
+        return text == null ? "" : text;
     }
 
     /** Saves the rows and then what was counted, received and wasted beside each: all of it, or none. */

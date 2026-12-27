@@ -17,11 +17,17 @@ public final class HeldBills {
      * @param customer what was typed for the customer, as the screen keeps it
      */
     public record Held(int no, LocalTime at, Map<Long, Integer> cart, Map<Long, BigDecimal> charges,
-                       String customer) implements Serializable {
+                       String customer, String partner) implements Serializable {
     }
 
     /** Sets the bill aside under the next free number. */
     public static Held hold(List<Held> held, Map<Long, Integer> cart, Map<Long, BigDecimal> charges, String customer) {
+        return hold(held, cart, charges, customer, null);
+    }
+
+    /** {@code partner} is whose prices the bill is at; null for the counter. */
+    public static Held hold(List<Held> held, Map<Long, Integer> cart, Map<Long, BigDecimal> charges, String customer,
+                            String partner) {
         if (cart.isEmpty()) {
             throw new InvalidSnackException("There is nothing on the bill to hold.");
         }
@@ -29,7 +35,8 @@ public final class HeldBills {
             throw new InvalidSnackException("There are already " + MOST + " held bills. Finish one first.");
         }
         int no = held.stream().mapToInt(Held::no).max().orElse(0) + 1;
-        Held one = new Held(no, LocalTime.now(), new LinkedHashMap<>(cart), new HashMap<>(charges), customer);
+        Held one = new Held(no, LocalTime.now(), new LinkedHashMap<>(cart), new HashMap<>(charges), customer,
+                partner);
         held.add(one);
         return one;
     }

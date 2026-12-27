@@ -57,6 +57,8 @@
                   th:selected="${item != null and item.unit == way}">piece</option>
         </select></div>
       <div class="field"><label for="price" id="priceLabel">Price with GST (₹)</label><input type="number" id="price" name="price" min="0" max="100000" step="0.01" th:value="${item != null ? item.price : ''}" required></div>
+      <div class="field" th:each="name, at : ${partners}"><label th:for="|rate${at.index}|" th:text="|${name} price (₹)|">Swiggy price</label>
+        <input type="number" th:id="|rate${at.index}|" th:name="${'rate|' + name}" min="0" max="100000" step="0.01" placeholder="Same as shop" th:value="${item != null ? item.ownPrice(name) : ''}"></div>
       <div class="field"><label for="gstRate">GST %</label><input type="number" id="gstRate" name="gstRate" min="0" max="40" step="0.01" th:value="${item != null ? item.gstRate : 0}" required></div>
       <div class="field" th:if="${item == null}"><label for="quantity" id="quantityLabel">Opening stock</label><input type="number" id="quantity" name="received" min="0" max="10000000"></div>
       <div class="field"><label for="lowAt" id="lowAtLabel">Alert at or below</label><input type="number" id="lowAt" name="lowAt" min="0" max="100000" th:value="${item != null ? item.lowAtText : ''}"></div>
@@ -81,6 +83,8 @@
       <button type="submit" class="btn btn-secondary" th:if="${canDelete}" th:formaction="@{/snacks/items/delete}" formnovalidate>Delete</button>
     </div>
   </form>
+
+  <th:block th:if="${!items.isEmpty() and item == null and !adding}"><th:block th:replace="~{fragments/rates :: fill(@{/snacks/items/rates}, ${partners})}"></th:block></th:block>
 
   <div class="actions" style="justify-content: flex-end; margin-bottom: 12px;" th:unless="${items.isEmpty()}">
     <a class="btn btn-secondary" style="text-decoration: none;" id="download" th:href="@{/snacks/items/download}">Download</a>

@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!-- fills every empty partner price from the shop price, to save typing them one by one -->
+<form class="card rates" th:fragment="fill(action, partners)" th:unless="${partners.isEmpty()}" th:action="${action}" method="post">
+  <strong>Set missing partner prices in one go (optional):</strong>
+  <select name="partner" aria-label="Partner"><option th:each="name : ${partners}" th:text="${name}">Swiggy</option></select>
+  <span>= shop price +</span>
+  <input type="number" name="percent" min="0" max="500" step="0.01" required placeholder="e.g. 20" aria-label="Percent to add" style="width: 90px;"
+         oninvalid="this.setCustomValidity('Type the percentage to add first, such as 20.')" oninput="this.setCustomValidity('')">
+  <span>%</span>
+  <button type="submit" class="btn btn-secondary">Apply</button>
+</form>
+</body>
+</html>

@@ -49,6 +49,7 @@
       </table>
     </div>
   </th:block>
+  <th:block th:replace="~{fragments/channels :: table(${channels})}"></th:block>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
