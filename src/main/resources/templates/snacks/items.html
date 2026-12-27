@@ -6,6 +6,7 @@
   <title th:text="'Inventory | ' + ${@brand.name}">Inventory | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <style>
+    #find { max-width: 360px; margin-right: auto; }
     .filters .grow { flex: 1; min-width: 220px; }
     .filters a.btn, td a.btn { text-decoration: none; }
     .entry { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 16px; }
@@ -86,8 +87,10 @@
 
   <th:block th:if="${!items.isEmpty() and item == null and !adding}"><th:block th:replace="~{fragments/rates :: fill(@{/snacks/items/rates}, ${partners})}"></th:block></th:block>
 
-  <div class="actions" style="justify-content: flex-end; margin-bottom: 12px;" th:unless="${items.isEmpty()}">
-    <a class="btn btn-secondary" style="text-decoration: none;" id="download" th:href="@{/snacks/items/download}">Download</a>
+  <div class="actions" style="justify-content: flex-end; margin-bottom: 12px;">
+    <input type="search" id="find" th:unless="${items.isEmpty()}" placeholder="Search by name, category or barcode…" aria-label="Search items" autocomplete="off">
+    <a class="btn btn-secondary" style="text-decoration: none;" th:href="@{/snacks/items/edit}" th:text="${items.isEmpty()} ? 'Add many' : 'Edit all'">Edit all</a>
+    <a class="btn btn-secondary" style="text-decoration: none;" id="download" th:href="@{/snacks/items/download}" th:unless="${items.isEmpty()}">Download</a>
   </div>
   <p th:if="${items.isEmpty()}">No items yet. Scan a packet to add the first one.</p>
   <div class="card card-flush" th:unless="${items.isEmpty()}">
@@ -112,7 +115,7 @@
       </tbody>
     </table>
   </div>
-  <p class="hint" id="none" hidden>No item has this status.</p>
+  <p class="hint" id="none" hidden>No item matches.</p>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 <th:block th:replace="~{fragments/status-filter :: script}"></th:block>
