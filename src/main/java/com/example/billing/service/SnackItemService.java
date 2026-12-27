@@ -206,6 +206,116 @@ public class SnackItemService {
         return item;
     }
 
+    /**
+     * The Edit all table. A field is "price|id", "gst|id", "add|id" (stock that arrived), "low|id" or
+     * "rate|partner|id"; one that was not sent stays as it is. New rows are "new|row|what". All are saved, or none.
+     * Returns how many items were changed or added.
+     */
+    public int saveAll(Map<String, String> fields, List<String> partners) {
+        List<Runnable> changes = new ArrayList<>(); // nothing is touched until every box has been read
+        int changed = 0;
+        for (SnackItem item : items()) {
+            int before = changes.size();
+            try {
+                read(item, fields, partners, changes);
+            } catch (InvalidSnackException | IllegalArgumentException e) {
+                throw new InvalidSnackException(item.getName() + ": " + e.getMessage());
+            }
+            if (changes.size() > before) {
+                changed++;
+            }
+        }
+        // new ones go first: if one is refused, nothing else has been touched yet
+        changed += addRows(fields, partners);
+        changes.forEach(Runnable::run);
+        return changed;
+    }
+
+    /** The rows added on the Edit all table; one left empty is not an item. */
+    private int addRows(Map<String, String> fields, List<String> partners) {
+        List<Integer> rows = fields.keySet().stream().filter(key -> key.matches("new\\|\\d{1,6}\\|name"))
+                .map(key -> Integer.valueOf(key.split("\\|")[1])).sorted().toList();
+        int added = 0;
+        int number = 0;
+        for (int row : rows) {
+            number++;
+            String start = "new|" + row + "|";
+            Map<String, String> one = new HashMap<>();
+            fields.forEach((key, value) -> {
+                if (key.startsWith(start)) {
+                    one.put(key.substring(start.length()), value.trim());
+                }
+            });
+            Map<String, String> prices = new HashMap<>();
+            partners.forEach(partner -> prices.put(partner, one.getOrDefault("rate|" + partner, "")));
+            String name = one.getOrDefault("name", "");
+            if (java.util.stream.Stream.concat(prices.values().stream(), java.util.stream.Stream.of(name,
+                    one.getOrDefault("price", ""), one.getOrDefault("add", ""), one.getOrDefault("low", "")))
+                    .allMatch(String::isEmpty)) {
+                continue;
+            }
+            SaleUnit unit;
+            try {
+                unit = SaleUnit.valueOf(one.getOrDefault("unit", SaleUnit.PIECE.name()));
+                saveCounted(null, "", name, one.getOrDefault("price", ""), one.getOrDefault("gst", "0"), true,
+                        one.getOrDefault("add", ""), "", one.getOrDefault("category", ""), unit,
+                        one.getOrDefault("low", ""), "", "", prices);
+            } catch (InvalidSnackException | IllegalArgumentException e) {
+                throw new InvalidSnackException((name.isEmpty() ? "New row " + number : name) + ": " + e.getMessage());
+            }
+            added++;
+        }
+        return added;
+    }
+
+    private void read(SnackItem item, Map<String, String> fields, List<String> partners, List<Runnable> changes) {
+        String id = "|" + item.getId();
+        String typed = fields.get("price" + id);
+        if (typed != null) {
+            BigDecimal price = decimal(typed, "100000", "Enter a price.");
+            if (different(price, item.getPrice())) {
+                changes.add(() -> item.setPrice(price));
+            }
+        }
+        typed = fields.get("gst" + id);
+        if (typed != null) {
+            BigDecimal gst = decimal(typed, "40", "Enter the GST %, or 0 for none.");
+            if (different(gst, item.getGstRate())) {
+                changes.add(() -> item.setGstRate(gst));
+            }
+        }
+        typed = fields.get("low" + id);
+        if (typed != null) {
+            Integer lowAt = typed.isBlank() ? null : quantity(typed, item.getUnit());
+            if (!Objects.equals(lowAt, item.getLowAt())) {
+                changes.add(() -> item.setLowAt(lowAt));
+            }
+        }
+        for (String partner : partners) {
+            typed = fields.get("rate|" + partner + id);
+            if (typed == null) {
+                continue;
+            }
+            BigDecimal price = PartnerRates.price(typed);
+            if (different(price, PartnerRates.of(item.getPartnerRates(), partner).price())) {
+                changes.add(() -> item.setPartnerRates(PartnerRates.with(item.getPartnerRates(), partner,
+                        new PartnerRates.Rate(price, "", ""))));
+            }
+        }
+        int in = quantity(fields.get("add" + id), item.getUnit());
+        if (in > 0) {
+            changes.add(() -> {
+                int had = item.getStockQuantity();
+                item.setStockQuantity(had + in);
+                record(item, StockLedger.RECEIVED, in, had, "");
+            });
+        }
+    }
+
+    private static boolean different(BigDecimal one, BigDecimal other) {
+        return one == null || other == null ? one != other : one.compareTo(other) != 0;
+    }
+
     /** Gives every item without a price for this partner the shop's plus so many percent. Returns how many. */
     public int fillRates(String partner, String percent) {
         if (!setting().getPartners().contains(partner)) {

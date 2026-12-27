@@ -435,6 +435,38 @@ public class SnackController {
         return "snacks/items";
     }
 
+    /** Every item's prices, stock received and alert level in one table. */
+    @GetMapping("/items/edit")
+    public String editAll(Model model) {
+        return editTable(Map.of(), model);
+    }
+
+    @PostMapping("/items/edit")
+    public String saveAll(@RequestParam Map<String, String> fields, Model model, RedirectAttributes redirect) {
+        try {
+            int changed = itemService.saveAll(fields, onlinePartners());
+            redirect.addFlashAttribute("message", changed == 0 ? "Nothing was changed."
+                    : "Saved " + changed + (changed == 1 ? " item." : " items."));
+            return "redirect:/snacks/items";
+        } catch (InvalidSnackException e) {
+            model.addAttribute("error", e.getMessage() + " Nothing has been saved.");
+            return editTable(fields, model); // what was typed stays
+        }
+    }
+
+    private String editTable(Map<String, String> typed, Model model) {
+        model.addAttribute("typed", typed);
+        model.addAttribute("partners", onlinePartners());
+        model.addAttribute("items", itemService.items());
+        model.addAttribute("categories", itemService.categories());
+        model.addAttribute("saleUnits", SaleUnit.values());
+        return "snacks/items-edit";
+    }
+
+    private List<String> onlinePartners() {
+        return features.has(com.example.billing.model.Extra.SNACK_ONLINE) ? itemService.setting().getPartners() : List.of();
+    }
+
     @PostMapping("/items/delete")
     public String delete(@RequestParam Long id, @RequestParam(defaultValue = "false") boolean confirmed,
                          HttpServletRequest request, Model model, RedirectAttributes redirect) {

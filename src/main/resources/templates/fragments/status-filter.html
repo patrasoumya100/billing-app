@@ -6,15 +6,25 @@
   // hidden rows stay in the form, so nothing typed is lost by filtering
   const status = document.getElementById('status');
   const download = document.getElementById('download');
+  const find = document.getElementById('find'); // a search box, on screens that have one
   function filter() {
     const rows = [...document.querySelectorAll('tr[data-status]')];
-    rows.forEach(row => row.hidden = status.value !== '' && row.dataset.status !== status.value);
+    const word = find ? find.value.trim().toLowerCase() : '';
+    // name, category and barcode are the first three columns
+    rows.forEach(row => row.hidden = status.value !== '' && row.dataset.status !== status.value
+        || word !== '' && ![...row.cells].slice(0, 3).some(cell => cell.textContent.toLowerCase().includes(word)));
     document.getElementById('none').hidden = rows.some(row => !row.hidden);
     const url = new URL(download.href);
     status.value ? url.searchParams.set('status', status.value) : url.searchParams.delete('status');
     download.href = url;
   }
   status?.addEventListener('change', filter);
+  find?.addEventListener('input', filter);
+  // Enter opens the first one found
+  find?.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || !find.value.trim()) return;
+    document.querySelector('tr[data-status]:not([hidden]) a')?.click();
+  });
   if (status) filter(); // the browser may keep the choice after going back
 </script>
 </body>

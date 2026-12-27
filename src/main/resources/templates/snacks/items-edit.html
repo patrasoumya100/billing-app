@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="'Edit all items | ' + ${@brand.name}">Edit all items | Shop Billing</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>
+    .page { max-width: 1400px; }
+    .finder { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+    .finder input { width: 260px; }
+    .finder select { width: 220px; }
+    /* the table scrolls inside its card, so the column names stay in sight */
+    .card-flush { overflow: auto; max-height: calc(100vh - 250px); min-height: 260px; scroll-padding-top: 40px; }
+    #table th, #table td { padding: 6px 8px; }
+    #table th { position: sticky; top: 0; z-index: 1; }
+    #table input { width: 100%; min-width: 84px; text-align: right; }
+    #table tr.changed td { background: #fffbeb; }
+    #table small { display: block; white-space: nowrap; }
+    .who { display: flex; gap: 6px; min-width: 380px; }
+    #table .who input, #table .who select { text-align: left; min-width: 0; }
+    .who input:first-child { flex: 2; }
+    .who input, .who select { flex: 1; }
+    .savebar .add { margin-right: auto; }
+    .savebar .hint { margin: 0; }
+    .savebar { position: sticky; bottom: 0; display: flex; gap: 12px; align-items: center; justify-content: flex-end; padding: 12px 0; background: #f5f6fa; }
+  </style>
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Edit all items</h1>
+  <p class="hint">Change what you need and save once. Add stock is what has arrived; it is added to what is in stock.
+    Weight is in kg and volume in litres, unless the item says g or ml.</p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+  <form th:action="@{/snacks/items/edit}" method="post" id="edit" autocomplete="off">
+    <div class="finder">
+      <input type="search" id="find" placeholder="Find item…" aria-label="Find item">
+      <select id="group" aria-label="Category">
+        <option value="">All categories</option>
+        <option th:each="name : ${categories}" th:value="${name}" th:text="${name}">Sweets</option>
+      </select>
+    </div>
+    <div class="card card-flush">
+      <table id="table">
+        <thead><tr><th>Item</th><th>Price (₹)</th><th th:each="partner : ${partners}" th:text="|${partner} (₹)|">Swiggy (₹)</th>
+          <th>GST %</th><th>In stock</th><th>Add stock</th><th>Alert at</th></tr></thead>
+        <tbody>
+        <tr th:each="one : ${items}" th:data-name="${one.name}" th:data-group="${one.category}">
+          <td><span th:text="${one.name}">Item</span>
+            <small class="hint" th:text="|${one.category != null ? one.category + ' · ' : ''}per ${one.unit.priced == '' ? 'piece' : one.unit.priced}|">per piece</small></td>
+          <td th:with="key=${'price|' + one.id}, was=${one.price + ''}">
+            <input type="number" min="0" max="100000" step="0.01" required th:name="${key}" th:aria-label="|Price of ${one.name}|"
+                   th:data-was="${was}" th:value="${typed.get(key) != null ? typed.get(key) : was}"></td>
+          <td th:each="partner : ${partners}" th:with="key=${'rate|' + partner + '|' + one.id}, was=${one.ownPrice(partner) != null ? one.ownPrice(partner) + '' : ''}">
+            <input type="number" min="0" max="100000" step="0.01" placeholder="Shop" th:name="${key}" th:aria-label="|${partner} price of ${one.name}|"
+                   th:data-was="${was}" th:value="${typed.get(key) != null ? typed.get(key) : was}"></td>
+          <td th:with="key=${'gst|' + one.id}, was=${one.gstRate + ''}">
+            <input type="number" min="0" max="40" step="0.01" required th:name="${key}" th:aria-label="|GST of ${one.name}|"
+                   th:data-was="${was}" th:value="${typed.get(key) != null ? typed.get(key) : was}"></td>
+          <td th:text="${one.stockText}">0</td>
+          <td th:with="key=${'add|' + one.id}">
+            <input type="number" min="0" th:step="${one.unit.per > 1 ? '0.001' : '1'}" th:name="${key}" th:aria-label="|Add stock of ${one.name}|"
+                   th:value="${typed.get(key)}"></td>
+          <td th:with="key=${'low|' + one.id}">
+            <input type="number" min="0" max="100000" th:step="${one.unit.per > 1 ? '0.001' : '1'}" placeholder="Usual" th:name="${key}" th:aria-label="|Alert level of ${one.name}|"
+                   th:data-was="${one.lowAtText}" th:value="${typed.get(key) != null ? typed.get(key) : one.lowAtText}"></td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+    <datalist id="categories"><option th:each="name : ${categories}" th:value="${name}"></option></datalist>
+    <template id="newRow">
+      <tr class="new">
+        <td>
+          <div class="who">
+            <input type="text" data-field="name" maxlength="100" placeholder="Item name" aria-label="Name of new item">
+            <input type="text" data-field="category" maxlength="40" list="categories" placeholder="Category" aria-label="Category of new item">
+            <select data-field="unit" aria-label="Sold by">
+              <option th:each="way : ${saleUnits}" th:value="${way.name()}" th:text="|per ${way.priced == '' ? 'piece' : way.priced}|"
+                      th:data-step="${way.per > 1} ? '0.001' : '1'">per piece</option>
+            </select>
+          </div>
+        </td>
+        <td><input type="number" data-field="price" min="0" max="100000" step="0.01" aria-label="Price of new item"></td>
+        <td th:each="partner : ${partners}"><input type="number" th:attr="data-field=${'rate|' + partner}" min="0" max="100000" step="0.01" placeholder="Shop" th:aria-label="|${partner} price of new item|"></td>
+        <td><input type="number" data-field="gst" min="0" max="40" step="0.01" value="0" aria-label="GST of new item"></td>
+        <td><button type="button" class="btn btn-secondary remove">Remove</button></td>
+        <td><input type="number" data-field="add" min="0" step="1" aria-label="Stock of new item"></td>
+        <td><input type="number" data-field="low" min="0" max="100000" step="1" placeholder="Usual" aria-label="Alert level of new item"></td>
+      </tr>
+    </template>
+    <div class="savebar">
+      <button type="button" class="btn btn-secondary add">+ New item</button>
+      <span class="hint" id="count" aria-live="polite"></span>
+      <a class="btn btn-secondary" th:href="@{/snacks/items}" style="text-decoration: none;">Cancel</a>
+      <button type="submit" class="btn">Save changes</button>
+    </div>
+  </form>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<script th:inline="javascript">
+  const form = document.getElementById('edit');
+  const typed = /*[[${typed}]]*/ {};
+  const body = document.querySelector('#table tbody');
+  const rows = () => [...body.rows];
+  const boxes = () => [...body.querySelectorAll('input, select')];
+  const find = document.getElementById('find');
+  const group = document.getElementById('group');
+  let leaving = false;
+  let next = 0;
+
+  // a new row counts once something is typed; its category, unit and GST alone do not make an item
+  const filled = row => [...row.querySelectorAll('input')].some(box => !['category', 'gst'].includes(box.dataset.field)
+      && (box.value !== '' || box.validity.badInput));
+  // an empty box has no data-was
+  const changed = box => box.value !== (box.dataset.was ?? '') || box.validity.badInput;
+  function mark() {
+    rows().forEach(row => row.classList.toggle('changed',
+        row.classList.contains('new') ? filled(row) : [...row.querySelectorAll('input')].some(changed)));
+    const added = rows().filter(row => row.matches('.new.changed')).length;
+    const edited = rows().filter(row => row.matches('.changed:not(.new)')).length;
+    document.getElementById('count').textContent = [
+      edited ? edited + (edited === 1 ? ' item' : ' items') + ' changed' : '',
+      added ? added + ' new' : ''].filter(text => text).join(', ');
+  }
+  function filter() {
+    const word = find.value.trim().toLowerCase();
+    rows().filter(row => !row.classList.contains('new')).forEach(row => row.hidden =
+        !row.dataset.name.toLowerCase().includes(word) || group.value !== '' && row.dataset.group !== group.value);
+  }
+  function steps(row) {
+    const step = row.querySelector('select').selectedOptions[0].dataset.step;
+    ['add', 'low'].forEach(field => row.querySelector('[data-field="' + field + '"]').step = step);
+  }
+  function addRow(number, values) {
+    const row = document.getElementById('newRow').content.firstElementChild.cloneNode(true);
+    row.querySelectorAll('[data-field]').forEach(box => {
+      const name = 'new|' + number + '|' + box.dataset.field;
+      box.name = name;
+      if (values && values[name] !== undefined) box.value = values[name];
+    });
+    if (!values) row.querySelector('[data-field="category"]').value = group.value;
+    body.appendChild(row);
+    steps(row);
+    next = Math.max(next, number + 1);
+    return row;
+  }
+
+  // what was typed comes back after a wrong value
+  Object.keys(typed).map(key => key.match(/^new\|(\d+)\|name$/)).filter(found => found)
+      .map(found => Number(found[1])).sort((a, b) => a - b).forEach(number => addRow(number, typed));
+
+  document.querySelector('button.add').addEventListener('click', () => {
+    addRow(next, null).querySelector('input').focus();
+    mark();
+  });
+  body.addEventListener('click', event => {
+    if (!event.target.classList.contains('remove')) return;
+    event.target.closest('tr').remove();
+    mark();
+  });
+  body.addEventListener('input', mark);
+  body.addEventListener('change', event => {
+    if (event.target.matches('select')) steps(event.target.closest('tr'));
+  });
+  body.addEventListener('focusin', event => { if (event.target.matches('input')) event.target.select(); });
+  // Enter goes down the column, so a half-filled table is not saved by it
+  body.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || !event.target.matches('input')) return;
+    event.preventDefault();
+    const column = event.target.closest('td').cellIndex;
+    const below = rows().slice(rows().indexOf(event.target.closest('tr')) + 1).find(row => !row.hidden);
+    below?.cells[column].querySelector('input')?.focus();
+  });
+  // a wrong value in a row the filter hid must still be seen
+  body.addEventListener('invalid', event => event.target.closest('tr').hidden = false, true);
+  find.addEventListener('input', filter);
+  group.addEventListener('change', filter);
+  find.addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
+  // only what was changed or added is sent, so nothing else is written over
+  form.addEventListener('submit', () => {
+    leaving = true;
+    boxes().forEach(box => {
+      const row = box.closest('tr');
+      box.disabled = row.classList.contains('new') ? !filled(row) : !changed(box);
+    });
+  });
+  window.addEventListener('beforeunload', event => {
+    if (!leaving && rows().some(row => row.classList.contains('changed'))) event.preventDefault();
+  });
+  window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });
+  mark();
+</script>
+</body>
+</html>
