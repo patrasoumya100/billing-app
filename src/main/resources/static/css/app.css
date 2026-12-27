@@ -17,7 +17,7 @@ a { color: var(--brand); }
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 18px; min-height: 64px; padding: 0 20px;
   background: rgba(255,255,255,.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); box-shadow: var(--shadow); }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 800; font-size: 16px; white-space: nowrap; }
-.brand img { height: 38px; }
+.brand img { height: 38px; max-width: 100%; object-fit: contain; object-position: left; }
 .sections { display: inline-flex; flex: none; padding: 3px; background: #eef0f4; border-radius: var(--radius-small); }
 .sections a { padding: 5px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; font-weight: 600; font-size: 14px; }
 .sections a:hover { color: var(--ink); }
@@ -43,7 +43,7 @@ a { color: var(--brand); }
   .topbar { position: fixed; top: 0; bottom: 0; left: 0; width: var(--side); flex-direction: column; align-items: stretch; gap: 8px;
             padding: 10px; border-right: 1px solid var(--line); border-bottom: 0; }
   .side-toggle { order: -1; align-self: flex-start; padding: 8px 14px; }
-  .brand { padding: 0 8px; white-space: normal; line-height: 1.2; }
+  .brand { padding: 0 8px; white-space: normal; line-height: 1.2; flex-wrap: wrap; } /* a wide logo puts the name below */
   .sections { display: flex; }
   .sections a { flex: 1; text-align: center; padding: 6px 4px; }
   .nav { flex-direction: column; align-items: stretch; flex: 1; min-height: 0; overflow-y: auto; }
@@ -205,6 +205,7 @@ td input { max-width: 160px; }
   border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; color: var(--ink); text-decoration: none; transition: transform .15s, box-shadow .15s, border-color .15s; }
 .tile .icon { grid-row: 1 / span 2; align-self: center; width: 44px; height: 44px; padding: 10px; border-radius: 12px; background: var(--brand-soft); color: var(--brand); }
 .tile:hover { transform: translateY(-2px); box-shadow: var(--shadow-up); border-color: var(--brand); }
+.tile:not(:has(.icon)) { grid-template-columns: 1fr; }
 .tile strong { display: block; font-size: 16px; }
 .tile span { color: var(--muted); font-size: 13px; line-height: 1.4; }
 
