@@ -119,8 +119,15 @@ public class OrderService {
         if (order.getPaid().signum() < 0) {
             throw new InvalidOrderException("Paid amount cannot be negative.");
         }
+        // money with nothing billed is a customer clearing their balance
+        boolean amountTyped = order.getItems().stream().anyMatch(item -> item.getQuantity() <= 0
+                && item.getCustomAmount() != null && item.getCustomAmount().signum() != 0);
         order.getItems().removeIf(item -> item.getQuantity() <= 0);
         if (order.getItems().isEmpty()) {
+            if (order.getPaid().signum() > 0 && !amountTyped) {
+                return receivePayment(order.getName(), order.getPaid(),
+                        order.getDate() != null ? order.getDate() : LocalDate.now());
+            }
             throw new InvalidOrderException("Add at least one item before submitting the order.");
         }
 

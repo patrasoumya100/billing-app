@@ -706,6 +706,30 @@ class BillingApplicationTest {
     }
 
     @Test
+    @WithMockUser(roles = "OWNER")
+    void billingWithNoItemsButMoneyPaidIsAPayment() throws Exception {
+        particularRepository.save(new Particular("Bread", new BigDecimal("50")));
+        String today = LocalDate.now().toString();
+        order("Asha", today, "4"); // 200
+
+        mvc.perform(post("/submit").param("name", "Asha").param("date", today).param("paid", "120")
+                        .param("items[0].particular", "Bread").param("items[0].quantity", "0"))
+                .andExpect(redirectedUrlPattern("/view-order-details/*?print=true"));
+        assertEquals(2, orderRepository.count());
+        assertEquals(1, orderRepository.findAll().stream().filter(com.example.billing.model.Order::isPayment).count());
+        assertEquals(0, new BigDecimal("80").compareTo(orderRepository.findOldDueByCustomerName("Asha")));
+
+        // nothing to save, or an amount typed against no quantity, is still refused
+        mvc.perform(post("/submit").param("name", "Asha").param("date", today).param("paid", "0"))
+                .andExpect(flash().attributeExists("error"));
+        mvc.perform(post("/submit").param("name", "Asha").param("date", today).param("paid", "10")
+                        .param("items[0].particular", "Bread").param("items[0].quantity", "0")
+                        .param("items[0].customAmount", "50"))
+                .andExpect(flash().attributeExists("error"));
+        assertEquals(2, orderRepository.count());
+    }
+
+    @Test
     @org.springframework.security.test.context.support.WithMockUser(roles = "OWNER")
     void aPaymentNeedsACustomerAndWholeRupees() throws Exception {
         particularRepository.save(new Particular("Bread", new BigDecimal("50")));

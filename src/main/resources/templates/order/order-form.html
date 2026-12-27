@@ -249,6 +249,8 @@ window.addEventListener('DOMContentLoaded', () => {
 
         const paid = parseFloat(document.getElementById('paid').value) || 0;
         document.getElementById('balanceAfter').textContent = Math.round(totalPayable - paid).toFixed(2);
+        document.querySelector('.bill-side button[type="submit"]').textContent =
+            totalItems === 0 && paid > 0 ? 'Receive payment' : 'Order';
         rows.forEach(box => box.closest('tr').classList.toggle('filled', (parseInt(box.value) || 0) > 0));
     }
 
