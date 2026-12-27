@@ -411,9 +411,10 @@ class CafeTest {
     @WithMockUser(roles = "OWNER")
     void anOnlineOrderKeepsThePartnersNumber() throws Exception {
         Long cake = menuItem("Cake", "118", "18");
-        Long table = tableRepository.findAll().get(0).getId();
-        mvc.perform(post("/cafe/tables/add").param("tableId", "" + table).param("itemId", "" + cake));
-        CafeBill bill = billService.openBillAt(table).orElseThrow();
+        CafeBill bill = billService.add(null, null, cake); // takeaway: a table cannot be an online order
+        // the channel is chosen first, and then the order is saved as theirs
+        mvc.perform(get("/cafe/bill/" + bill.getId())).andExpect(content().string(containsString("value=\"Zomato\"")));
+        mvc.perform(post("/cafe/bill/" + bill.getId() + "/channel").param("partner", "Zomato"));
         mvc.perform(get("/cafe/bill/" + bill.getId())).andExpect(content().string(containsString("data-partner=\"Zomato\"")));
 
         // without the number it stays open
@@ -427,9 +428,8 @@ class CafeTest {
         mvc.perform(get("/cafe/sales")).andExpect(content().string(containsString("to be received")));
 
         mvc.perform(post("/cafe/setup/partners"));
-        mvc.perform(post("/cafe/tables/add").param("tableId", "" + table).param("itemId", "" + cake));
-        Long next = billService.openBillAt(table).orElseThrow().getId();
-        mvc.perform(get("/cafe/bill/" + next)).andExpect(content().string(not(containsString("data-partner"))));
+        Long next = billService.add(null, null, cake).getId();
+        mvc.perform(get("/cafe/bill/" + next)).andExpect(content().string(not(containsString("name=\"partner\""))));
         mvc.perform(post("/cafe/setup/partners").param("partner", "Swiggy").param("partner", "Zomato"));
 
         // the shop's own partner works like the built-in ones
@@ -437,7 +437,7 @@ class CafeTest {
         mvc.perform(post("/cafe/setup/partners/add").param("name", "cash"))
                 .andExpect(flash().attribute("error", "cash is already there."));
         mvc.perform(get("/cafe/setup")).andExpect(content().string(containsString("value=\"Magic pin\"")));
-        mvc.perform(get("/cafe/bill/" + next)).andExpect(content().string(containsString("data-partner=\"Magic pin\"")));
+        mvc.perform(get("/cafe/bill/" + next)).andExpect(content().string(containsString("value=\"Magic pin\"")));
         mvc.perform(post("/cafe/bill/" + next + "/pay").param("payment", "Magic pin").param("orderNo", "MP1"));
         mvc.perform(post("/cafe/setup/partners")); // unticked: the old bill keeps its name and number
         assertEquals("Magic pin order MP1", billService.bill(next).getPaymentText());

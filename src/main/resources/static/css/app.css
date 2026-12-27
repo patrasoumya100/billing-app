@@ -90,7 +90,7 @@ a.seat:hover { transform: translateY(-2px); box-shadow: var(--shadow-up); border
 /* counter screens: what can be sold on the left, the bill always in view on the right */
 .page:has(.order-layout) { max-width: 1440px; padding-top: 20px; }
 .order-layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 20px; align-items: start; }
-.order-layout > aside { position: sticky; top: 80px; max-height: calc(100vh - 96px); overflow-y: auto; overscroll-behavior: contain; padding: 18px; }
+.order-layout > aside { position: sticky; top: 80px; max-height: calc(100vh - 96px); overflow-y: auto; padding: 18px; }
 @media (max-width: 900px) {
   .order-layout { grid-template-columns: 1fr; }
   .order-layout > aside { position: static; max-height: none; }
@@ -109,10 +109,11 @@ a.seat:hover { transform: translateY(-2px); box-shadow: var(--shadow-up); border
 .dish strong, .dish span, .dish small { display: block; }
 /* item cards: name on top, price below, what is left in the corner */
 .dishes.rows { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 12px; }
-.dishes.rows .dish { display: grid; grid-template-columns: 1fr auto; grid-template-rows: 1fr auto; align-items: end; gap: 8px; min-height: 90px; padding: 12px 14px; text-align: left; }
-.dishes.rows .dish strong { grid-column: 1 / -1; grid-row: 1; align-self: start; line-height: 1.3; }
-.dishes.rows .dish span { grid-column: 1; grid-row: 2; font-size: 17px; font-weight: 800; }
-.dishes.rows .dish small { grid-column: 2; grid-row: 2; margin: 0; padding: 2px 8px; border-radius: 999px; background: #f1f3f7; font-size: 12px; font-weight: 600; color: var(--muted); }
+/* price and stock share a line, and the stock drops below a long price rather than spilling out */
+.dishes.rows .dish { display: flex; flex-wrap: wrap; align-content: space-between; align-items: center; justify-content: space-between; gap: 6px; min-height: 90px; padding: 12px 14px; text-align: left; }
+.dishes.rows .dish strong { flex-basis: 100%; line-height: 1.3; }
+.dishes.rows .dish span { font-size: 17px; font-weight: 800; }
+.dishes.rows .dish small { margin: 0 0 0 auto; padding: 2px 8px; border-radius: 999px; background: #f1f3f7; font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .dishes.rows .dish small.unsent { background: #fef3c7; color: var(--warn); }
 .page-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
 .page-head h1 { margin: 0; }
@@ -352,3 +353,14 @@ body:not(.bakery)::before { content: ""; position: fixed; inset: -20%; z-index: 
 .bakery .tile:nth-child(4) { animation-delay: .15s; }
 .bakery .tile:nth-child(n+5) { animation-delay: .2s; }
 @media print { body::before { display: none; } }
+
+/* billing: whose prices; a partner's order shows only the parcel tick of the customer's fields */
+.channels { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; max-width: 520px; }
+.channels .btn { flex: 1 1 100px; text-align: center; text-decoration: none; }
+.change-channel { margin: -6px 0 14px; }
+.change-channel summary { cursor: pointer; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+/* a title, then one row whose boxes and words share a centre line */
+.card.rates { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rates strong { flex-basis: 100%; }
+.rates input, .rates select, .rates .btn { width: auto; height: 42px; margin: 0; }
+.online .customer > :not(.parcel):not(.to-pay) { display: none !important; }

@@ -155,6 +155,7 @@ class OnlineOrderTest {
         tea.setAvailable(true);
         tea = menu.save(tea);
         CafeBill order = cafe.add(null, null, tea.getId());
+        mvc.perform(post("/cafe/bill/" + order.getId() + "/channel").param("partner", "Swiggy").with(csrf()));
         mvc.perform(get("/cafe/bill/" + order.getId())).andExpect(content().string(containsString("orderAmount")));
         mvc.perform(post("/cafe/bill/" + order.getId() + "/pay").param("payment", "Swiggy").param("orderNo", "C2")
                 .param("orderAmount", "14").with(csrf()));

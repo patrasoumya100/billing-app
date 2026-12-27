@@ -67,16 +67,17 @@
     const type = customer.querySelector('[name=discountType]');
     const toPay = customer.querySelector('.to-pay');
     const subtotal = Number(customer.dataset.subtotal);
+    const theirs = customer.closest('.online') !== null; // a partner's order takes no discount or points of ours
     const amountShown = document.querySelector('#confirm-payment .popup-amount');
     const use = customer.querySelector('[name=usePoints]');
     const parcel = customer.querySelector('[name=parcel]');
     function discount() {
       value.max = type.value === 'percent' ? 100 : subtotal;
-      const typed = Math.max(0, Math.min(Number(value.value) || 0, Number(value.max)));
+      const typed = theirs ? 0 : Math.max(0, Math.min(Number(value.value) || 0, Number(value.max)));
       const off = type.value === 'percent' ? Math.round(subtotal * typed + Number.EPSILON) / 100 : typed;
       // whole points only, and no more than the bill: the same sum the server makes
       let pointsOff = 0;
-      if (use && use.value === 'yes' && held.value > 0) {
+      if (!theirs && use && use.value === 'yes' && held.value > 0) {
         const most = Math.floor(Math.round((subtotal - off) * 100) / Math.round(held.value * 100));
         pointsOff = Math.min(held.points, most) * held.value;
       }

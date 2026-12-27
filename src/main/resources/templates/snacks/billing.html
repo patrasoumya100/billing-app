@@ -32,6 +32,12 @@
 
   <div class="order-layout">
     <div>
+      <!-- the channel comes first: it decides the prices -->
+      <form class="channels" th:unless="${partners.isEmpty()}" th:action="@{/snacks/billing/channel}" method="post">
+        <button type="submit" name="partner" value="" class="btn" th:classappend="${channel != null} ? 'btn-secondary'">Counter</button>
+        <button type="submit" name="partner" class="btn" th:each="name : ${partners}" th:value="${name}" th:text="${name}"
+                th:classappend="${channel != name} ? 'btn-secondary'">Swiggy</button>
+      </form>
       <form class="card scan" th:action="@{/snacks/billing/scan}" method="post">
         <label for="barcode">Scan a barcode or search</label>
         <input type="text" id="barcode" name="barcode" maxlength="64" autocomplete="off" placeholder="Scan, or type part of a name or barcode" autofocus>
@@ -47,18 +53,18 @@
         <div class="dishes rows">
           <form th:each="item : ${shelf}" th:action="@{/snacks/billing/add}" method="post" th:attr="data-category=${item.category != null ? item.category : '-'}">
             <input type="hidden" name="itemId" th:value="${item.id}">
-            <button type="submit" class="dish" th:disabled="${item.stockQuantity <= 0}" th:attr="data-ask=${item.unit.measured} ? ${item.id}"><strong th:text="${item.name}">Item</strong><span th:text="${item.priceText}">₹0</span>
+            <button type="submit" class="dish" th:disabled="${item.stockQuantity <= 0}" th:attr="data-ask=${item.unit.measured} ? ${item.id}"><strong th:text="${item.name}">Item</strong><span th:text="${prices.get(item.id)}">₹0</span>
               <small th:text="${item.stockQuantity > 0} ? |${item.stockText} left| : 'No stock'">4 left</small></button>
           </form>
         </div>
       </div>
     </div>
 
-    <aside class="card">
+    <aside class="card" th:classappend="${channel != null} ? 'online'">
       <th:block th:if="${extras.contains('SNACK_HOLD') and !held.isEmpty()}">
         <h2>Held bills</h2>
         <div class="line" th:each="one : ${held}">
-          <span class="line-name"><span th:text="|${one.no} · ${one.at}|">1</span> <small class="hint" th:text="${one.items}">items</small></span>
+          <span class="line-name"><span th:text="|${one.no} · ${one.at}|">1</span> <strong th:unless="${partners.isEmpty()}" th:text="${one.channel == '' ? 'Counter' : one.channel}">Counter</strong> <small class="hint" th:text="${one.items}">items</small></span>
           <span class="line-amount" th:text="|₹${one.total}|">₹0</span>
           <form class="keep-customer" th:action="@{/snacks/billing/resume}" method="post">
             <input type="hidden" name="no" th:value="${one.no}"><input type="hidden" name="customer">
@@ -70,11 +76,12 @@
           </form>
         </div>
       </th:block>
-      <h2>Bill</h2>
+      <h2 th:text="${channel == null} ? 'Bill' : |${channel} order|">Bill</h2>
       <p class="hint" th:if="${lines.isEmpty()}">Nothing added yet. Scan or tap an item.</p>
       <!-- in a rush, a partner's order can be saved with its amount alone -->
-      <th:block th:if="${lines.isEmpty()}">
-        <th:block th:replace="~{fragments/payment :: online(@{/snacks/billing/online}, ${partners}, true)}"></th:block>
+      <th:block th:if="${lines.isEmpty() and channel != null}">
+        <p class="hint">Busy? Save only the amount now and add the items later.</p>
+        <th:block th:replace="~{fragments/payment :: online(@{/snacks/billing/online}, ${ {channel} }, true)}"></th:block>
       </th:block>
       <th:block th:unless="${lines.isEmpty()}">
         <div class="line" th:each="line : ${lines}">
@@ -101,13 +108,15 @@
         </div>
         <div class="line total"><span class="line-name">Total</span><span class="line-amount" th:text="|₹${total}|">₹0</span></div>
         <th:block th:replace="~{fragments/customer :: fields('snackCustomer', ${total}, @{/snacks/billing/customer}, false)}"></th:block>
-        <p class="hint paid-by">Paid by</p>
+        <p class="hint paid-by" th:if="${channel == null}">Paid by</p>
         <form id="payForm" class="pay" th:action="@{/snacks/billing/pay}" method="post">
-          <button th:each="way : ${payments}" type="submit" name="payment" th:value="${way}" th:text="${way}" class="btn">Cash</button>
+          <button th:each="way : ${payments}" th:if="${channel == null}" type="submit" name="payment" th:value="${way}" th:text="${way}" class="btn">Cash</button>
         </form>
-        <p class="center" th:if="${payLater}"><button type="button" class="btn btn-secondary" onclick="document.getElementById('later').showModal()">Pay later</button></p>
-        <th:block th:replace="~{fragments/payment :: online(@{/snacks/billing/pay}, ${partners}, false)}"></th:block>
-        <th:block th:if="${upi}"><th:block th:replace="~{fragments/upi :: scan(@{/snacks/billing/upi})}"></th:block></th:block>
+        <p class="center" th:if="${payLater and channel == null}"><button type="button" class="btn btn-secondary" onclick="document.getElementById('later').showModal()">Pay later</button></p>
+        <th:block th:if="${channel != null}">
+          <th:block th:replace="~{fragments/payment :: online(@{/snacks/billing/pay}, ${ {channel} }, false)}"></th:block>
+        </th:block>
+        <th:block th:if="${upi and channel == null}"><th:block th:replace="~{fragments/upi :: scan(@{/snacks/billing/upi})}"></th:block></th:block>
         <form th:if="${extras.contains('SNACK_HOLD')}" class="center actions keep-customer" style="justify-content: center;" th:action="@{/snacks/billing/hold}" method="post">
           <input type="hidden" name="customer">
           <button type="submit" class="btn btn-secondary">Hold bill</button>

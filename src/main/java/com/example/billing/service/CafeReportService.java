@@ -1,5 +1,6 @@
 package com.example.billing.service;
 
+import com.example.billing.dto.ChannelSales;
 import com.example.billing.dto.CafeSales;
 import com.example.billing.dto.CafeTax;
 import com.example.billing.dto.CafeTrends;
@@ -38,6 +39,16 @@ public class CafeReportService {
 
     public List<CafeBill> billsBetween(LocalDate from, LocalDate to) {
         return billRepository.findBetween(from.atStartOfDay(), to.plusDays(1).atStartOfDay());
+    }
+
+    /** Each item at the counter and on each partner; orders still waiting for items have none to count. */
+    @Transactional(readOnly = true)
+    public ChannelSales channels(LocalDate from, LocalDate to) {
+        return ChannelSales.of(billsBetween(from, to).stream().filter(CafeBill::isPaid)
+                .flatMap(bill -> bill.getItems().stream().map(item -> new ChannelSales.Line(
+                        bill.getPartnerOrderNo() != null ? bill.getPayment() : ChannelSales.COUNTER, item.getName(),
+                        item.getQuantity(), item.getAmount(), String::valueOf)))
+                .toList());
     }
 
     public CafeSales sales(LocalDate from, LocalDate to) {

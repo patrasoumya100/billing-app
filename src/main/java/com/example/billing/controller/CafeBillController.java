@@ -78,9 +78,23 @@ public class CafeBillController {
         }
     }
 
+    /** {@code channel} is a partner, for a takeaway order of theirs at their prices. */
     @GetMapping("/tables/takeaway")
-    public String takeaway(Model model) {
+    public String takeaway(@RequestParam(required = false) String channel, Model model) {
+        model.addAttribute("channel", online(channel));
         return order(model, "Takeaway", null);
+    }
+
+    /** The partner named, where the shop takes its orders; else null. */
+    private String online(String name) {
+        return name != null && features.has(com.example.billing.model.Extra.CAFE_ONLINE)
+                && cafeService.setting().getPartners().contains(name) ? name : null;
+    }
+
+    @PostMapping("/bill/{id}/channel")
+    public String channel(@PathVariable Long id, @RequestParam(defaultValue = "") String partner,
+                          RedirectAttributes redirect) {
+        return onBill(id, redirect, () -> billService.channel(id, partner));
     }
 
     @GetMapping("/bill/{id}")
@@ -117,7 +131,7 @@ public class CafeBillController {
             model.addAttribute("bill", bill);
             model.addAttribute("back", "/cafe/tables");
             model.addAttribute("action", "/cafe/tables/online/" + id);
-            model.addAttribute("choices", billService.onlineChoices().stream()
+            model.addAttribute("choices", billService.onlineChoices(bill.getPayment()).stream()
                     .map(choice -> Map.of("key", choice.key(), "name", choice.name(), "price", choice.price(),
                             "per", 1, "unit", "", "shown", "₹" + choice.price(),
                             "left", choice.item().isTrackStock() ? String.valueOf(choice.item().getStockQuantity()) : ""))
@@ -145,10 +159,11 @@ public class CafeBillController {
     @PostMapping("/tables/add")
     public String add(@RequestParam(required = false) Long billId, @RequestParam(required = false) Long tableId,
                       @RequestParam Long itemId, @RequestParam(required = false) String variation,
-                      @RequestParam(required = false) List<String> addOn, RedirectAttributes redirect) {
+                      @RequestParam(required = false) List<String> addOn,
+                      @RequestParam(required = false) String channel, RedirectAttributes redirect) {
         try {
             return "redirect:/cafe/bill/" + billService.add(billId, tableId, itemId, variation,
-                    addOn != null ? addOn : List.of()).getId();
+                    addOn != null ? addOn : List.of(), channel).getId();
         } catch (InvalidCafeException e) {
             redirect.addFlashAttribute("error", e.getMessage());
             return billId != null ? "redirect:/cafe/bill/" + billId : "redirect:/cafe/tables";
@@ -354,9 +369,15 @@ public class CafeBillController {
                 .collect(Collectors.groupingBy(
                         item -> item.getCategory() == null || item.getCategory().isEmpty() ? "Other" : item.getCategory(),
                         LinkedHashMap::new, Collectors.toList()));
-        model.addAttribute("title", title);
+        if (bill != null) {
+            model.addAttribute("channel", bill.getChannel());
+        }
+        String channel = (String) model.getAttribute("channel");
+        model.addAttribute("title", channel == null ? title : channel + " order");
         model.addAttribute("bill", bill);
         model.addAttribute("menu", menu);
+        model.addAttribute("prices", cafeService.menu().stream()
+                .collect(Collectors.toMap(CafeMenuItem::getId, item -> item.priceFor(channel))));
         // what is left of the counted items, by menu item
         model.addAttribute("stock", cafeService.menu().stream().filter(CafeMenuItem::isTrackStock)
                 .collect(Collectors.toMap(CafeMenuItem::getId, CafeMenuItem::getStockQuantity)));
@@ -369,8 +390,8 @@ public class CafeBillController {
         Map<Long, List<MenuOption>> variations = new HashMap<>();
         Map<Long, List<MenuOption>> addOns = new HashMap<>();
         menu.values().forEach(items -> items.forEach(item -> {
-            variations.put(item.getId(), MenuOption.parse(item.getVariations()));
-            addOns.put(item.getId(), MenuOption.parse(item.getAddOns()));
+            variations.put(item.getId(), item.variationsFor(channel));
+            addOns.put(item.getId(), item.addOnsFor(channel));
         }));
         model.addAttribute("variations", variations);
         model.addAttribute("addOns", addOns);

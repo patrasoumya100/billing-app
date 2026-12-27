@@ -32,14 +32,14 @@
     <h2 class="section-title">Unpaid takeaways and split bills</h2>
     <div class="seats">
       <a th:each="bill : ${takeaways}" class="seat" th:classappend="${bill.served} ? 'served' : (${minutes.get(bill.id) >= 20} ? 'late' : 'busy')" th:href="@{/cafe/bill/{id}(id=${bill.id})}">
-        <strong th:text="${bill.tableName}">Takeaway</strong><span th:text="|₹${bill.total}|">₹0</span>
+        <strong th:text="${bill.channel != null ? bill.channel : bill.tableName}">Takeaway</strong><span th:text="|₹${bill.total}|">₹0</span>
         <small th:text="${bill.served} ? 'Served' : |${minutes.get(bill.id)} min|">0 min</small>
       </a>
     </div>
   </th:block>
 
   <!-- in a rush, a partner's order can be saved with its amount alone -->
-  <div style="max-width: 420px;" th:unless="${partners.isEmpty()}">
+  <div style="max-width: 420px; margin-top: 24px;" th:unless="${partners.isEmpty()}">
     <th:block th:replace="~{fragments/payment :: online(@{/cafe/tables/online}, ${partners}, true)}"></th:block>
   </div>
 </main>

@@ -4,6 +4,7 @@ import com.example.billing.dto.CafeStockReport;
 import com.example.billing.model.SaleUnit;
 import com.example.billing.model.SnackItem;
 import com.example.billing.model.SnackSetting;
+import com.example.billing.model.PartnerRates;
 import com.example.billing.model.SnackStockEntry;
 import com.example.billing.repository.SnackBillRepository;
 import com.example.billing.repository.SnackItemRepository;
@@ -186,6 +187,42 @@ public class SnackItemService {
         setLowAt(item, lowAt);
         correct(item.getId(), actual, note);
         return item;
+    }
+
+    /** The save of the Inventory screen with the partner prices typed, by partner; blank is the shop's price. */
+    public SnackItem saveCounted(Long id, String barcode, String name, String price, String gstRate, boolean available,
+                                 String received, String wasted, String category, SaleUnit soldBy, String lowAt,
+                                 String actual, String note, Map<String, String> partnerPrices) {
+        SnackItem item = saveCounted(id, barcode, name, price, gstRate, available, received, wasted, category, soldBy,
+                lowAt, actual, note);
+        partnerPrices.forEach((partner, typed) -> {
+            try {
+                item.setPartnerRates(PartnerRates.with(item.getPartnerRates(), partner,
+                        new PartnerRates.Rate(PartnerRates.price(typed), "", "")));
+            } catch (IllegalArgumentException e) {
+                throw new InvalidSnackException(e.getMessage());
+            }
+        });
+        return item;
+    }
+
+    /** Gives every item without a price for this partner the shop's plus so many percent. Returns how many. */
+    public int fillRates(String partner, String percent) {
+        if (!setting().getPartners().contains(partner)) {
+            throw new InvalidSnackException("Choose the online partner.");
+        }
+        BigDecimal more = decimal(percent, "500", "Enter the percent to add, from 0 to 500.");
+        int filled = 0;
+        for (SnackItem item : items()) {
+            if (PartnerRates.of(item.getPartnerRates(), partner).price() == null) {
+                item.setPartnerRates(PartnerRates.with(item.getPartnerRates(), partner,
+                        new PartnerRates.Rate(PartnerRates.markUp(item.getPrice(), more,
+                                // priced for one gram or ml, a whole rupee would double it
+                                item.getUnit().isMeasured() && item.getUnit().getPer() == 1 ? 2 : 0), "", "")));
+                filled++;
+            }
+        }
+        return filled;
     }
 
     /**
