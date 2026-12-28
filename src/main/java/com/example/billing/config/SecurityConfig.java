@@ -27,11 +27,18 @@ public class SecurityConfig {
                             .hasAuthority(OWNER);
                     auth.requestMatchers(antMatcher("/cafe/customers/settings"), antMatcher("/snacks/customers/settings"))
                             .hasAuthority(OWNER);
-                    // holidays are the owner's to decide; a role with Attendance only sees them
-                    for (String section : new String[]{"", "/cafe", "/snacks"}) {
-                        auth.requestMatchers(antMatcher(HttpMethod.POST, section + "/attendance/holidays"),
-                                antMatcher(HttpMethod.POST, section + "/attendance/holidays/remove"))
-                                .hasAuthority(OWNER);
+                    // holidays and salary are the owner's; a role with Attendance only sees the holidays.
+                    // Only for sections the shop bought: the others stay closed to everyone, below
+                    for (Screen screen : new Screen[]{Screen.FACTORY_ATTENDANCE, Screen.CAFE_ATTENDANCE,
+                            Screen.SNACK_ATTENDANCE}) {
+                        if (features.has(screen)) {
+                            String page = screen.getPage();
+                            auth.requestMatchers(antMatcher(HttpMethod.POST, page + "/holidays"),
+                                    antMatcher(HttpMethod.POST, page + "/holidays/remove"),
+                                    antMatcher(page + "/pay-rules"), antMatcher(page + "/pay-rules/**"),
+                                    antMatcher(page + "/salary"),
+                                    antMatcher(page + "/salary/**")).hasAuthority(OWNER);
+                        }
                     }
                     // the owner opens everything, a role only the screens ticked for it
                     for (Screen screen : Screen.values()) {

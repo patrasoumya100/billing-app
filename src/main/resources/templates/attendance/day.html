@@ -13,6 +13,7 @@
     .day-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 40px; }
     .day-bar .marks-holiday { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 42px; }
     .day-bar .marks-holiday label { margin: 0; }
+    .marks input { width: auto; margin: 0; }
   </style>
 </head>
 <body>
@@ -42,22 +43,21 @@
     <p th:if="${locked and !future}">Only the owner can change a past day.</p>
     <form id="marks-form" th:action="@{${counter.path + '/attendance'}}" method="post">
       <input type="hidden" name="date" th:value="${date}">
-      <p th:if="${!future and employees.isEmpty()}">No employees for this day. Add them in the Employees tab.</p>
+      <p th:if="${!future and employees.isEmpty()}">No employees for this day. Add them under Setup.</p>
       <div class="card card-flush" th:unless="${employees.isEmpty()}">
         <table>
-          <thead><tr><th>Employee</th><th>Job</th><th>Attendance</th><th>Marked by</th></tr></thead>
+          <thead><tr><th>Employee</th><th>Job</th><th>Attendance</th></tr></thead>
           <tbody>
           <tr th:each="employee : ${employees}" th:with="mark=${marks.get(employee.id)}">
             <td th:text="${employee.name}">Name</td>
             <td th:text="${employee.job}">Job</td>
-            <td class="marks">
+            <td><div class="marks">
               <label th:each="status : ${statuses}">
                 <input type="radio" th:name="|status_${employee.id}|" th:value="${status.name()}"
                        th:checked="${mark != null and mark.status == status}" th:disabled="${locked}">
                 <span th:text="${status.label}">Present</span>
               </label>
-            </td>
-            <td th:text="${mark?.markedBy}"></td>
+            </div></td>
           </tr>
           </tbody>
         </table>

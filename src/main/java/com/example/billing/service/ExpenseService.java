@@ -2,8 +2,12 @@ package com.example.billing.service;
 
 import com.example.billing.model.Counter;
 import com.example.billing.model.Expense;
+import com.example.billing.repository.AdvanceRepository;
+import com.example.billing.repository.BenefitDepositRepository;
 import com.example.billing.repository.DayCloseRepository;
 import com.example.billing.repository.ExpenseRepository;
+import com.example.billing.repository.SalaryPaymentRepository;
+import com.example.billing.repository.StaffMoneyRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,7 +29,18 @@ public class ExpenseService {
     private final ExpenseRepository repository;
     private final DayCloseRepository closeRepository;
 
-    public ExpenseService(ExpenseRepository repository, DayCloseRepository closeRepository) {
+    private final StaffMoneyRepository staffMoney;
+    private final SalaryPaymentRepository salaries;
+    private final AdvanceRepository advances;
+    private final BenefitDepositRepository deposits;
+
+    public ExpenseService(ExpenseRepository repository, DayCloseRepository closeRepository,
+                          StaffMoneyRepository staffMoney, SalaryPaymentRepository salaries,
+                          AdvanceRepository advances, BenefitDepositRepository deposits) {
+        this.deposits = deposits;
+        this.advances = advances;
+        this.staffMoney = staffMoney;
+        this.salaries = salaries;
         this.repository = repository;
         this.closeRepository = closeRepository;
     }
@@ -63,7 +78,7 @@ public class ExpenseService {
         return all;
     }
 
-    public void add(Counter counter, LocalDate day, String type, String amount, String payment, String note) {
+    public Expense add(Counter counter, LocalDate day, String type, String amount, String payment, String note) {
         if (day == null || day.isAfter(LocalDate.now())) {
             throw new InvalidCashException("Choose today or an earlier date.");
         }
@@ -82,7 +97,7 @@ public class ExpenseService {
             throw new InvalidCashException("Keep the note within 200 characters.");
         }
         checkOpen(counter, day);
-        repository.save(new Expense(counter, day, kind, value, payment, note.trim()));
+        return repository.save(new Expense(counter, day, kind, value, payment, note.trim()));
     }
 
     /** The expense, if it is this counter's and may still be cancelled. */
@@ -90,6 +105,11 @@ public class ExpenseService {
         Expense expense = repository.findById(id)
                 .filter(e -> e.getCounter().equals(counter.name()) && !e.isCancelled())
                 .orElseThrow(() -> new InvalidCashException("That expense is not there to cancel."));
+        // Salary and this list must agree, so its entries are taken back from there
+        if (staffMoney.existsByExpenseId(id) || salaries.existsByExpenseId(id)
+                || advances.existsByExpenseId(id) || deposits.existsByExpenseId(id)) {
+            throw new InvalidCashException("That entry comes from Salary. Remove or undo it there.");
+        }
         checkOpen(counter, expense.getSpentOn());
         return expense;
     }

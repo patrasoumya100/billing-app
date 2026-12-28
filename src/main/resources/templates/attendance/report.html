@@ -22,12 +22,11 @@
   </nav>
   <div class="card">
     <form class="filters" th:action="@{${counter.path + '/attendance/report'}}" method="get">
-      <div th:unless="${yearly}"><label for="month">Month</label><input type="month" id="month" name="month" th:value="${month}" required></div>
+      <div th:unless="${yearly}"><label for="month">Month</label><input type="month" id="month" name="month" th:value="${month}" onchange="if (this.value >= '2000') this.form.submit()" required></div>
       <div th:if="${yearly}"><input type="hidden" name="view" value="year"><label for="year">Financial year</label>
-        <select id="year" name="year">
+        <select id="year" name="year" onchange="this.form.submit()">
           <option th:each="y : ${years}" th:value="${y}" th:text="|April ${y} - March ${y + 1}|" th:selected="${y == year}">Year</option>
         </select></div>
-      <button type="submit" class="btn">Show</button>
       <a class="btn btn-secondary" th:unless="${rows.isEmpty()}" th:href="${yearly}
           ? @{${counter.path + '/attendance/report/download'}(view='year', year=${year})}
           : @{${counter.path + '/attendance/report/download'}(month=${month})}">Download</a>

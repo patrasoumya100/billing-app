@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="'Salary | ' + ${@brand.name}">Salary | Shop Billing</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>
+    summary { cursor: pointer; font-weight: 700; }
+    details[open] summary { margin-bottom: 14px; }
+    .with label { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; margin: 0; }
+    .with input { width: auto; }
+  </style>
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Attendance</h1>
+  <nav th:replace="~{fragments/attendance-tabs :: tabs('salary')}"></nav>
+  <p th:if="${message}" th:text="${message}" class="success"></p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+  <p><a th:href="@{${counter.path + '/attendance/salary'}(month=${month})}">&larr; All employees</a></p>
+  <h2 th:text="|${line.employee.name}, ${monthName}|">Name</h2>
+  <p><strong th:text="|Advance left: ₹${line.advanceBalance}|">Advance left</strong></p>
+  <p th:if="${line.payment == null and line.rule == null}" class="error">Pay is not set.
+    <a th:href="@{${counter.path + '/attendance/employees/' + line.employee.id}}">Set it now</a></p>
+  <p th:if="${line.payment == null and line.unmarked > 0}" class="error"
+     th:text="|${line.unmarked} days of this month are not marked, so they are not paid.|">Not marked</p>
+
+  <h2>Salary</h2>
+  <div class="card card-flush">
+    <table>
+      <tbody>
+      <tr><td>Days</td><td><span th:each="day, at : ${line.days}" th:text="|${day.key} ${day.value}${at.last ? '' : ', '}|"></span></td></tr>
+      <tr th:if="${line.rule != null}"><td>Pay</td><td th:text="|₹${line.rule.amount} a ${line.rule.daily ? 'day' : 'month'}|"></td></tr>
+      <tr><td>Paid days</td><td th:text="${line.paidDays}">0</td></tr>
+      <tr><td>Earned</td><td th:text="|₹${line.earned}|">0</td></tr>
+      <tr><td>Money taken</td><td th:text="|- ₹${line.taken}|">0</td></tr>
+      <tr th:if="${line.advanceCut.signum() > 0}"><td>Instalment</td><td th:text="|- ₹${line.advanceCut}|">0</td></tr>
+      <tr th:if="${line.shares.pfCut.signum() > 0}"><td>PF</td><td th:text="|- ₹${line.shares.pfCut}|">0</td></tr>
+      <tr th:if="${line.shares.esiCut.signum() > 0}"><td>ESI</td><td th:text="|- ₹${line.shares.esiCut}|">0</td></tr>
+      <tr th:if="${line.shares.insuranceCut.signum() > 0}"><td>Insurance</td><td th:text="|- ₹${line.shares.insuranceCut}|">0</td></tr>
+      <tr><td>Balance due from before</td><td th:text="|₹${line.previousDue}|">0</td></tr>
+      <tr th:if="${line.payment != null}"><td>Extra payment</td><td th:text="|₹${line.payment.extra} ${line.payment.extraReason}|">0</td></tr>
+      <tr><td><strong>To pay</strong></td><td><strong th:text="|₹${line.toPay}|">0</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Pay</h2>
+  <div class="card" th:if="${line.payment == null and line.rule != null}">
+    <form class="filters" th:action="@{${counter.path + '/attendance/salary/' + line.employee.id + '/pay'}}" method="post">
+      <input type="hidden" name="month" th:value="${month}">
+      <div th:if="${line.advanceBalance.signum() > 0}"><label for="cut">Instalment (₹)</label><input type="number" id="cut" name="cut" min="0" step="0.01" th:max="${line.advanceBalance}" th:value="${line.advanceCut}"></div>
+      <div><label for="extra">Extra payment (₹)</label><input type="number" id="extra" name="extra" min="0" step="0.01"></div>
+      <div><label for="reason">Reason</label><input type="text" id="reason" name="reason" maxlength="100" placeholder="Festival bonus"></div>
+      <div><label for="paying">Paying now (₹)</label><input type="number" id="paying" name="paying" th:attr="data-due=${line.toPay}" min="0" step="0.01" th:value="${line.toPay.signum() > 0 ? line.toPay : 0}" required></div>
+      <div><label for="by">Paid by</label><select id="by" name="by"><option>Cash</option><option>UPI</option></select></div>
+      <div class="with" th:if="${line.shares.cut().signum() > 0 or line.shares.pfEmployer.signum() > 0 or line.shares.esiEmployer.signum() > 0 or line.shares.insuranceEmployer.signum() > 0}">
+        <label><input type="checkbox" id="benefits" name="benefitsIncluded" th:attr="data-cut=${line.shares.cut()}" checked> PF, ESI, insurance this month</label></div>
+      <button type="submit" class="btn">Pay</button>
+    </form>
+    <p>What is not paid, or is paid over, is carried to the next month.</p>
+  </div>
+  <div class="card" th:if="${line.payment != null}">
+    <p th:text="|Paid ₹${line.payment.paid} ${line.payment.payment} on ${#temporals.format(line.payment.paidOn, 'dd-MM-yyyy')}. Balance due ₹${line.payment.balance}.|">Paid</p>
+    <form th:action="@{${counter.path + '/attendance/salary/' + line.employee.id + '/undo'}}" method="post" style="margin: 0;">
+      <input type="hidden" name="month" th:value="${month}">
+      <button type="submit" class="btn btn-secondary">Undo payment</button>
+    </form>
+  </div>
+
+  <h2>Add money</h2>
+  <details class="card" th:if="${line.payment == null}">
+    <summary>+ Money taken</summary>
+    <form class="filters" th:action="@{${counter.path + '/attendance/salary/' + line.employee.id + '/money'}}" method="post" onsubmit="this.querySelector('button').disabled = true">
+      <input type="hidden" name="month" th:value="${month}">
+      <div><label for="date">Date</label><input type="date" id="date" name="date" th:value="${today}" th:max="${today}" required></div>
+      <div><label for="amount">Amount (₹)</label><input type="number" id="amount" name="amount" min="0.01" step="0.01" required></div>
+      <div><label for="given">Given as</label><select id="given" name="given"><option>Cash</option><option>UPI</option><option>No money</option></select></div>
+      <div><label for="note">Note</label><input type="text" id="note" name="note" maxlength="100"></div>
+      <button type="submit" class="btn">Add</button>
+    </form>
+  </details>
+  <details class="card">
+    <summary>+ Advance</summary>
+    <form class="filters" th:action="@{${counter.path + '/attendance/salary/' + line.employee.id + '/advance'}}" method="post" onsubmit="this.querySelector('button').disabled = true">
+      <input type="hidden" name="month" th:value="${month}">
+      <div><label for="advanceDate">Date</label><input type="date" id="advanceDate" name="date" th:value="${today}" th:max="${today}" required></div>
+      <div><label for="advanceAmount">Amount (₹)</label><input type="number" id="advanceAmount" name="amount" min="0.01" step="0.01" required></div>
+      <div><label for="instalment">Instalment (₹)</label><input type="number" id="instalment" name="instalment" min="0" step="0.01" placeholder="Optional"></div>
+      <div><label for="advanceGiven">Given as</label><select id="advanceGiven" name="given"><option>Cash</option><option>UPI</option></select></div>
+      <div><label for="advanceNote">Note</label><input type="text" id="advanceNote" name="note" maxlength="100"></div>
+      <button type="submit" class="btn">Give advance</button>
+    </form>
+  </details>
+
+  <h2>History</h2>
+  <p th:if="${line.money.isEmpty() and line.advances.isEmpty() and history.isEmpty()}">Nothing yet.</p>
+  <div class="card card-flush" th:unless="${line.money.isEmpty()}">
+    <table>
+      <thead><tr><th>Date</th><th>Money taken (₹)</th><th>Given as</th><th>Note</th><th></th></tr></thead>
+      <tbody>
+      <tr th:each="entry : ${line.money}">
+        <td th:text="${#temporals.format(entry.day, 'dd-MM-yyyy')}">Date</td>
+        <td th:text="${entry.amount}">0</td>
+        <td th:text="${entry.given}">Cash</td>
+        <td th:text="${entry.note}">Note</td>
+        <td>
+          <form th:if="${line.payment == null}" th:action="@{${counter.path + '/attendance/salary/' + line.employee.id + '/money/remove'}}" method="post" style="margin: 0;">
+            <input type="hidden" name="month" th:value="${month}"><input type="hidden" name="entry" th:value="${entry.id}">
+            <button type="submit" class="btn btn-secondary">Remove</button>
+          </form>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="card card-flush" th:unless="${line.advances.isEmpty()}">
+    <table>
+      <thead><tr><th>Date</th><th>Advance (₹)</th><th>Instalment (₹)</th><th>Given as</th><th>Note</th><th></th></tr></thead>
+      <tbody>
+      <tr th:each="advance : ${line.advances}">
+        <td th:text="${#temporals.format(advance.day, 'dd-MM-yyyy')}">Date</td>
+        <td th:text="${advance.amount}">0</td>
+        <td th:text="${advance.instalment}"></td>
+        <td th:text="${advance.given}">Cash</td>
+        <td th:text="${advance.note}">Note</td>
+        <td>
+          <form th:action="@{${counter.path + '/attendance/salary/' + line.employee.id + '/advance/remove'}}" method="post" style="margin: 0;">
+            <input type="hidden" name="month" th:value="${month}"><input type="hidden" name="entry" th:value="${advance.id}">
+            <button type="submit" class="btn btn-secondary">Remove</button>
+          </form>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="card card-flush" th:unless="${history.isEmpty()}">
+    <table>
+      <thead><tr><th>Month paid for</th><th>Paid on</th><th>Paid (₹)</th><th>Instalment (₹)</th><th>Balance due (₹)</th></tr></thead>
+      <tbody>
+      <tr th:each="paid : ${history}">
+        <td><a th:href="@{${counter.path + '/attendance/salary/' + line.employee.id}(month=${paid.month})}" th:text="${paid.month}">Month</a></td>
+        <td th:text="${#temporals.format(paid.paidOn, 'dd-MM-yyyy')}">Date</td>
+        <td th:text="${paid.paid}">0</td>
+        <td th:text="${paid.advanceCut}">0</td>
+        <td th:text="${paid.balance}">0</td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<script>
+  // the amount to pay follows the instalment and the extra payment, until it is typed over
+  const extra = document.getElementById('extra');
+  const cut = document.getElementById('cut');
+  const paying = document.getElementById('paying');
+  const benefits = document.getElementById('benefits');
+  if (extra && paying) {
+    const kept = () => benefits?.checked ? Number(benefits.dataset.cut) : 0;
+    const due = Number(paying.dataset.due) + Number(cut?.value || 0) + kept(); // before anything is kept back
+    [extra, cut, benefits].forEach(field => field?.addEventListener('input', () =>
+        paying.value = Math.max(0, due - Number(cut?.value || 0) - kept() + Number(extra.value))));
+  }
+</script>
+</body>
+</html>

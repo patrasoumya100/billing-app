@@ -2,7 +2,10 @@ package com.example.billing.controller;
 
 import com.example.billing.model.AttendanceStatus;
 import com.example.billing.model.Counter;
+import com.example.billing.model.Benefit;
 import com.example.billing.service.AttendanceService;
+import com.example.billing.service.BenefitService;
+import com.example.billing.service.SalaryService;
 import com.example.billing.service.InvalidAttendanceException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -32,7 +35,14 @@ public class AttendanceController {
 
     private final AttendanceService service;
 
-    public AttendanceController(AttendanceService service) {
+    private final SalaryService salaryService;
+
+    private final BenefitService benefitService;
+
+    public AttendanceController(AttendanceService service, SalaryService salaryService,
+                                BenefitService benefitService) {
+        this.benefitService = benefitService;
+        this.salaryService = salaryService;
         this.service = service;
     }
 
@@ -70,7 +80,7 @@ public class AttendanceController {
                 chosen.put(Long.valueOf(field.substring(7)), AttendanceStatus.valueOf(value));
             }
         });
-        boolean owner = user.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_OWNER"));
+        boolean owner = isOwner(user);
         try {
             if (owner) {
                 service.saveDay(counter, date,
@@ -169,9 +179,34 @@ public class AttendanceController {
     }
 
     @GetMapping({"/attendance/employees", "/cafe/attendance/employees", "/snacks/attendance/employees"})
-    public String employees(@ModelAttribute("counter") Counter counter, Model model) {
+    public String employees(@ModelAttribute("counter") Counter counter, Authentication user, Model model) {
         model.addAttribute("employees", service.employees(counter));
+        if (isOwner(user)) {
+            model.addAttribute("rules", salaryService.rules());
+        }
         return "attendance/employees";
+    }
+
+    /** One person: their details, and for the owner their pay. */
+    @GetMapping({"/attendance/employees/{id}", "/cafe/attendance/employees/{id}", "/snacks/attendance/employees/{id}"})
+    public String employee(@ModelAttribute("counter") Counter counter, @PathVariable Long id, Authentication user,
+                           Model model) {
+        var found = service.employees(counter).stream().filter(e -> e.getId().equals(id)).findFirst();
+        if (found.isEmpty()) {
+            return "redirect:" + counter.getPath() + "/attendance/employees";
+        }
+        model.addAttribute("employee", found.get());
+        if (isOwner(user)) {
+            var pay = salaryService.rules().get(id);
+            var benefit = benefitService.rule(id);
+            model.addAttribute("rule", pay);
+            model.addAttribute("benefits", Benefit.values());
+            model.addAttribute("benefit", benefit);
+            if (benefit.isGratuity()) {
+                model.addAttribute("gratuity", BenefitService.gratuity(found.get(), pay, LocalDate.now()));
+            }
+        }
+        return "attendance/employee";
     }
 
     @PostMapping({"/attendance/employees", "/cafe/attendance/employees", "/snacks/attendance/employees"})
@@ -187,6 +222,10 @@ public class AttendanceController {
         } catch (InvalidAttendanceException e) {
             redirect.addFlashAttribute("error", e.getMessage());
         }
-        return "redirect:" + counter.getPath() + "/attendance/employees";
+        return "redirect:" + counter.getPath() + "/attendance/employees" + (id != null ? "/" + id : "");
+    }
+
+    private static boolean isOwner(Authentication user) {
+        return user.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_OWNER"));
     }
 }

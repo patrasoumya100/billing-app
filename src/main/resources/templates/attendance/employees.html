@@ -10,7 +10,8 @@
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <main class="page">
   <h1>Attendance</h1>
-  <nav th:replace="~{fragments/attendance-tabs :: tabs('employees')}"></nav>
+  <nav th:replace="~{fragments/attendance-tabs :: tabs('setup')}"></nav>
+  <nav th:replace="~{fragments/attendance-tabs :: setup('employees')}"></nav>
   <p th:if="${message}" th:text="${message}" class="success"></p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
   <div class="card">
@@ -24,28 +25,22 @@
     </form>
   </div>
   <p th:if="${employees.isEmpty()}">No employees yet.</p>
-  <th:block th:unless="${employees.isEmpty()}">
-    <p>For someone who has left, enter their last day under Left on. Their attendance stays in the reports.</p>
-    <!-- each row's fields belong to a form of its own, outside the table -->
-    <form th:each="employee : ${employees}" th:id="|employee-${employee.id}|" th:action="@{${counter.path + '/attendance/employees'}}" method="post">
-      <input type="hidden" name="id" th:value="${employee.id}">
-    </form>
-    <div class="card card-flush">
-      <table>
-        <thead><tr><th>Name</th><th>Phone</th><th>Job</th><th>Joined on</th><th>Left on</th><th></th></tr></thead>
-        <tbody>
-        <tr th:each="employee : ${employees}" th:with="row=|employee-${employee.id}|">
-          <td><input type="text" name="name" th:attr="form=${row}" th:value="${employee.name}" maxlength="60" required aria-label="Name"></td>
-          <td><input type="tel" name="phone" th:attr="form=${row}" th:value="${employee.phone}" maxlength="15" aria-label="Phone"></td>
-          <td><input type="text" name="job" th:attr="form=${row}" th:value="${employee.job}" maxlength="60" aria-label="Job"></td>
-          <td><input type="date" name="joinedOn" th:attr="form=${row}" th:value="${employee.joinedOn}" aria-label="Joined on"></td>
-          <td><input type="date" name="leftOn" th:attr="form=${row}" th:value="${employee.leftOn}" aria-label="Left on"></td>
-          <td><button type="submit" class="btn btn-secondary" th:attr="form=${row}">Save</button></td>
-        </tr>
-        </tbody>
-      </table>
-    </div>
-  </th:block>
+  <div class="card card-flush" th:unless="${employees.isEmpty()}">
+    <table>
+      <thead><tr><th>Name</th><th>Phone</th><th>Job</th><th>Joined on</th><th>Left on</th><th th:if="${isOwner}">Pay</th><th></th></tr></thead>
+      <tbody>
+      <tr th:each="employee : ${employees}" th:with="rule=${isOwner ? rules.get(employee.id) : null}">
+        <td th:text="${employee.name}">Name</td>
+        <td th:text="${employee.phone}">Phone</td>
+        <td th:text="${employee.job}">Job</td>
+        <td th:text="${employee.joinedOn != null ? #temporals.format(employee.joinedOn, 'dd-MM-yyyy') : ''}"></td>
+        <td th:text="${employee.leftOn != null ? #temporals.format(employee.leftOn, 'dd-MM-yyyy') : ''}"></td>
+        <td th:if="${isOwner}" th:text="${rule != null ? '₹' + rule.amount + (rule.daily ? ' a day' : ' a month') : 'Not set'}">Pay</td>
+        <td><a class="btn btn-secondary" th:href="@{${counter.path + '/attendance/employees/' + employee.id}}">Edit</a></td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
