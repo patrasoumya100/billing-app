@@ -42,6 +42,8 @@ class SalaryTest {
     @Autowired
     private ExpenseService expenses;
     @Autowired
+    private StaffCostService staffCosts;
+    @Autowired
     private BenefitService benefits;
 
     private final LocalDate today = LocalDate.now();
@@ -184,6 +186,29 @@ class SalaryTest {
     }
 
     @Test
+    void staffCostAgreesWithWhatWasPaidEachMonth() {
+        Long id = add("Ravi");
+        markDecember(id);
+        salary.saveRule(Counter.CAFE, id, false, "12000", true, true, false, true, true);
+        salary.take(Counter.CAFE, id, month.atDay(5), "200", "Cash", "");
+        salary.take(Counter.CAFE, id, month.atDay(6), "90", "No money", "cups"); // not spent
+        salary.lend(Counter.CAFE, id, month.atDay(7), "5000", "", "Cash", "");
+        expenses.add(Counter.CAFE, month.atDay(8), "Wages", "300", "Cash", "a helper for the day");
+        expenses.add(Counter.CAFE, month.atDay(8), "Insurance", "999", "Cash", "the shop's own");
+        salary.pay(Counter.CAFE, id, month, "", "500", "Festival", "4000", "Cash", true);
+
+        var december = staffCosts.year(Counter.CAFE, 2025).get(8);
+        same("5200", december.advance().add(december.taken()));
+        same("300", december.other());
+        same("5500", december.total()); // the salary was paid today, so it is this month's
+        var thisMonth = staffCosts.month(Counter.CAFE, YearMonth.from(today));
+        assertEquals("Ravi", thisMonth.get(0).label());
+        same("4000", thisMonth.get(0).salary());
+        same("500", thisMonth.get(0).extra());
+        assertTrue(staffCosts.year(Counter.SNACKS, 2025).stream().allMatch(row -> row.total().signum() == 0));
+    }
+
+    @Test
     void salaryIsTheOwnersAlone() throws Exception {
         Long id = add("Ravi");
         var staff = user("cook").authorities(new SimpleGrantedAuthority("SCREEN_CAFE_ATTENDANCE"));
@@ -196,6 +221,11 @@ class SalaryTest {
         mvc.perform(post("/cafe/attendance/pay-rules").param("amount_" + id, "9000").param("type_" + id, "monthly")
                 .param("leave_" + id, "on").with(owner)).andExpect(redirectedUrl("/cafe/attendance/pay-rules"));
         assertTrue(salary.rules().get(id).isPayLeave());
+        String costs = "/cafe/attendance/report/staff-cost";
+        mvc.perform(get(costs).with(staff)).andExpect(status().isForbidden());
+        mvc.perform(get(costs).param("month", YearMonth.from(today).toString()).with(owner))
+                .andExpect(content().string(containsString("by employee")));
+        mvc.perform(get(costs + "/download").param("year", "2026").with(owner)).andExpect(status().isOk());
         // one person's details and pay are on one page; the pay is shown to the owner only
         mvc.perform(get("/cafe/attendance/employees/" + id).with(staff))
                 .andExpect(content().string(not(containsString("Save pay"))));

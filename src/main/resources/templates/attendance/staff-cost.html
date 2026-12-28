@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="'Staff cost | ' + ${@brand.name}">Staff cost | Shop Billing</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>
+    .cost th, .cost td { padding-left: 8px; padding-right: 8px; text-align: right; }
+    .cost th { white-space: normal; letter-spacing: 0; vertical-align: bottom; }
+    .cost th:first-child, .cost td:first-child { text-align: left; white-space: nowrap; }
+  </style>
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Attendance</h1>
+  <nav th:replace="~{fragments/attendance-tabs :: tabs('report')}"></nav>
+  <nav class="chips">
+    <a th:href="@{${counter.path + '/attendance/report'}}">Month</a>
+    <a th:href="@{${counter.path + '/attendance/report'}(view='year')}">Financial year</a>
+    <a class="active" th:href="@{${counter.path + '/attendance/report/staff-cost'}}">Staff cost</a>
+  </nav>
+  <div class="card">
+    <form class="filters" th:action="@{${counter.path + '/attendance/report/staff-cost'}}" method="get">
+      <div><label for="year">Financial year</label>
+        <select id="year" name="year" onchange="this.form.submit()">
+          <option th:each="y : ${years}" th:value="${y}" th:text="|April ${y} - March ${y + 1}|" th:selected="${y == year}">Year</option>
+        </select></div>
+      <a class="btn btn-secondary" th:href="@{${counter.path + '/attendance/report/staff-cost/download'}(year=${year})}">Download</a>
+    </form>
+  </div>
+  <p><strong th:text="|Spent on employees this year: ₹${total.total()}|">Total</strong></p>
+  <p>Money counts on the date it was paid, as in Profit &amp; Loss. Press a month to see it by employee.</p>
+  <div class="card card-flush">
+    <table class="cost">
+      <thead><tr><th>Month</th><th>Salary paid</th><th>Extra payment (in salary)</th><th>Advance given</th><th>Money taken</th><th>PF paid in</th><th>ESI paid in</th><th>Insurance paid in</th><th>Wages typed in Expenses</th><th>Total spent</th></tr></thead>
+      <tbody>
+      <tr th:each="row : ${months}">
+        <td><a th:href="@{${counter.path + '/attendance/report/staff-cost'}(month=${row.key})}" th:text="${row.label}">Month</a></td>
+        <td th:text="${row.salary}">0</td><td th:text="${row.extra}">0</td><td th:text="${row.advance}">0</td><td th:text="${row.taken}">0</td><td th:text="${row.pf}">0</td><td th:text="${row.esi}">0</td><td th:text="${row.insurance}">0</td><td th:text="${row.other}">0</td><td><strong th:text="${row.total()}">0</strong></td>
+      </tr>
+      <tr><td><strong>Total</strong></td><td th:text="${total.salary}">0</td><td th:text="${total.extra}">0</td><td th:text="${total.advance}">0</td><td th:text="${total.taken}">0</td><td th:text="${total.pf}">0</td><td th:text="${total.esi}">0</td><td th:text="${total.insurance}">0</td><td th:text="${total.other}">0</td><td><strong th:text="${total.total()}">0</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <th:block th:if="${people != null}">
+    <h2 th:text="|${monthName} by employee|">By employee</h2>
+    <p th:if="${people.isEmpty()}">Nothing was spent on employees this month.</p>
+    <div class="card card-flush" th:unless="${people.isEmpty()}">
+      <table class="cost">
+        <thead><tr><th>Employee</th><th>Salary paid</th><th>Extra payment (in salary)</th><th>Advance given</th><th>Money taken</th><th>PF paid in</th><th>ESI paid in</th><th>Insurance paid in</th><th>Wages typed in Expenses</th><th>Total spent</th></tr></thead>
+        <tbody>
+        <tr th:each="row : ${people}">
+          <td th:text="${row.label}">Name</td>
+          <td th:text="${row.salary}">0</td><td th:text="${row.extra}">0</td><td th:text="${row.advance}">0</td><td th:text="${row.taken}">0</td><td th:text="${row.pf}">0</td><td th:text="${row.esi}">0</td><td th:text="${row.insurance}">0</td><td th:text="${row.other}">0</td><td><strong th:text="${row.total()}">0</strong></td>
+        </tr>
+        <tr><td><strong>Total</strong></td><td th:text="${peopleTotal.salary}">0</td><td th:text="${peopleTotal.extra}">0</td><td th:text="${peopleTotal.advance}">0</td><td th:text="${peopleTotal.taken}">0</td><td th:text="${peopleTotal.pf}">0</td><td th:text="${peopleTotal.esi}">0</td><td th:text="${peopleTotal.insurance}">0</td><td th:text="${peopleTotal.other}">0</td><td><strong th:text="${peopleTotal.total()}">0</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </th:block>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

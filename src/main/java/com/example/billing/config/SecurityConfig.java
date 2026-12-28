@@ -37,7 +37,9 @@ public class SecurityConfig {
                                     antMatcher(HttpMethod.POST, page + "/holidays/remove"),
                                     antMatcher(page + "/pay-rules"), antMatcher(page + "/pay-rules/**"),
                                     antMatcher(page + "/salary"),
-                                    antMatcher(page + "/salary/**")).hasAuthority(OWNER);
+                                    antMatcher(page + "/salary/**"),
+                                    antMatcher(page + "/report/staff-cost"),
+                                    antMatcher(page + "/report/staff-cost/**")).hasAuthority(OWNER);
                         }
                     }
                     // the owner opens everything, a role only the screens ticked for it

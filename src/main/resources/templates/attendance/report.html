@@ -19,6 +19,7 @@
   <nav class="chips">
     <a th:href="@{${counter.path + '/attendance/report'}}" th:classappend="${!yearly} ? 'active'">Month</a>
     <a th:href="@{${counter.path + '/attendance/report'}(view='year')}" th:classappend="${yearly} ? 'active'">Financial year</a>
+    <a th:if="${isOwner}" th:href="@{${counter.path + '/attendance/report/staff-cost'}}">Staff cost</a>
   </nav>
   <div class="card">
     <form class="filters" th:action="@{${counter.path + '/attendance/report'}}" method="get">

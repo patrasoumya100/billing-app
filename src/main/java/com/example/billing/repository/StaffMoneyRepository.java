@@ -9,5 +9,7 @@ public interface StaffMoneyRepository extends JpaRepository<StaffMoney, Long> {
 
     List<StaffMoney> findByEmployeeIdOrderByDayAscIdAsc(Long employeeId);
 
+    List<StaffMoney> findByEmployeeCounter(String counter);
+
     boolean existsByExpenseId(Long expenseId);
 }

@@ -6,6 +6,8 @@ import com.example.billing.model.Benefit;
 import com.example.billing.service.AttendanceService;
 import com.example.billing.service.BenefitService;
 import com.example.billing.service.SalaryService;
+import com.example.billing.service.StaffCostService;
+import com.example.billing.dto.StaffCost;
 import com.example.billing.service.InvalidAttendanceException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -38,9 +40,11 @@ public class AttendanceController {
     private final SalaryService salaryService;
 
     private final BenefitService benefitService;
+    private final StaffCostService staffCosts;
 
     public AttendanceController(AttendanceService service, SalaryService salaryService,
-                                BenefitService benefitService) {
+                                BenefitService benefitService, StaffCostService staffCosts) {
+        this.staffCosts = staffCosts;
         this.benefitService = benefitService;
         this.salaryService = salaryService;
         this.service = service;
@@ -176,6 +180,40 @@ public class AttendanceController {
     private static List<String> columns(boolean yearly, YearMonth month, int startYear) {
         return yearly ? AttendanceService.months(startYear).stream().map(MONTH::format).toList()
                 : IntStream.rangeClosed(1, month.lengthOfMonth()).mapToObj(String::valueOf).toList();
+    }
+
+    /** What was spent on employees, month by month, and one month by employee. The owner's alone. */
+    @GetMapping({"/attendance/report/staff-cost", "/cafe/attendance/report/staff-cost",
+            "/snacks/attendance/report/staff-cost"})
+    public String staffCost(@ModelAttribute("counter") Counter counter,
+                            @RequestParam(required = false) Integer year,
+                            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM") YearMonth month,
+                            Model model) {
+        int thisYear = financialYear(YearMonth.now());
+        int startYear = month != null ? financialYear(month) : year != null ? year : thisYear;
+        var months = staffCosts.year(counter, startYear);
+        model.addAttribute("year", startYear);
+        model.addAttribute("years", IntStream.iterate(thisYear, y -> y - 1).limit(10).boxed().toList());
+        model.addAttribute("months", months);
+        model.addAttribute("total", StaffCost.total(months));
+        if (month != null) {
+            var people = staffCosts.month(counter, month);
+            model.addAttribute("monthName", MONTH.format(month));
+            model.addAttribute("people", people);
+            model.addAttribute("peopleTotal", StaffCost.total(people));
+        }
+        return "attendance/staff-cost";
+    }
+
+    @GetMapping({"/attendance/report/staff-cost/download", "/cafe/attendance/report/staff-cost/download",
+            "/snacks/attendance/report/staff-cost/download"})
+    public ResponseEntity<byte[]> downloadStaffCost(@ModelAttribute("counter") Counter counter,
+                                                    @RequestParam int year) {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=staff-cost-" + year + "-" + (year + 1) + ".xlsx")
+                .header(HttpHeaders.CONTENT_TYPE, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                .body(staffCosts.download(counter, year));
     }
 
     @GetMapping({"/attendance/employees", "/cafe/attendance/employees", "/snacks/attendance/employees"})

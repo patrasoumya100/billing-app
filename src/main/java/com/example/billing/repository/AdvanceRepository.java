@@ -9,5 +9,7 @@ public interface AdvanceRepository extends JpaRepository<Advance, Long> {
 
     List<Advance> findByEmployeeIdOrderByDayAscIdAsc(Long employeeId);
 
+    List<Advance> findByEmployeeCounter(String counter);
+
     boolean existsByExpenseId(Long expenseId);
 }
