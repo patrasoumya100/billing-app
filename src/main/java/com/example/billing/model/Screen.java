@@ -16,6 +16,7 @@ public enum Screen {
     ITEM_SALES("Item Sales", "/particular-sales", "/particular-sales", "/download-particular-sales"),
     TRENDS("Trending", "/trends", "/trends", "/download-trends"),
     FACTORY_EXPENSES("Expenses", "/expenses", "/expenses", "/expenses/**"),
+    FACTORY_ATTENDANCE("Attendance", "/attendance", "/attendance", "/attendance/**"),
     FACTORY_SETUP("Setup", "/setup", "/setup", "/setup/**"),
     CUSTOMERS("Customers", "/customers", "/customers", "/customers/**"),
     OPENING_BALANCE("Balance Due", "/opening-balance", "/opening-balance", "/opening-balance/**"),
@@ -30,6 +31,7 @@ public enum Screen {
     CAFE_EXPENSES("Expenses", "/cafe/expenses", "/cafe/expenses", "/cafe/expenses/**"),
     CAFE_DAY_CLOSE("Day Closing", "/cafe/day-close", "/cafe/day-close", "/cafe/day-close/**"),
     CAFE_CUSTOMERS("Customers", "/cafe/customers", "/cafe/customers", "/cafe/customers/**"),
+    CAFE_ATTENDANCE("Attendance", "/cafe/attendance", "/cafe/attendance", "/cafe/attendance/**"),
     CAFE_SETUP("Setup", "/cafe/setup", "/cafe/setup", "/cafe/setup/**"),
     SNACK_BILLING("Billing", "/snacks/billing", "/snacks/billing", "/snacks/billing/**"),
     SNACK_ITEMS("Inventory", "/snacks/items", "/snacks/items", "/snacks/items/**"),
@@ -37,6 +39,7 @@ public enum Screen {
     SNACK_EXPENSES("Expenses", "/snacks/expenses", "/snacks/expenses", "/snacks/expenses/**"),
     SNACK_DAY_CLOSE("Day Closing", "/snacks/day-close", "/snacks/day-close", "/snacks/day-close/**"),
     SNACK_CUSTOMERS("Customers", "/snacks/customers", "/snacks/customers", "/snacks/customers/**"),
+    SNACK_ATTENDANCE("Attendance", "/snacks/attendance", "/snacks/attendance", "/snacks/attendance/**"),
     SNACK_SETUP("Setup", "/snacks/setup", "/snacks/setup", "/snacks/setup/**");
 
     private final String label;
@@ -89,12 +92,13 @@ public enum Screen {
             case FACTORY_EXPENSES, CAFE_EXPENSES, SNACK_EXPENSES -> "wallet";
             case CAFE_DAY_CLOSE, SNACK_DAY_CLOSE -> "lock";
             case CAFE_CUSTOMERS, SNACK_CUSTOMERS -> "users";
+            case FACTORY_ATTENDANCE, CAFE_ATTENDANCE, SNACK_ATTENDANCE -> "calendar";
             default -> "gear";
         };
     }
 
     /** The heading a screen is listed under in the side menu, in the order the headings come. */
-    public enum Group { SELLING, PRODUCTION, STOCK, MONEY, SETUP }
+    public enum Group { SELLING, PRODUCTION, STOCK, MONEY, STAFF, SETUP }
 
     public Group getGroup() {
         return switch (this) {
@@ -104,6 +108,7 @@ public enum Screen {
             case CAFE_MENU, CAFE_STOCK, SNACK_ITEMS -> Group.STOCK;
             case CUSTOMER_SALES, ITEM_SALES, TRENDS, CAFE_SALES, CAFE_BILLS, SNACK_SALES, FACTORY_EXPENSES,
                     CAFE_EXPENSES, SNACK_EXPENSES, CAFE_DAY_CLOSE, SNACK_DAY_CLOSE -> Group.MONEY;
+            case FACTORY_ATTENDANCE, CAFE_ATTENDANCE, SNACK_ATTENDANCE -> Group.STAFF;
             default -> Group.SETUP;
         };
     }

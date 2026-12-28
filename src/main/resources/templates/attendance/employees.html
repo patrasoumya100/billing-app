@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="'Employees | ' + ${@brand.name}">Employees | Shop Billing</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Attendance</h1>
+  <nav th:replace="~{fragments/attendance-tabs :: tabs('employees')}"></nav>
+  <p th:if="${message}" th:text="${message}" class="success"></p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+  <div class="card">
+    <h2>Add an employee</h2>
+    <form class="filters" th:action="@{${counter.path + '/attendance/employees'}}" method="post" onsubmit="this.querySelector('button').disabled = true">
+      <div><label for="name">Name</label><input type="text" id="name" name="name" maxlength="60" autocomplete="off" required></div>
+      <div><label for="phone">Phone</label><input type="tel" id="phone" name="phone" maxlength="15"></div>
+      <div><label for="job">Job</label><input type="text" id="job" name="job" maxlength="60"></div>
+      <div><label for="joinedOn">Joined on</label><input type="date" id="joinedOn" name="joinedOn"></div>
+      <button type="submit" class="btn">Save</button>
+    </form>
+  </div>
+  <p th:if="${employees.isEmpty()}">No employees yet.</p>
+  <th:block th:unless="${employees.isEmpty()}">
+    <p>For someone who has left, enter their last day under Left on. Their attendance stays in the reports.</p>
+    <!-- each row's fields belong to a form of its own, outside the table -->
+    <form th:each="employee : ${employees}" th:id="|employee-${employee.id}|" th:action="@{${counter.path + '/attendance/employees'}}" method="post">
+      <input type="hidden" name="id" th:value="${employee.id}">
+    </form>
+    <div class="card card-flush">
+      <table>
+        <thead><tr><th>Name</th><th>Phone</th><th>Job</th><th>Joined on</th><th>Left on</th><th></th></tr></thead>
+        <tbody>
+        <tr th:each="employee : ${employees}" th:with="row=|employee-${employee.id}|">
+          <td><input type="text" name="name" th:attr="form=${row}" th:value="${employee.name}" maxlength="60" required aria-label="Name"></td>
+          <td><input type="tel" name="phone" th:attr="form=${row}" th:value="${employee.phone}" maxlength="15" aria-label="Phone"></td>
+          <td><input type="text" name="job" th:attr="form=${row}" th:value="${employee.job}" maxlength="60" aria-label="Job"></td>
+          <td><input type="date" name="joinedOn" th:attr="form=${row}" th:value="${employee.joinedOn}" aria-label="Joined on"></td>
+          <td><input type="date" name="leftOn" th:attr="form=${row}" th:value="${employee.leftOn}" aria-label="Left on"></td>
+          <td><button type="submit" class="btn btn-secondary" th:attr="form=${row}">Save</button></td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </th:block>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

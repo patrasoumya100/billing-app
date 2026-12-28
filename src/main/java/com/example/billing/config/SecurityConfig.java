@@ -4,6 +4,7 @@ import com.example.billing.licence.Features;
 import com.example.billing.model.Screen;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 
@@ -26,6 +27,12 @@ public class SecurityConfig {
                             .hasAuthority(OWNER);
                     auth.requestMatchers(antMatcher("/cafe/customers/settings"), antMatcher("/snacks/customers/settings"))
                             .hasAuthority(OWNER);
+                    // holidays are the owner's to decide; a role with Attendance only sees them
+                    for (String section : new String[]{"", "/cafe", "/snacks"}) {
+                        auth.requestMatchers(antMatcher(HttpMethod.POST, section + "/attendance/holidays"),
+                                antMatcher(HttpMethod.POST, section + "/attendance/holidays/remove"))
+                                .hasAuthority(OWNER);
+                    }
                     // the owner opens everything, a role only the screens ticked for it
                     for (Screen screen : Screen.values()) {
                         screen.getPaths().forEach(path -> {
