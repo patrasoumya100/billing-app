@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -108,7 +109,9 @@ class LicenceTest {
         assertEquals(".tribeni-billing", brand.getMemoryFolder());
         // what is sold with another screen need not be named
         Features tribeni = new Features(licence);
-        assertEquals(List.of(Screen.values()), tribeni.screens());
+        // Attendance came after its licence was made, so it is not in it
+        assertEquals(Arrays.stream(Screen.values()).filter(s -> !s.name().endsWith("_ATTENDANCE")).toList(),
+                tribeni.screens());
         assertEquals("Shop Billing", new Brand(null).getName());
     }
 

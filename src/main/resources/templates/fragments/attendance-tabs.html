@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<nav class="tabs" th:fragment="tabs(active)">
+  <a th:href="@{${counter.path + '/attendance'}}" th:classappend="${active == 'day'} ? 'active'">Today</a>
+  <a th:if="${isOwner}" th:href="@{${counter.path + '/attendance/salary'}}" th:classappend="${active == 'salary'} ? 'active'">Salary</a>
+  <a th:href="@{${counter.path + '/attendance/report'}}" th:classappend="${active == 'report'} ? 'active'">Report</a>
+  <a th:href="@{${counter.path + '/attendance/employees'}}" th:classappend="${active == 'setup'} ? 'active'">Setup</a>
+</nav>
+
+<!-- what is set up once and seldom changed -->
+<nav class="chips" th:fragment="setup(active)">
+  <a th:href="@{${counter.path + '/attendance/employees'}}" th:classappend="${active == 'employees'} ? 'active'">Employees</a>
+  <a th:if="${isOwner}" th:href="@{${counter.path + '/attendance/pay-rules'}}" th:classappend="${active == 'rules'} ? 'active'">Set rules for all</a>
+  <a th:href="@{${counter.path + '/attendance/holidays'}}" th:classappend="${active == 'holidays'} ? 'active'">Holidays</a>
+</nav>
+</body>
+</html>

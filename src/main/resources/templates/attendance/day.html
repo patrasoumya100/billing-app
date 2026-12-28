@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="'Attendance | ' + ${@brand.name}">Attendance | Shop Billing</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>
+    .marks label { display: inline-flex; align-items: center; gap: 6px; margin: 0 16px 0 0; white-space: nowrap; }
+    .marks-holiday label { display: inline-flex; align-items: center; gap: 8px; margin-right: 24px; }
+    .marks-holiday label[hidden] { display: none; }
+    /* the date and the holiday tick share one row */
+    .day-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 40px; }
+    .day-bar .marks-holiday { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 42px; }
+    .day-bar .marks-holiday label { margin: 0; }
+    .marks input { width: auto; margin: 0; }
+  </style>
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Attendance</h1>
+  <nav th:replace="~{fragments/attendance-tabs :: tabs('day')}"></nav>
+  <p th:if="${message}" th:text="${message}" class="success"></p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+  <div class="card day-bar">
+    <form class="filters" th:action="@{${counter.path + '/attendance'}}" method="get">
+      <div><label for="date">Date</label><input type="date" id="date" name="date" th:value="${date}" required></div>
+    </form>
+    <div class="marks-holiday" th:if="${isOwner}">
+      <label><input form="marks-form" type="checkbox" name="holiday" id="holiday" th:checked="${holiday != null}"> Holiday</label>
+      <!-- a saved holiday's name is only shown; it is renamed on the Holidays tab -->
+      <th:block th:if="${holiday != null}">
+        <strong th:text="${holiday.name}">Name</strong>
+        <input form="marks-form" type="hidden" name="holidayName" th:value="${holiday.name}">
+      </th:block>
+      <label id="holiday-name" th:if="${holiday == null}" hidden>Name <input form="marks-form" type="text" name="holidayName" maxlength="60" autocomplete="off"></label>
+    </div>
+  </div>
+  <p th:if="${holiday != null and !isOwner}" th:text="|Holiday: ${holiday.name}|"><strong>Holiday</strong></p>
+  <p th:if="${future and !isOwner}">Attendance cannot be marked for a day that has not come.</p>
+  <th:block th:with="locked=${!isOwner and date != today}">
+    <p th:if="${locked and !future}">Only the owner can change a past day.</p>
+    <form id="marks-form" th:action="@{${counter.path + '/attendance'}}" method="post">
+      <input type="hidden" name="date" th:value="${date}">
+      <p th:if="${!future and employees.isEmpty()}">No employees for this day. Add them under Setup.</p>
+      <div class="card card-flush" th:unless="${employees.isEmpty()}">
+        <table>
+          <thead><tr><th>Employee</th><th>Job</th><th>Attendance</th></tr></thead>
+          <tbody>
+          <tr th:each="employee : ${employees}" th:with="mark=${marks.get(employee.id)}">
+            <td th:text="${employee.name}">Name</td>
+            <td th:text="${employee.job}">Job</td>
+            <td><div class="marks">
+              <label th:each="status : ${statuses}">
+                <input type="radio" th:name="|status_${employee.id}|" th:value="${status.name()}"
+                       th:checked="${mark != null and mark.status == status}" th:disabled="${locked}">
+                <span th:text="${status.label}">Present</span>
+              </label>
+            </div></td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="actions" th:if="${isOwner or (!locked and !employees.isEmpty())}">
+        <th:block th:unless="${employees.isEmpty()}">
+          <button type="button" class="btn btn-secondary" id="all-present">Mark all present</button>
+          <button type="button" class="btn btn-secondary" id="all-off">Mark all weekly off</button>
+        </th:block>
+        <button type="submit" class="btn">Save</button>
+      </p>
+    </form>
+  </th:block>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<script>
+  // the chosen day opens at once; a year still being typed (0002, 0020) is waited for
+  document.getElementById('date').addEventListener('change', event => {
+    if (event.target.value >= '2000') event.target.form.submit();
+  });
+  // the name is asked for once the day is ticked
+  const tick = document.getElementById('holiday');
+  const named = document.getElementById('holiday-name');
+  if (tick && named) {
+    const show = () => named.hidden = !tick.checked;
+    tick.addEventListener('change', show);
+    show(); // the browser may keep the tick when the page is gone back to
+  }
+  // each fills only those not yet marked, so marks already chosen are kept
+  Object.entries({'all-present': 'PRESENT', 'all-off': 'WEEKLY_OFF'}).forEach(([button, status]) => {
+    document.getElementById(button)?.addEventListener('click', () => {
+      document.querySelectorAll('.marks').forEach(cell => {
+        if (!cell.querySelector('input:checked')) cell.querySelector(`input[value=${status}]`).checked = true;
+      });
+    });
+  });
+</script>
+</body>
+</html>

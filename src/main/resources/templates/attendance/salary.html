@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="'Salary | ' + ${@brand.name}">Salary | Shop Billing</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>td small { display: block; }</style>
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Attendance</h1>
+  <nav th:replace="~{fragments/attendance-tabs :: tabs('salary')}"></nav>
+  <p th:if="${message}" th:text="${message}" class="success"></p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+  <div class="card">
+    <form class="filters" th:action="@{${counter.path + '/attendance/salary'}}" method="get">
+      <div><label for="month">Month</label><input type="month" id="month" name="month" th:value="${month}" onchange="if (this.value >= '2000') this.form.submit()" required></div>
+    </form>
+  </div>
+  <p th:if="${lines.isEmpty()}">No employees in this month.</p>
+  <th:block th:unless="${lines.isEmpty()}">
+    <p><strong th:text="|Balance due: ₹${total}|">Total</strong></p>
+    <div class="card card-flush">
+      <table>
+        <thead><tr><th>Employee</th><th>Paid days</th><th>Salary (₹)</th><th>Paid (₹)</th><th>Balance due (₹)</th><th>Advance left (₹)</th><th></th></tr></thead>
+        <tbody>
+        <tr th:each="line : ${lines}">
+          <td><strong th:text="${line.employee.name}">Name</strong>
+            <small th:if="${line.payment != null}">Paid</small>
+            <small th:if="${line.payment == null and line.rule == null}">Pay not set</small>
+            <small th:if="${line.payment == null and line.rule != null}">Not paid</small>
+            <small th:if="${line.payment == null and line.unmarked > 0}" th:text="|${line.unmarked} days not marked|"></small>
+          </td>
+          <td th:text="${line.paidDays}">0</td>
+          <td th:text="${line.toPay}">0</td>
+          <td th:text="${line.payment != null ? line.payment.paid : 0}">0</td>
+          <td><strong th:text="${line.pending}">0</strong></td>
+          <td th:text="${line.advanceBalance}">0</td>
+          <td><a class="btn btn-secondary" th:href="@{${counter.path + '/attendance/salary/' + line.employee.id}(month=${month})}">Open</a></td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </th:block>
+  <th:block th:unless="${toDeposit.isEmpty() and deposits.isEmpty()}">
+    <h2>PF, ESI and insurance to pay in</h2>
+    <p th:if="${toDeposit.isEmpty()}">Nothing is waiting.</p>
+    <div class="card" th:each="due : ${toDeposit}">
+      <form class="filters" th:action="@{${counter.path + '/attendance/salary/deposit'}}" method="post" onsubmit="this.querySelector('button').disabled = true">
+        <input type="hidden" name="benefit" th:value="${due.key.name()}">
+        <p><strong th:text="|${due.key.label}: ₹${due.value} ${due.value.signum() > 0 ? 'to pay in' : 'paid ahead'}|">PF</strong></p>
+        <div><label>Amount (₹)</label><input type="number" name="amount" min="0.01" step="0.01" th:value="${due.value.signum() > 0 ? due.value : ''}" required></div>
+        <div><label>Paid by</label><select name="by"><option>Cash</option><option>UPI</option></select></div>
+        <button type="submit" class="btn">Paid in</button>
+      </form>
+    </div>
+    <div class="card card-flush" th:unless="${deposits.isEmpty()}">
+      <table>
+        <thead><tr><th>Paid on</th><th>To</th><th>Amount (₹)</th><th>Paid by</th><th></th></tr></thead>
+        <tbody>
+        <tr th:each="entry : ${deposits}">
+          <td th:text="${#temporals.format(entry.paidOn, 'dd-MM-yyyy')}">Date</td>
+          <td th:text="${entry.label}">PF</td>
+          <td th:text="${entry.amount}">0</td>
+          <td th:text="${entry.payment}">Cash</td>
+          <td><form th:action="@{${counter.path + '/attendance/salary/deposit/remove'}}" method="post" style="margin: 0;">
+            <input type="hidden" name="entry" th:value="${entry.id}">
+            <button type="submit" class="btn btn-secondary">Remove</button>
+          </form></td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </th:block>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

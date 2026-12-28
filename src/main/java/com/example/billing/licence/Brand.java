@@ -35,6 +35,25 @@ public class Brand {
         return own != null ? own.toUpperCase(Locale.ROOT) : getHeading();
     }
 
+    /** Whether the name is printed by the logo in the menu: not when a wide logo already spells it. */
+    public boolean headerShown(String section) {
+        String logo = getLogo();
+        if (logo == null) {
+            return true;
+        }
+        try (var in = new ClassPathResource("static" + logo).getInputStream()) {
+            var image = javax.imageio.ImageIO.read(in);
+            return image == null || !spelledByLogo(image.getWidth(), image.getHeight(), header(section), getName());
+        } catch (java.io.IOException e) {
+            return true;
+        }
+    }
+
+    /** A wide logo is taken to hold the shop's name; a section with a name of its own is still written. */
+    static boolean spelledByLogo(int width, int height, String header, String shop) {
+        return width >= 3 * height && header.replace(" ", "").equalsIgnoreCase(shop.replace(" ", ""));
+    }
+
     /** The logo's address, or null for a shop that gave none. */
     public String getLogo() {
         for (String name : new String[]{"shop-logo.png", "shop-logo.jpg"}) {

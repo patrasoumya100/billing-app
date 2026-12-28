@@ -15,7 +15,7 @@
     })();
   </script>
   <button type="button" class="icon-button side-toggle" aria-label="Show or shrink the menu" title="Show or shrink the menu">&#9776;</button>
-  <a class="brand" th:href="@{/}"><img th:if="${@brand.logo != null}" th:src="@{${@brand.logo}}" alt=""><span th:text="${@brand.header(section)}">SHOP BILLING</span></a>
+  <a class="brand" th:href="@{/}"><img th:if="${@brand.logo != null}" th:src="@{${@brand.logo}}" th:alt="${@brand.headerShown(section) ? '' : @brand.header(section)}"><span th:if="${@brand.headerShown(section)}" th:text="${@brand.header(section)}">SHOP BILLING</span></a>
   <nav class="sections" th:if="${sections != null and sections.size() > 1}">
     <a th:each="part : ${sections}" th:href="@{${part.value[0].page}}" th:text="${@brand.section(part.key)}" th:classappend="${part.key == section} ? 'active'">Factory</a>
   </nav>

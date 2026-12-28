@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="'Employees | ' + ${@brand.name}">Employees | Shop Billing</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>
+    .paid-days { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 16px 0; }
+    .paid-days label { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
+    .paid-days input { width: auto; }
+    .benefit { margin-bottom: 14px; }
+    .benefit .has { display: inline-flex; align-items: center; gap: 8px; min-width: 130px; min-height: 42px; margin: 0; }
+    .benefit .has input { width: auto; }
+  </style>
+</head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<main class="page">
+  <h1>Attendance</h1>
+  <nav th:replace="~{fragments/attendance-tabs :: tabs('setup')}"></nav>
+  <p th:if="${message}" th:text="${message}" class="success"></p>
+  <p th:if="${error}" th:text="${error}" class="error"></p>
+  <p><a th:href="@{${counter.path + '/attendance/employees'}}">&larr; All employees</a></p>
+  <div class="card">
+    <h2>Details</h2>
+    <form class="filters" th:action="@{${counter.path + '/attendance/employees'}}" method="post">
+      <input type="hidden" name="id" th:value="${employee.id}">
+      <div><label for="name">Name</label><input type="text" id="name" name="name" th:value="${employee.name}" maxlength="60" required></div>
+      <div><label for="phone">Phone</label><input type="tel" id="phone" name="phone" th:value="${employee.phone}" maxlength="15"></div>
+      <div><label for="job">Job</label><input type="text" id="job" name="job" th:value="${employee.job}" maxlength="60"></div>
+      <div><label for="joinedOn">Joined on</label><input type="date" id="joinedOn" name="joinedOn" th:value="${employee.joinedOn}"></div>
+      <div><label for="leftOn">Left on</label><input type="date" id="leftOn" name="leftOn" th:value="${employee.leftOn}"></div>
+      <button type="submit" class="btn">Save details</button>
+    </form>
+    <p>For someone who has left, enter their last day under Left on. Their attendance stays in the reports.</p>
+  </div>
+  <div class="card" th:if="${isOwner}">
+    <h2>Pay</h2>
+    <form th:action="@{${counter.path + '/attendance/pay-rules/' + employee.id}}" method="post">
+      <div class="filters">
+        <div><label for="type">Pay type</label><select id="type" name="type">
+          <option value="monthly">Monthly</option>
+          <option value="daily" th:selected="${rule != null and rule.daily}">Daily</option></select></div>
+        <div><label for="amount">Amount (₹)</label><input type="number" id="amount" name="amount" th:value="${rule?.amount}" min="0" step="0.01" required></div>
+      </div>
+      <p>Days worked are always paid. Also pay for:</p>
+      <div class="paid-days">
+        <label><input type="checkbox" name="absent" th:checked="${rule != null and rule.payAbsent}"> Absent</label>
+        <label><input type="checkbox" name="leave" th:checked="${rule != null and rule.payLeave}"> Leave</label>
+        <label><input type="checkbox" name="half" th:checked="${rule != null and rule.fullHalfDay}"> Half day in full</label>
+        <label><input type="checkbox" name="off" th:checked="${rule != null and rule.payWeeklyOff}"> Weekly off</label>
+        <label><input type="checkbox" name="holiday" th:checked="${rule != null and rule.payHoliday}"> Holiday</label>
+      </div>
+      <button type="submit" class="btn">Save pay</button>
+    </form>
+  </div>
+  <div class="card" th:if="${isOwner}">
+    <h2>PF, ESI, insurance and gratuity</h2>
+    <p>Tick only what you pay for this person, and enter the monthly amounts your accountant gives.</p>
+    <form th:action="@{${counter.path + '/attendance/pay-rules/' + employee.id + '/benefits'}}" method="post">
+      <div class="filters benefit" th:each="one : ${benefits}" th:with="name=${one.name()},
+           cut=${name == 'PF' ? benefit.shares.pfCut : name == 'ESI' ? benefit.shares.esiCut : benefit.shares.insuranceCut},
+           added=${name == 'PF' ? benefit.shares.pfEmployer : name == 'ESI' ? benefit.shares.esiEmployer : benefit.shares.insuranceEmployer}">
+        <label class="has"><input type="checkbox" th:name="|has_${name}|" th:checked="${cut.signum() > 0 or added.signum() > 0}"> <span th:text="${one.label}">PF</span></label>
+        <div><label>Cut from salary (₹)</label><input type="number" th:name="|cut_${name}|" th:value="${cut.signum() > 0 ? cut : ''}" min="0" step="0.01" th:aria-label="|${one.label} cut from salary|"></div>
+        <div><label>Employer adds (₹)</label><input type="number" th:name="|employer_${name}|" th:value="${added.signum() > 0 ? added : ''}" min="0" step="0.01" th:aria-label="|${one.label} employer adds|"></div>
+      </div>
+      <div class="paid-days"><label><input type="checkbox" name="gratuity" th:checked="${benefit.gratuity}"> Gratuity</label></div>
+      <button type="submit" class="btn">Save</button>
+    </form>
+    <th:block th:if="${benefit.gratuity}">
+      <p th:if="${gratuity == null}">To estimate gratuity, enter Joined on and the pay.</p>
+      <p th:if="${gratuity != null and gratuity.amount == null}" th:text="|Gratuity is due after 5 years. Completed so far: ${gratuity.years}.|">Not yet</p>
+      <p th:if="${gratuity != null and gratuity.amount != null}"><strong th:text="|Gratuity so far: ₹${gratuity.amount} for ${gratuity.years} years|">Gratuity</strong>. An estimate on the whole pay; pay it as an Extra payment when they leave.</p>
+    </th:block>
+  </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>
