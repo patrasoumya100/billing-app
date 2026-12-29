@@ -113,7 +113,7 @@
         <label>Variations<input type="text" name="items[__i__].variations" maxlength="300" placeholder="Half:60, Full:100"></label>
         <label>Add-ons<input type="text" name="items[__i__].addOns" maxlength="300" placeholder="Extra cheese:20"></label>
         <th:block th:each="name : ${ratePartners}">
-          <label><span th:text="|${name} price|">Swiggy price</span><input type="number" class="rate" min="0" step="0.01" placeholder="Same as shop" th:name="items[__i__].ratePrice[__${name}__]"></label>
+          <label><span th:text="|${name} price|">Swiggy price</span><input type="number" class="rate" min="0" step="0.01" placeholder="Same as shop" th:name="${'items[ROW].ratePrice[' + name + ']'}"></label>
         </th:block>
       </details></td>
       <th:block th:if="${allowed.contains('CAFE_STOCK')}">
@@ -137,7 +137,7 @@
   let nextIndex = rows.children.length;
 
   document.getElementById('addItem').addEventListener('click', () => {
-    rows.insertAdjacentHTML('beforeend', template.replaceAll('__i__', nextIndex++));
+    rows.insertAdjacentHTML('beforeend', template.replaceAll('__i__', nextIndex).replaceAll('items[ROW]', 'items[' + nextIndex++ + ']'));
     rows.lastElementChild.querySelector('input').focus();
   });
 

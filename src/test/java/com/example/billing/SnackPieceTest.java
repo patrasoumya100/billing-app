@@ -5,6 +5,7 @@ import com.example.billing.model.SaleUnit;
 import com.example.billing.model.SnackBill;
 import com.example.billing.model.SnackBillItem;
 import com.example.billing.model.SnackItem;
+import com.example.billing.service.CafeService;
 import com.example.billing.service.InvalidSnackException;
 import com.example.billing.service.SnackBillService;
 import com.example.billing.service.SnackItemService;
@@ -24,6 +25,8 @@ import java.util.Map;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -40,6 +43,8 @@ class SnackPieceTest {
     private MockMvc mvc;
     @Autowired
     private SnackItemService itemService;
+    @Autowired
+    private CafeService cafeService;
     @Autowired
     private SnackBillService billService;
 
@@ -183,5 +188,14 @@ class SnackPieceTest {
                 .andExpect(redirectedUrl("/cafe/menu"));
         mvc.perform(get("/cafe/tables/takeaway")).andExpect(content().string(containsString("food food-NON_VEG")));
         mvc.perform(get("/cafe/menu")).andExpect(content().string(containsString("Food type")));
+    }
+
+    /** The row that "+ Add item" copies must carry a placeholder, not a broken index, in every name. */
+    @Test
+    void aNewCafeRowCanBeSavedWithPartnerPrices() throws Exception {
+        cafeService.savePartners(java.util.List.of("Swiggy"));
+        String page = mvc.perform(get("/cafe/menu")).andReturn().getResponse().getContentAsString();
+        assertFalse(page.contains("items[i]"));
+        assertTrue(page.contains("name=\"items[ROW].ratePrice[Swiggy]\""));
     }
 }
