@@ -45,10 +45,10 @@
             <input type="hidden" name="tableId" th:value="${tableId}" th:disabled="${tableId == null}">
             <input type="hidden" name="channel" th:value="${channel}" th:disabled="${channel == null or bill != null}">
             <button class="dish" th:type="${choice} ? 'button' : 'submit'" th:attr="data-choose=${choice}"
-                    th:with="left=${stock.get(item.id)}" th:disabled="${left != null and left <= 0}"><strong th:text="${item.name}">Latte</strong><span th:text="${kinds.isEmpty()} ? |₹${prices.get(item.id)}| : 'Choose'">₹0</span>
+                    th:with="left=${stock.get(item.id)}" th:disabled="${left != null and left <= 0}"><strong><th:block th:replace="~{fragments/food :: mark(${item.foodType})}"></th:block><th:block th:text="${item.name}">Latte</th:block></strong><span th:text="${kinds.isEmpty()} ? |₹${prices.get(item.id)}| : 'Choose'">₹0</span>
               <small th:if="${left != null}" th:classappend="${low.contains(item.id)} ? 'unsent'" th:text="${left > 0} ? |${left} left| : 'No stock'">4 left</small></button>
             <dialog class="popup" th:if="${choice}">
-              <h2 th:text="${item.name}">Pizza</h2>
+              <h2><th:block th:replace="~{fragments/food :: mark(${item.foodType})}"></th:block><th:block th:text="${item.name}">Pizza</th:block></h2>
               <label class="choice" th:each="kind, at : ${kinds}"><input type="radio" name="variation" th:value="${kind.name}" th:checked="${at.first}">
                 <span th:text="|${kind.name} ₹${kind.price}|">Full</span></label>
               <label class="choice" th:each="extra : ${extras}"><input type="checkbox" name="addOn" th:value="${extra.name}">

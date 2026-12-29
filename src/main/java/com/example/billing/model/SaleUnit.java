@@ -36,6 +36,8 @@ public enum SaleUnit {
     public int getPer() { return per; }
     /** Weighed or poured, so billing asks how much. */
     public boolean isMeasured() { return measured; }
+    /** "pieces", "packets" or "bags". */
+    public String getMany() { return this == PIECE ? "pieces" : big; }
     /** g or ml, what a measured quantity is counted in; empty for things that are counted. */
     public String getSmall() { return measured ? small : ""; }
 

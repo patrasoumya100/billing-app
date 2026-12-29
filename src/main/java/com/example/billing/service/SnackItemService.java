@@ -1,9 +1,11 @@
 package com.example.billing.service;
 
 import com.example.billing.dto.CafeStockReport;
+import com.example.billing.model.FoodType;
 import com.example.billing.model.SaleUnit;
 import com.example.billing.model.SnackItem;
 import com.example.billing.model.SnackSetting;
+import com.example.billing.model.SnackWay;
 import com.example.billing.model.PartnerRates;
 import com.example.billing.model.SnackStockEntry;
 import com.example.billing.repository.SnackBillRepository;
@@ -207,7 +209,66 @@ public class SnackItemService {
     }
 
     /**
-     * The Edit all table. A field is "price|id", "gst|id", "add|id" (stock that arrived), "low|id" or
+     * What the item form sends for another way of selling: how much one holds and its prices. Stock is always
+     * entered in the item's own unit.
+     */
+    public record Way(SaleUnit unit, String holds, String price, Map<String, String> partnerPrices) {
+    }
+
+    /** The save of the Inventory screen for an item with any number of ways of selling. */
+    public SnackItem saveCounted(Long id, String barcode, String name, String price, String gstRate, boolean available,
+                                 String received, String wasted, String category, SaleUnit soldBy, String lowAt,
+                                 String actual, String note, Map<String, String> partnerPrices, List<Way> ways,
+                                 FoodType food) {
+        SnackItem before = id == null ? null : item(id);
+        SaleUnit unit = soldBy != null ? soldBy : before == null ? SaleUnit.PIECE : before.getUnit();
+        // stock counted in bags must not turn into pieces
+        if (before != null && unit != before.getUnit() && !ways.isEmpty()
+                && (before.getStockQuantity() != 0 || entryRepository.existsByItemId(id))) {
+            throw new InvalidSnackException(before.getName() + " already has stock or sales, so what its stock is "
+                    + "counted in cannot change. Add a new item instead.");
+        }
+        List<SnackWay> chosen = new ArrayList<>();
+        for (Way way : ways) {
+            SaleUnit sold = way.unit();
+            if (sold.isMeasured() || !unit.isMeasured() && sold.compareTo(unit) <= 0) {
+                throw new InvalidSnackException("That combination of Sold by is not possible.");
+            }
+            int holds = whole(way.holds(), 1, "Enter how much one " + sold.getLabel() + " holds, in "
+                    + (unit.isMeasured() ? unit.getSmall() : unit.getMany()) + ".");
+            SnackWay one = new SnackWay(sold, holds,
+                    decimal(way.price(), "100000", "Enter the price of one " + sold.getLabel() + "."));
+            way.partnerPrices().forEach((partner, typed) -> {
+                try {
+                    one.setPartnerRates(PartnerRates.with(one.getPartnerRates(), partner,
+                            new PartnerRates.Rate(PartnerRates.price(typed), "", "")));
+                } catch (IllegalArgumentException e) {
+                    throw new InvalidSnackException(e.getMessage());
+                }
+            });
+            chosen.add(one);
+        }
+        SnackItem item = saveCounted(id, barcode, name, price, gstRate, available, received, wasted, category, soldBy,
+                lowAt, actual, note, partnerPrices);
+        item.setWays(chosen);
+        item.setFoodType(food);
+        return item;
+    }
+
+    private static int whole(String typed, int least, String message) {
+        try {
+            int number = Integer.parseInt(clean(typed));
+            if (number >= least && number <= MOST) {
+                return number;
+            }
+        } catch (NumberFormatException e) {
+            // reported below
+        }
+        throw new InvalidSnackException(message);
+    }
+
+    /**
+     * The Edit all table. A field is "price|id", "food|id", "way|UNIT|id" (the price of one bag, say), "gst|id", "add|id" (stock that arrived), "low|id" or
      * "rate|partner|id"; one that was not sent stays as it is. New rows are "new|row|what". All are saved, or none.
      * Returns how many items were changed or added.
      */
@@ -257,9 +318,10 @@ public class SnackItemService {
             SaleUnit unit;
             try {
                 unit = SaleUnit.valueOf(one.getOrDefault("unit", SaleUnit.PIECE.name()));
-                saveCounted(null, "", name, one.getOrDefault("price", ""), one.getOrDefault("gst", "0"), true,
+                SnackItem made = saveCounted(null, "", name, one.getOrDefault("price", ""), one.getOrDefault("gst", "0"), true,
                         one.getOrDefault("add", ""), "", one.getOrDefault("category", ""), unit,
                         one.getOrDefault("low", ""), "", "", prices);
+                made.setFoodType(FoodType.of(one.get("food")));
             } catch (InvalidSnackException | IllegalArgumentException e) {
                 throw new InvalidSnackException((name.isEmpty() ? "New row " + number : name) + ": " + e.getMessage());
             }
@@ -275,6 +337,22 @@ public class SnackItemService {
             BigDecimal price = decimal(typed, "100000", "Enter a price.");
             if (different(price, item.getPrice())) {
                 changes.add(() -> item.setPrice(price));
+            }
+        }
+        for (SnackWay way : item.getWays()) {
+            typed = fields.get("way|" + way.getUnit().name() + id);
+            if (typed != null) {
+                BigDecimal price = decimal(typed, "100000", "Enter the price of one " + way.getUnit().getLabel() + ".");
+                if (different(price, way.getPrice())) {
+                    changes.add(() -> way.setPrice(price));
+                }
+            }
+        }
+        typed = fields.get("food" + id);
+        if (typed != null) {
+            FoodType food = FoodType.of(typed);
+            if (food != item.getFoodType()) {
+                changes.add(() -> item.setFoodType(food));
             }
         }
         typed = fields.get("gst" + id);
@@ -324,11 +402,21 @@ public class SnackItemService {
         BigDecimal more = decimal(percent, "500", "Enter the percent to add, from 0 to 500.");
         int filled = 0;
         for (SnackItem item : items()) {
+            boolean others = false;
+            for (SnackWay way : item.getWays()) {
+                if (way.ownPrice(partner) == null) {
+                    way.setPartnerRates(PartnerRates.with(way.getPartnerRates(), partner,
+                            new PartnerRates.Rate(PartnerRates.markUp(way.getPrice(), more, 0), "", "")));
+                    others = true;
+                }
+            }
             if (PartnerRates.of(item.getPartnerRates(), partner).price() == null) {
                 item.setPartnerRates(PartnerRates.with(item.getPartnerRates(), partner,
                         new PartnerRates.Rate(PartnerRates.markUp(item.getPrice(), more,
                                 // priced for one gram or ml, a whole rupee would double it
                                 item.getUnit().isMeasured() && item.getUnit().getPer() == 1 ? 2 : 0), "", "")));
+                filled++;
+            } else if (others) {
                 filled++;
             }
         }

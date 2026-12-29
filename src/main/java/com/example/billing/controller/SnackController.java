@@ -10,10 +10,12 @@ import com.example.billing.service.CustomerLookupService;
 import com.example.billing.dto.BillCustomer;
 import com.example.billing.dto.Discount;
 import com.example.billing.model.SnackBill;
+import com.example.billing.model.SnackBillItem;
 import com.example.billing.dto.CafeTrends;
 import com.example.billing.service.BillStatus;
 import com.example.billing.service.SalesExportService;
 import org.springframework.ui.ExtendedModelMap;
+import com.example.billing.model.FoodType;
 import com.example.billing.model.SaleUnit;
 import com.example.billing.model.SnackItem;
 import com.example.billing.service.ExcelService;
@@ -83,7 +85,7 @@ public class SnackController {
         String channel = channel(session);
         model.addAttribute("channel", channel);
         model.addAttribute("prices", itemService.items().stream()
-                .collect(Collectors.toMap(SnackItem::getId, item -> item.priceText(channel))));
+                .collect(Collectors.toMap(SnackItem::getId, item -> item.cardPrices(channel))));
         List<SnackBillService.CartLine> lines = billService.lines(cart, charges(session), channel);
         model.addAttribute("lines", lines);
         model.addAttribute("total", lines.stream().map(SnackBillService.CartLine::amount)
@@ -94,11 +96,13 @@ public class SnackController {
         model.addAttribute("partners", features.has(com.example.billing.model.Extra.SNACK_ONLINE) ? itemService.setting().getPartners() : List.of());
         // for suggestions while part of a name or barcode is typed
         model.addAttribute("searchable", itemService.items().stream().filter(SnackItem::isAvailable)
-                .map(item -> Map.of("id", item.getId(), "name", item.getName(),
-                        "barcode", item.getBarcode() == null ? "" : item.getBarcode(),
-                        "price", item.priceText(channel), "stock", item.getStockQuantity(),
-                        "left", item.getStockText(), "unit", item.getUnit().name(),
-                        "measured", item.getUnit().isMeasured()))
+                .map(item -> Map.ofEntries(Map.entry("id", item.getId()), Map.entry("name", item.getName()),
+                        Map.entry("barcode", item.getBarcode() == null ? "" : item.getBarcode()),
+                        Map.entry("price", item.priceText(channel)), Map.entry("stock", item.getStockQuantity()),
+                        Map.entry("left", item.getStockText()), Map.entry("unit", item.getUnit().name()),
+                        Map.entry("measured", item.getUnit().isMeasured()),
+                        Map.entry("ways", popupWays(item, channel)),
+                        Map.entry("food", item.getFoodType() == null ? "" : item.getFoodType().name())))
                 .toList());
         model.addAttribute("payLater", accounts.payLater(Counter.SNACKS));
         model.addAttribute("pending", billService.pendingOnline());
@@ -116,13 +120,30 @@ public class SnackController {
         return "snacks/billing";
     }
 
+    /** The choices of the billing popup for an item sold in more than one way; empty otherwise. */
+    private static List<Map<String, Object>> popupWays(SnackItem item, String channel) {
+        if (item.getWays().isEmpty()) {
+            return List.of();
+        }
+        List<Map<String, Object>> ways = new ArrayList<>();
+        SaleUnit unit = item.getUnit();
+        ways.add(Map.of("key", item.getId(), "label", "Per " + (unit.getPriced().isEmpty() ? unit.getLabel() : unit.getPriced()),
+                "price", "₹" + item.priceFor(channel), "left", item.getStockText(),
+                "counted", !unit.isMeasured()));
+        item.getWays().forEach(way -> ways.add(Map.of("key", SnackBillService.wayKey(item.getId(), way.getUnit()),
+                "label", "Per " + way.getUnit().getLabel(), "price", "₹" + way.priceFor(channel),
+                "left", "about " + Math.max(0, item.getStockQuantity() / way.getHolds()) + " " + way.getUnit().getMany(),
+                "counted", true)));
+        return ways;
+    }
+
     @PostMapping("/billing/scan")
     public String scan(@RequestParam String barcode, HttpSession session, RedirectAttributes redirect) {
         if (!barcode.isBlank()) {
             Optional<SnackItem> item = itemService.byBarcode(barcode);
             if (item.isEmpty()) {
                 redirect.addFlashAttribute("unknown", barcode.trim());
-            } else if (item.get().getUnit().isMeasured()) {
+            } else if (item.get().isAsked()) {
                 redirect.addFlashAttribute("ask", item.get().getId()); // the screen asks how much
             } else {
                 add(item.get().getId(), null, null, session, redirect);
@@ -139,8 +160,9 @@ public class SnackController {
         try {
             Map<Long, Integer> cart = cart(session);
             Map<Long, BigDecimal> charges = charges(session);
-            if (quantity == null && money == null) {
-                billService.add(cart, itemId);
+            if (money == null && (SnackBillService.isWayKey(itemId)
+                    || !itemService.item(itemId).getUnit().isMeasured())) {
+                billService.add(cart, itemId, count(quantity));
             } else {
                 billService.addMeasured(cart, charges, itemId, quantity, money, channel(session));
             }
@@ -150,6 +172,18 @@ public class SnackController {
             redirect.addFlashAttribute("error", e.getMessage());
         }
         return "redirect:/snacks/billing";
+    }
+
+    /** How many were asked for; one where none was sent. */
+    private static int count(String typed) {
+        if (typed == null) {
+            return 1;
+        }
+        try {
+            return Integer.parseInt(typed.trim());
+        } catch (NumberFormatException e) {
+            return 0; // refused with the item's name
+        }
     }
 
     @PostMapping("/billing/less")
@@ -213,15 +247,27 @@ public class SnackController {
             model.addAttribute("back", "/snacks/billing");
             model.addAttribute("action", "/snacks/billing/online/" + id);
             model.addAttribute("choices", itemService.items().stream().filter(SnackItem::isAvailable)
-                    .map(item -> Map.of("key", item.getId().toString(), "name", item.getName(),
-                            "price", item.priceFor(bill.getPayment()), "per", item.getUnit().getPer(), "unit", item.getUnit().getSmall(),
-                            "shown", item.priceText(bill.getPayment()), "left", item.getStockText()))
+                    .flatMap(item -> choices(item, bill.getPayment()))
                     .toList());
             return "cafe/online-items";
         } catch (InvalidSnackException e) {
             redirect.addFlashAttribute("error", e.getMessage());
             return "redirect:/snacks/billing";
         }
+    }
+
+    /** What a waiting order can be filled with; every way an item is sold. */
+    private static java.util.stream.Stream<Map<String, Object>> choices(SnackItem item, String partner) {
+        List<Map<String, Object>> choices = new ArrayList<>();
+        choices.add(Map.of("key", item.getId().toString(), "name", item.getName(),
+                "price", item.priceFor(partner), "per", item.getUnit().getPer(), "unit", item.getUnit().getSmall(),
+                "shown", item.priceText(partner), "left", item.getStockText()));
+        item.getWays().forEach(way -> choices.add(Map.of(
+                "key", "" + SnackBillService.wayKey(item.getId(), way.getUnit()),
+                "name", SnackBillItem.reportName(item.getName(), way.getUnit()),
+                "price", way.priceFor(partner), "per", 1, "unit", "", "shown", "₹" + way.priceFor(partner),
+                "left", "about " + item.getStockQuantity() / way.getHolds() + " " + way.getUnit().getMany())));
+        return choices.stream();
     }
 
     @PostMapping("/billing/online/{id}")
@@ -271,7 +317,7 @@ public class SnackController {
             Map<Long, BigDecimal> charges = new HashMap<>(one.charges());
             // an item deleted since then cannot be billed
             Set<Long> known = itemService.items().stream().map(SnackItem::getId).collect(Collectors.toSet());
-            cart.keySet().retainAll(known);
+            cart.keySet().removeIf(key -> !known.contains(SnackBillService.itemOf(key)));
             session.setAttribute(HELD, held);
             session.setAttribute(CART, cart);
             session.setAttribute(CHARGES, charges);
@@ -316,7 +362,7 @@ public class SnackController {
     private List<SnackBillService.CartLine> heldLines(HeldBills.Held one) {
         Set<Long> known = itemService.items().stream().map(SnackItem::getId).collect(Collectors.toSet());
         Map<Long, Integer> cart = new LinkedHashMap<>(one.cart());
-        cart.keySet().retainAll(known);
+        cart.keySet().removeIf(key -> !known.contains(SnackBillService.itemOf(key)));
         return billService.lines(cart, one.charges(), one.partner());
     }
 
@@ -432,6 +478,7 @@ public class SnackController {
         model.addAttribute("items", itemService.items());
         model.addAttribute("categories", itemService.categories());
         model.addAttribute("saleUnits", SaleUnit.values());
+        model.addAttribute("foodTypes", FoodType.values());
         return "snacks/items";
     }
 
@@ -460,6 +507,7 @@ public class SnackController {
         model.addAttribute("items", itemService.items());
         model.addAttribute("categories", itemService.categories());
         model.addAttribute("saleUnits", SaleUnit.values());
+        model.addAttribute("foodTypes", FoodType.values());
         return "snacks/items-edit";
     }
 
@@ -497,11 +545,13 @@ public class SnackController {
                        @RequestParam(required = false) String lowAt,
                        @RequestParam(defaultValue = "") String actual,
                        @RequestParam(defaultValue = "") String note,
+                       @RequestParam(required = false) FoodType foodType,
                        @RequestParam Map<String, String> fields,
                        RedirectAttributes redirect) {
         try {
             SnackItem item = itemService.saveCounted(id, barcode, name, price, gstRate, available, received, wasted,
-                    category, unit, lowAt, actual, note, partnerPrices(fields));
+                    category, unit, lowAt, actual, note, partnerPrices(fields, "rate|"),
+                    ways(fields), foodType);
             redirect.addFlashAttribute("message", item.getName() + " saved. In stock: " + item.getStockText() + ".");
             return "redirect:/snacks/items";
         } catch (InvalidSnackException e) {
@@ -517,15 +567,29 @@ public class SnackController {
         }
     }
 
-    /** The fields "rate|Partner", sent only by a shop that has online orders. */
-    private Map<String, String> partnerPrices(Map<String, String> fields) {
+    /**
+     * The other ways of selling ticked on the item form. Each sends "holds|UNIT", "wayprice|UNIT" and
+     * "wayrate|UNIT|Partner".
+     */
+    private List<SnackItemService.Way> ways(Map<String, String> fields) {
+        return Arrays.stream(SaleUnit.values()).filter(unit -> fields.containsKey("holds|" + unit.name()))
+                .map(unit -> {
+                    String one = "|" + unit.name();
+                    return new SnackItemService.Way(unit, fields.get("holds" + one), fields.get("wayprice" + one),
+                            partnerPrices(fields, "wayrate" + one + "|"));
+                }).toList();
+    }
+
+    /** The fields that start so and end with a partner's name, sent only by a shop that has online orders. */
+    private Map<String, String> partnerPrices(Map<String, String> fields, String start) {
         if (!features.has(com.example.billing.model.Extra.SNACK_ONLINE)) {
             return Map.of();
         }
         List<String> partners = itemService.setting().getPartners();
         return fields.entrySet().stream()
-                .filter(field -> field.getKey().startsWith("rate|") && partners.contains(field.getKey().substring(5)))
-                .collect(Collectors.toMap(field -> field.getKey().substring(5), Map.Entry::getValue));
+                .filter(field -> field.getKey().startsWith(start)
+                        && partners.contains(field.getKey().substring(start.length())))
+                .collect(Collectors.toMap(field -> field.getKey().substring(start.length()), Map.Entry::getValue));
     }
 
     @PostMapping("/items/rates")

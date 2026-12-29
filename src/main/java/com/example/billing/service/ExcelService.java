@@ -91,7 +91,9 @@ public class ExcelService {
         List<Object[]> rows = items.stream().map(item -> new Object[]{item.getName(),
                 item.getCategory() != null ? item.getCategory() : "",
                 item.getBarcode() != null ? item.getBarcode() : "",
-                item.getUnit() == SaleUnit.PIECE ? (Object) item.getPrice() : item.getPrice() + " per " + item.getUnit().getPriced(),
+                item.getUnit() == SaleUnit.PIECE ? (Object) item.getPrice() : item.getPrice() + " per " + item.getUnit().getPriced()
+                        + item.getWays().stream().map(way -> ", " + way.getPrice() + " per " + way.getUnit().getLabel())
+                        .collect(java.util.stream.Collectors.joining()),
                 item.getGstRate(),
                 item.getUnit().isMeasured() ? item.getStockText() : (Object) item.getStockQuantity(),
                 item.getStockStatus()}).toList();

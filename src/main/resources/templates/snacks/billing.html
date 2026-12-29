@@ -9,7 +9,14 @@
     .scan { padding: 16px; }
     .scan input { min-height: 50px; font-size: 18px; }
     .quick { display: flex; gap: 8px; margin: 12px 0; }
+    .dishes.rows .dish small { white-space: normal; max-width: 100%; text-align: right; }
+    .dishes.rows .dish .dish-name { display: inline; font: inherit; }
     .quick button { flex: 1; }
+    #by button { flex-direction: column; gap: 2px; padding-left: 6px; padding-right: 6px; }
+    #by small { font-weight: 400; }
+    #measure [hidden] { display: none; }
+    .count { display: flex; gap: 8px; align-items: center; }
+    .count input { text-align: center; }
     .found { margin-top: 6px; max-height: 320px; overflow-y: auto; }
     .found button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 10px 12px;
                     border: 0; border-bottom: 1px solid var(--line); background: #fff; font: inherit; text-align: left; cursor: pointer; }
@@ -53,8 +60,8 @@
         <div class="dishes rows">
           <form th:each="item : ${shelf}" th:action="@{/snacks/billing/add}" method="post" th:attr="data-category=${item.category != null ? item.category : '-'}">
             <input type="hidden" name="itemId" th:value="${item.id}">
-            <button type="submit" class="dish" th:disabled="${item.stockQuantity <= 0}" th:attr="data-ask=${item.unit.measured} ? ${item.id}"><strong th:text="${item.name}">Item</strong><span th:text="${prices.get(item.id)}">₹0</span>
-              <small th:text="${item.stockQuantity > 0} ? |${item.stockText} left| : 'No stock'">4 left</small></button>
+            <button type="submit" class="dish" th:disabled="${item.stockQuantity <= 0}" th:attr="data-ask=${item.asked} ? ${item.id}"><strong><th:block th:replace="~{fragments/food :: mark(${item.foodType})}"></th:block><span class="dish-name" th:text="${item.name}">Item</span></strong><span><th:block th:each="line, at : ${prices.get(item.id)}"><br th:unless="${at.first}"><th:block th:text="${line}">₹0</th:block></th:block></span>
+              <small th:text="${item.stockQuantity > 0} ? ${item.cardStock} : 'No stock'">4 left</small></button>
           </form>
         </div>
       </div>
@@ -85,7 +92,7 @@
       </th:block>
       <th:block th:unless="${lines.isEmpty()}">
         <div class="line" th:each="line : ${lines}">
-          <span class="line-name" th:text="${line.name()}">Item</span>
+          <span class="line-name"><span th:text="${line.name()}">Item</span> <small class="hint" th:if="${line.itemId() < 0}" th:text="${line.unit().label}">piece</small></span>
           <th:block th:unless="${line.unit().measured}">
           <form th:action="@{/snacks/billing/less}" method="post">
               <input type="hidden" name="itemId" th:value="${line.itemId()}">
@@ -139,11 +146,22 @@
   <p class="hint" id="measure-price"></p>
   <form th:action="@{/snacks/billing/add}" method="post">
     <input type="hidden" name="itemId" id="measure-id">
+    <!-- an item sold in more than one way -->
+    <div class="quick" id="by" hidden></div>
+    <div class="field" id="by-count" hidden><label for="measure-count">How many</label>
+      <div class="count">
+        <button type="button" class="step" data-add="-1" aria-label="One less">−</button>
+        <input type="number" id="measure-count" name="quantity" min="1" max="1000" step="1" required>
+        <button type="button" class="step" data-add="1" aria-label="One more">+</button>
+      </div>
+    </div>
+    <div id="by-weight">
     <div class="quick" id="quick"></div>
     <div class="field"><label for="measure-quantity" id="measure-label">Grams</label>
       <input type="number" id="measure-quantity" name="quantity" min="1" step="1"></div>
     <div class="field"><label for="measure-money">or an amount (₹)</label>
       <input type="number" id="measure-money" name="money" min="1" step="0.01"></div>
+    </div>
     <div class="popup-actions">
       <button type="button" class="btn btn-secondary" id="measure-cancel">Cancel</button>
       <button type="submit" class="btn">Add</button>
@@ -167,6 +185,15 @@
   const found = document.getElementById('found');
   let on = -1; // the suggestion chosen with the arrow keys
 
+  /** The food type mark, as a list so that "none" adds nothing. */
+  function foodMark(item) {
+    if (!item.food) return [];
+    const mark = document.createElement('i');
+    mark.className = 'food food-' + item.food;
+    mark.title = { VEG: 'Veg', NON_VEG: 'Non-veg', EGG: 'Egg', VEGAN: 'Vegan', JAIN: 'Jain' }[item.food];
+    return [mark];
+  }
+
   function matches() {
     const words = box.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return [];
@@ -186,12 +213,13 @@
       button.disabled = item.stock <= 0;
       const name = document.createElement('span');
       name.textContent = item.name;
+      name.prepend(...foodMark(item));
       const code = document.createElement('small');
       code.textContent = (item.barcode || 'No barcode') + ' · ' + (item.stock > 0 ? item.left + ' left' : 'No stock');
       name.appendChild(code);
       const price = document.createElement('strong');
       price.textContent = item.price;
-      if (item.measured) button.dataset.ask = item.id;
+      if (item.measured || item.ways.length) button.dataset.ask = item.id;
       button.append(name, price);
       return button;
     }));
@@ -232,7 +260,7 @@
     const volume = item.unit === 'VOLUME' || item.unit === 'MILLILITRE';
     document.getElementById('measure-id').value = item.id;
     document.getElementById('measure-title').textContent = item.name;
-    document.getElementById('measure-price').textContent = item.price + ' · ' + item.left + ' left';
+    document.getElementById('measure-title').prepend(...foodMark(item));
     document.getElementById('measure-label').textContent = volume ? 'Millilitres (ml)' : 'Grams (g)';
     document.getElementById('quick').replaceChildren(...[250, 500, 1000].map(size => {
       const button = document.createElement('button');
@@ -244,11 +272,52 @@
       return button;
     }));
     quantity.value = money.value = '';
+    shown = item;
+    // one popup for all: the choice at the top decides what is asked
+    const choices = item.ways.length ? item.ways
+        : [{ key: item.id, label: '', price: item.price, counted: false }];
+    const bar = document.getElementById('by');
+    bar.hidden = !item.ways.length;
+    bar.replaceChildren(...(item.ways.length ? choices : []).map(choice => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = choice.label;
+      const price = document.createElement('small');
+      price.textContent = choice.price;
+      button.appendChild(price);
+      button.dataset.key = choice.key;
+      button.addEventListener('click', () => by(choice));
+      return button;
+    }));
     measure.showModal();
-    quantity.focus();
+    // the way it was sold last time
+    const last = localStorage.getItem('snackBy' + item.id);
+    by(choices.find(choice => String(choice.key) === last) || choices[0]);
   }
+  let shown;
+  const count = document.getElementById('measure-count');
+  function by(choice) {
+    const counted = choice.counted;
+    if (shown.ways.length) localStorage.setItem('snackBy' + shown.id, choice.key);
+    document.querySelectorAll('#by button').forEach(button =>
+        button.classList.value = button.dataset.key === String(choice.key) ? 'btn' : 'btn btn-secondary');
+    document.getElementById('by-count').hidden = !counted;
+    document.getElementById('by-weight').hidden = counted;
+    // the buttons carry the prices where there are several
+    document.getElementById('measure-price').textContent = (shown.ways.length ? choice.left : choice.price + ' · ' + shown.left) + ' left';
+    document.getElementById('measure-id').value = choice.key;
+    count.disabled = !counted;
+    count.value = 1;
+    quantity.disabled = money.disabled = counted;
+    (counted ? count : quantity).focus();
+    if (counted) count.select();
+  }
+  document.getElementById('by-count').addEventListener('click', event => {
+    if (event.target.dataset.add) count.value = Math.max(1, Number(count.value) + Number(event.target.dataset.add));
+  });
   // only what was filled in is sent
   measure.querySelector('form').addEventListener('submit', () => {
+    if (!count.disabled) return;
     quantity.disabled = money.value !== '';
     money.disabled = money.value === '';
   });
