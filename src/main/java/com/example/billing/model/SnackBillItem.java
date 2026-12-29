@@ -26,6 +26,8 @@ public class SnackBillItem implements BillLine {
     @Column(precision = 12, scale = 2)
     private BigDecimal typedAmount; // charged in place of price x quantity, when typed on Edit Bill
 
+    private Integer holds; // on another way of selling: what one took from stock then
+
     public SnackBillItem() {
     }
 
@@ -37,6 +39,29 @@ public class SnackBillItem implements BillLine {
         this.gstRate = item.getGstRate();
         this.quantity = quantity;
         this.unit = item.getUnit();
+    }
+
+    /** So many of another way of selling, at its price; a partner's, or null for the counter. */
+    public static SnackBillItem of(SnackBill bill, SnackItem item, SnackWay way, int quantity, String partner) {
+        SnackBillItem line = new SnackBillItem(bill, item, quantity);
+        line.unit = way.getUnit();
+        line.price = way.priceFor(partner);
+        line.holds = way.getHolds();
+        return line;
+    }
+
+    /** What this many of the line take from stock, in the unit the stock is kept in. */
+    public int stockUsed(int count) {
+        return holds == null ? count : count * holds;
+    }
+
+    /** The name in sales reports, where bags must not be added to kilos. */
+    public String getReportName() {
+        return holds == null ? name : reportName(name, getUnit());
+    }
+
+    public static String reportName(String name, SaleUnit way) {
+        return name + " (" + way.getLabel() + ")";
     }
 
     public SaleUnit getUnit() { return unit != null ? unit : SaleUnit.PIECE; }

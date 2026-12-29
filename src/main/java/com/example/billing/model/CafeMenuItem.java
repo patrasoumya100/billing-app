@@ -12,6 +12,9 @@ public class CafeMenuItem {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private String name;
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private FoodType foodType; // veg where none was chosen
     private String category;
     @Column(precision = 12, scale = 2)
     private BigDecimal price;
@@ -40,6 +43,8 @@ public class CafeMenuItem {
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getName() { return name; }
+    public FoodType getFoodType() { return foodType != null ? foodType : FoodType.VEG; }
+    public void setFoodType(FoodType foodType) { this.foodType = foodType; }
     public void setName(String name) { this.name = name; }
     public String getCategory() { return category; }
     public void setCategory(String category) { this.category = category; }

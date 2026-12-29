@@ -4,6 +4,7 @@ import java.util.stream.Collectors;
 import java.util.Set;
 import java.util.Map;
 import com.example.billing.model.Counter;
+import com.example.billing.model.FoodType;
 import com.example.billing.licence.Features;
 import com.example.billing.service.CustomerAccountService;
 import com.example.billing.service.InvalidCashException;
@@ -41,6 +42,11 @@ public class CafeController {
     @ModelAttribute("ratePartners")
     public List<String> ratePartners() {
         return features.has(com.example.billing.model.Extra.CAFE_ONLINE) ? cafeService.setting().getPartners() : List.of();
+    }
+
+    @ModelAttribute("foodTypes")
+    public FoodType[] foodTypes() {
+        return FoodType.values();
     }
 
     @PostMapping("/menu/rates")

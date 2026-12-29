@@ -12,6 +12,10 @@
     .entry { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 16px; }
     .tick { display: flex; gap: 8px; align-items: center; font-weight: 400; }
     .tick input { width: auto; }
+    .sold-by { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 20px; border: 0; padding: 0; margin: 0 0 12px; }
+    .sold-by small { flex-basis: 100%; }
+    .sold-by legend { font-weight: 600; margin-bottom: 6px; }
+    [hidden] { display: none !important; }
     th select { width: auto; font: inherit; }
     .change { border: 0; padding: 0; margin: 8px 0; }
     .change legend { font-weight: 600; margin-bottom: 8px; }
@@ -44,25 +48,42 @@
 
   <form class="card" th:if="${item != null or adding}" th:action="@{/snacks/items/save}" method="post">
     <h2 th:text="${item != null} ? ${item.name} : 'New item'">New item</h2>
-    <p class="hint" th:if="${item != null}" th:text="|In stock: ${item.stockText}|">In stock</p>
+    <p class="hint" th:if="${item != null}" th:text="|In stock: ${item.stockText}${item.ways.isEmpty() ? '' : ' (' + item.waysText + ')'}|">In stock</p>
     <input type="hidden" name="id" th:value="${item.id}" th:if="${item != null}">
     <div class="entry">
       <div class="field"><label for="barcode">Barcode</label><input type="text" id="barcode" name="barcode" maxlength="64" autocomplete="off" th:value="${item != null ? item.barcode : newCode}"></div>
       <div class="field"><label for="name">Name</label><input type="text" id="name" name="name" maxlength="100" th:value="${item != null ? item.name : ''}" required th:autofocus="${adding}"></div>
       <div class="field"><label for="category">Category</label><input type="text" id="category" name="category" maxlength="40" list="categories" autocomplete="off" placeholder="e.g. Sweets" th:value="${item != null ? item.category : ''}">
         <datalist id="categories"><option th:each="name : ${categories}" th:value="${name}"></option></datalist></div>
-      <div class="field"><label for="unit">Sold by</label>
-        <select id="unit" name="unit">
-          <option th:each="way : ${saleUnits}" th:value="${way.name()}" th:text="${way.label}"
-                  th:attr="data-priced=${way.priced}, data-per=${way.per}, data-step=${way.per > 1} ? '0.001' : '1'"
-                  th:selected="${item != null and item.unit == way}">piece</option>
-        </select></div>
+      <fieldset class="field sold-by"><legend>Food type</legend>
+        <label class="tick" th:each="type : ${foodTypes}"><input type="radio" name="foodType" th:value="${type.name()}" th:checked="${item == null ? type.name() == 'VEG' : item.foodType == type}">
+          <span><th:block th:replace="~{fragments/food :: mark(${type})}"></th:block><th:block th:text="${type.label}">Veg</th:block></span></label>
+      </fieldset>
+      <!-- one way of selling, or piece together with kg or g; the two hidden boxes carry it to the server -->
+      <fieldset class="field sold-by"><legend>Sold by</legend>
+        <label class="tick" th:each="way : ${saleUnits}">
+          <input type="checkbox" class="way" th:value="${way.name()}"
+                 th:attr="data-label=${way.label}, data-many=${way.many}, data-measured=${way.measured}, data-small=${way.small}, data-priced=${way.priced}, data-per=${way.per}, data-step=${way.per > 1} ? '0.001' : '1'"
+                 th:checked="${item == null ? way.name() == 'PIECE' : item.unit == way or item.way(way) != null}">
+          <span th:text="${way.label}">piece</span></label>
+        <small class="hint">Tick every way it is sold. Only one of kg, g, litre and ml.</small>
+        <input type="hidden" id="unit" name="unit">
+              </fieldset>
       <div class="field"><label for="price" id="priceLabel">Price with GST (₹)</label><input type="number" id="price" name="price" min="0" max="100000" step="0.01" th:value="${item != null ? item.price : ''}" required></div>
       <div class="field" th:each="name, at : ${partners}"><label th:for="|rate${at.index}|" th:text="|${name} price (₹)|">Swiggy price</label>
         <input type="number" th:id="|rate${at.index}|" th:name="${'rate|' + name}" min="0" max="100000" step="0.01" placeholder="Same as shop" th:value="${item != null ? item.ownPrice(name) : ''}"></div>
       <div class="field"><label for="gstRate">GST %</label><input type="number" id="gstRate" name="gstRate" min="0" max="40" step="0.01" th:value="${item != null ? item.gstRate : 0}" required></div>
       <div class="field" th:if="${item == null}"><label for="quantity" id="quantityLabel">Opening stock</label><input type="number" id="quantity" name="received" min="0" max="10000000"></div>
       <div class="field"><label for="lowAt" id="lowAtLabel">Alert at or below</label><input type="number" id="lowAt" name="lowAt" min="0" max="100000" th:value="${item != null ? item.lowAtText : ''}"></div>
+    </div>
+    <!-- shown for each extra way of selling that is ticked -->
+    <div class="entry way-fields" th:each="way : ${saleUnits.?[!measured]}" th:attr="data-unit=${way.name()}" hidden>
+      <div class="field"><label class="holds" th:for="|holds-${way.name()}|">One holds</label>
+        <input type="number" class="holds-box" th:id="|holds-${way.name()}|" th:name="${'holds|' + way.name()}" min="1" max="100000" step="1" th:value="${item != null ? item.holdsOf(way) : ''}" required></div>
+      <div class="field"><label th:for="|wayprice-${way.name()}|" th:text="|Price of one ${way.label} (₹)|">Price of one</label>
+        <input type="number" th:id="|wayprice-${way.name()}|" th:name="${'wayprice|' + way.name()}" min="0" max="100000" step="0.01" th:value="${item != null ? item.priceOf(way) : ''}" required></div>
+      <div class="field" th:each="name, at : ${partners}"><label th:for="|wayrate-${way.name()}-${at.index}|" th:text="|${name} price of one ${way.label} (₹)|">Swiggy price</label>
+        <input type="number" th:id="|wayrate-${way.name()}-${at.index}|" th:name="${'wayrate|' + way.name() + '|' + name}" min="0" max="100000" step="0.01" placeholder="Same as shop" th:value="${item != null ? item.ownPriceOf(way, name) : ''}"></div>
     </div>
     <fieldset class="change" th:if="${item != null}" th:attr="data-stock=${item.stockQuantity}, data-text=${item.stockText}">
       <legend>Stock change</legend>
@@ -103,12 +124,12 @@
           </select></th><th></th></tr></thead>
       <tbody>
       <tr th:each="one : ${items}" th:data-status="${one.stockStatus}">
-        <td><span th:text="${one.name}">Item</span> <small class="hint" th:unless="${one.available}">not on sale</small></td>
+        <td><th:block th:replace="~{fragments/food :: mark(${one.foodType})}"></th:block><span th:text="${one.name}">Item</span> <small class="hint" th:unless="${one.available}">not on sale</small></td>
         <td th:text="${one.category != null ? one.category : '-'}">Sweets</td>
         <td th:text="${one.barcode != null ? one.barcode : '-'}">890</td>
-        <td th:text="|${one.price}${one.unit.priceSuffix}|">0</td>
+        <td><span th:text="|${one.price}${one.unit.priceSuffix}|">0</span> <small class="hint" th:each="way : ${one.ways}" th:text="|· ${way.price} per ${way.unit.label}|">· 20 per piece</small></td>
         <td th:text="${one.gstRate}">0</td>
-        <td><strong th:text="${one.stockText}" th:classappend="${one.low} ? 'unsent'">0</strong></td>
+        <td><strong th:text="${one.stockText}" th:classappend="${one.low} ? 'unsent'">0</strong> <small class="hint" th:unless="${one.ways.isEmpty()}" th:text="${one.waysText}">about 9 pieces</small></td>
         <td><span th:text="${one.stockStatus}" th:classappend="${one.stockStatus == 'OK'} ? 'success' : (${one.stockStatus == 'Low'} ? 'unsent' : 'error')">OK</span></td>
         <td><a class="btn btn-secondary" th:href="@{/snacks/items(id=${one.id})}">Open</a></td>
       </tr>
@@ -124,7 +145,7 @@
   function showQuantity() {
     const box = document.getElementById('quantity');
     const way = document.querySelector('input[name="change"]:checked');
-    const { priced, per } = sold.selectedOptions[0].dataset;
+    const { priced, per } = chosen().dataset;
     const unit = priced ? ' (' + priced + ')' : '';
     document.getElementById('quantityLabel').textContent = (way ? way.dataset.label : 'Opening stock') + unit;
     if (!way) return;
@@ -132,10 +153,37 @@
     const { stock, text } = document.querySelector('.change').dataset;
     const word = priced || text.replace(/^[-\d.,]+\s*/, '');
     const show = n => Math.round(n * 1000) / 1000 + (word ? ' ' + word : '');
-    const now = stock / per, typed = Number(box.value);
-    const after = way.value === 'received' ? now + typed : way.value === 'wasted' ? now - typed : typed;
+    const typed = Number(box.value) * per;
+    const after = way.value === 'received' ? Number(stock) + typed : way.value === 'wasted' ? stock - typed : typed;
+    const about = after < 0 ? '' : others().map(other => {
+      const holds = Number(document.getElementById('holds-' + other.value).value);
+      return holds ? ' (about ' + Math.floor(after / holds) + ' ' + other.dataset.many + ')' : '';
+    }).join('');
     document.getElementById('after').textContent = box.value === '' ? ''
-      : after < 0 ? 'There is not that much to waste.' : 'After saving: ' + show(after);
+      : after < 0 ? 'There is not that much to waste.' : 'After saving: ' + show(after / per) + about;
+  }
+  // Sold by: tick every way the item is sold. Stock is kept in the measured one, or else the smallest counted
+  const ways = [...document.querySelectorAll('.way')];
+  const measured = box => box.dataset.measured === 'true';
+  const ticked = () => ways.filter(box => box.checked);
+  const chosen = () => ticked().find(measured) || ticked()[0];
+  const others = () => ticked().filter(box => box !== chosen());
+  function showWays() {
+    const base = chosen();
+    const extra = others().map(box => box.value);
+    document.getElementById('unit').value = base.value;
+    // what is hidden is not sent
+    document.querySelectorAll('.way-fields').forEach(part => {
+      part.hidden = !extra.includes(part.dataset.unit);
+      part.querySelectorAll('input').forEach(input => input.disabled = part.hidden);
+    });
+    ways.filter(box => extra.includes(box.value)).forEach(box => {
+      const name = box.dataset.label;
+      document.querySelector('label[for="holds-' + box.value + '"]').textContent = !measured(base)
+          ? base.dataset.many.charAt(0).toUpperCase() + base.dataset.many.slice(1) + ' in one ' + name
+          : 'One ' + name + (base.dataset.small === 'g' ? ' weighs (g)' : ' holds (ml)');
+    });
+    showQuantity();
   }
   const quantity = document.getElementById('quantity');
   if (quantity) {
@@ -143,16 +191,21 @@
     document.querySelectorAll('input[name="change"]').forEach(way => way.addEventListener('change', showQuantity));
   }
   // the boxes say which unit they are in, so 5 kg is never entered as 5 pieces
-  const sold = document.getElementById('unit');
-  if (sold) {
+  if (ways.length) {
     const show = () => {
-      const { priced, step } = sold.selectedOptions[0].dataset;
+      const { priced, step } = chosen().dataset;
       document.getElementById('priceLabel').textContent = 'Price with GST (₹' + (priced ? ' per ' + priced : '') + ')';
       document.getElementById('lowAtLabel').textContent = 'Alert at or below' + (priced ? ' (' + priced + ')' : '');
       ['quantity', 'lowAt'].forEach(id => document.getElementById(id).step = step);
-      showQuantity();
+      showWays();
     };
-    sold.addEventListener('change', show);
+    ways.forEach(box => box.addEventListener('change', () => {
+      // kg, g, litre and ml are measures of the same stock: only one of them
+      if (box.checked && measured(box)) ways.filter(other => other !== box && measured(other)).forEach(other => other.checked = false);
+      else if (!ticked().length) box.checked = true; // something has to be ticked
+      show();
+    }));
+    document.querySelectorAll('.holds-box').forEach(input => input.addEventListener('input', showQuantity));
     show();
   }
 </script>

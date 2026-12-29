@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!-- the veg, non-veg or egg mark before an item's name; nothing where the item has none -->
+<i th:fragment="mark(type)" th:if="${type != null}" th:class="${'food food-' + type.name()}" role="img"
+   th:title="${type.label}" th:attr="aria-label=${type.label}"></i>
+</body>
+</html>

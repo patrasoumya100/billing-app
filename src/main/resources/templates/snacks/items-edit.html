@@ -17,6 +17,7 @@
     #table input { width: 100%; min-width: 84px; text-align: right; }
     #table tr.changed td { background: #fffbeb; }
     #table small { display: block; white-space: nowrap; }
+    #table .food-pick { min-width: 110px; }
     .who { display: flex; gap: 6px; min-width: 380px; }
     #table .who input, #table .who select { text-align: left; min-width: 0; }
     .who input:first-child { flex: 2; }
@@ -43,15 +44,25 @@
     </div>
     <div class="card card-flush">
       <table id="table">
-        <thead><tr><th>Item</th><th>Price (₹)</th><th th:each="partner : ${partners}" th:text="|${partner} (₹)|">Swiggy (₹)</th>
+        <thead><tr><th>Item</th><th>Food type</th><th>Price (₹)</th><th th:each="partner : ${partners}" th:text="|${partner} (₹)|">Swiggy (₹)</th>
           <th>GST %</th><th>In stock</th><th>Add stock</th><th>Alert at</th></tr></thead>
         <tbody>
         <tr th:each="one : ${items}" th:data-name="${one.name}" th:data-group="${one.category}">
           <td><span th:text="${one.name}">Item</span>
             <small class="hint" th:text="|${one.category != null ? one.category + ' · ' : ''}per ${one.unit.priced == '' ? 'piece' : one.unit.priced}|">per piece</small></td>
+          <td th:with="key=${'food|' + one.id}, was=${one.foodType.name()}">
+            <select class="food-pick" th:name="${key}" th:aria-label="|Food type of ${one.name}|" th:attr="data-was=${was}">
+              <option th:each="type : ${foodTypes}" th:value="${type.name()}" th:text="${type.label}"
+                      th:selected="${(typed.get(key) != null ? typed.get(key) : was) == type.name()}">Veg</option>
+            </select></td>
           <td th:with="key=${'price|' + one.id}, was=${one.price + ''}">
             <input type="number" min="0" max="100000" step="0.01" required th:name="${key}" th:aria-label="|Price of ${one.name}|"
-                   th:data-was="${was}" th:value="${typed.get(key) != null ? typed.get(key) : was}"></td>
+                   th:data-was="${was}" th:value="${typed.get(key) != null ? typed.get(key) : was}">
+            <th:block th:each="way : ${one.ways}" th:with="each=${'way|' + way.unit.name() + '|' + one.id}, old=${way.price + ''}">
+              <small class="hint" th:text="|a ${way.unit.label}|">a piece</small>
+              <input type="number" min="0" max="100000" step="0.01" required th:name="${each}" th:aria-label="|Price of one ${way.unit.label} of ${one.name}|"
+                     th:data-was="${old}" th:value="${typed.get(each) != null ? typed.get(each) : old}">
+            </th:block></td>
           <td th:each="partner : ${partners}" th:with="key=${'rate|' + partner + '|' + one.id}, was=${one.ownPrice(partner) != null ? one.ownPrice(partner) + '' : ''}">
             <input type="number" min="0" max="100000" step="0.01" placeholder="Shop" th:name="${key}" th:aria-label="|${partner} price of ${one.name}|"
                    th:data-was="${was}" th:value="${typed.get(key) != null ? typed.get(key) : was}"></td>
@@ -82,6 +93,9 @@
             </select>
           </div>
         </td>
+        <td><select class="food-pick" data-field="food" aria-label="Food type of new item">
+            <option th:each="type : ${foodTypes}" th:value="${type.name()}" th:text="${type.label}">Veg</option>
+          </select></td>
         <td><input type="number" data-field="price" min="0" max="100000" step="0.01" aria-label="Price of new item"></td>
         <td th:each="partner : ${partners}"><input type="number" th:attr="data-field=${'rate|' + partner}" min="0" max="100000" step="0.01" placeholder="Shop" th:aria-label="|${partner} price of new item|"></td>
         <td><input type="number" data-field="gst" min="0" max="40" step="0.01" value="0" aria-label="GST of new item"></td>
@@ -117,7 +131,7 @@
   const changed = box => box.value !== (box.dataset.was ?? '') || box.validity.badInput;
   function mark() {
     rows().forEach(row => row.classList.toggle('changed',
-        row.classList.contains('new') ? filled(row) : [...row.querySelectorAll('input')].some(changed)));
+        row.classList.contains('new') ? filled(row) : [...row.querySelectorAll('input, select')].some(changed)));
     const added = rows().filter(row => row.matches('.new.changed')).length;
     const edited = rows().filter(row => row.matches('.changed:not(.new)')).length;
     document.getElementById('count').textContent = [
@@ -162,7 +176,7 @@
   });
   body.addEventListener('input', mark);
   body.addEventListener('change', event => {
-    if (event.target.matches('select')) steps(event.target.closest('tr'));
+    if (event.target.matches('select[data-field="unit"]')) steps(event.target.closest('tr'));
   });
   body.addEventListener('focusin', event => { if (event.target.matches('input')) event.target.select(); });
   // Enter goes down the column, so a half-filled table is not saved by it

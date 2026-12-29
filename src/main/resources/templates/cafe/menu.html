@@ -9,6 +9,7 @@
     /* items and stock in one table: small boxes, so it fits a laptop */
     .menu th, .menu td { padding: 8px 4px; }
     .menu td input { margin: 0; padding: 8px; }
+    .menu td select { width: 96px; margin: 0; padding: 8px 4px; }
     .menu td input[type="number"] { width: 68px; }
     .menu td input.name { width: 150px; }
     .menu td input[list] { width: 100px; }
@@ -34,7 +35,7 @@
   <form th:action="@{/cafe/menu/save}" method="post">
     <div class="card card-flush">
       <table class="menu">
-        <thead><tr><th>Item</th><th>Category</th><th>Price (₹)</th><th>GST %</th><th>On sale</th><th th:text="${ratePartners.isEmpty()} ? 'Options' : 'Options &amp; partner prices'">Options</th>
+        <thead><tr><th>Item</th><th>Food type</th><th>Category</th><th>Price (₹)</th><th>GST %</th><th>On sale</th><th th:text="${ratePartners.isEmpty()} ? 'Options' : 'Options &amp; partner prices'">Options</th>
           <th:block th:if="${stock}"><th>Count stock</th><th>In stock</th><th>Actual count</th><th>Alert at</th><th>Received</th><th>Wasted</th><th>
             <select id="status" aria-label="Show status">
               <option value="">Status: All</option>
@@ -47,6 +48,9 @@
             <input type="hidden" class="item-id" th:name="items[__${row.index}__].id" th:value="${item.id}">
             <input type="text" class="name" aria-label="Item name" required th:name="items[__${row.index}__].name" th:value="${item.name}">
           </td>
+          <td><select aria-label="Food type" th:name="items[__${row.index}__].foodType">
+            <option th:each="type : ${foodTypes}" th:value="${type.name()}" th:text="${type.label}" th:selected="${item.foodType == type}">Veg</option>
+          </select></td>
           <td><input type="text" aria-label="Category" list="categories" th:name="items[__${row.index}__].category" th:value="${item.category}"></td>
           <td><input type="number" step="0.01" min="0" aria-label="Price" required th:name="items[__${row.index}__].price" th:value="${item.price}"></td>
           <td><input type="number" step="0.01" min="0" max="100" aria-label="GST percent" required th:name="items[__${row.index}__].gstRate" th:value="${item.gstRate}"></td>
@@ -98,6 +102,9 @@
   <template id="newRow">
     <tr>
       <td><input type="text" class="name" name="items[__i__].name" aria-label="Item name" placeholder="New item" required></td>
+      <td><select name="items[__i__].foodType" aria-label="Food type">
+        <option th:each="type : ${foodTypes}" th:value="${type.name()}" th:text="${type.label}">Veg</option>
+      </select></td>
       <td><input type="text" name="items[__i__].category" aria-label="Category" list="categories"></td>
       <td><input type="number" step="0.01" min="0" name="items[__i__].price" aria-label="Price" required></td>
       <td><input type="number" step="0.01" min="0" max="100" name="items[__i__].gstRate" aria-label="GST percent" value="5" required></td>

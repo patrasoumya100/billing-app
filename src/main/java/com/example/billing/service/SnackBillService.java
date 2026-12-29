@@ -13,6 +13,7 @@ import com.example.billing.model.SaleUnit;
 import com.example.billing.model.SnackBill;
 import com.example.billing.model.SnackBillItem;
 import com.example.billing.model.SnackItem;
+import com.example.billing.model.SnackWay;
 import com.example.billing.repository.SnackBillRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,14 +57,60 @@ public class SnackBillService {
         }
     }
 
-    /** Adds one piece to the cart, refusing what is not on sale or not in stock. */
+    /*
+     * A cart is keyed by item id, counted in the unit its stock is kept in. Another way of selling the same
+     * item (by the bag, say) is a line of its own, under a key below zero that names both.
+     */
+    public static long wayKey(Long itemId, SaleUnit way) {
+        return -(itemId * 10 + way.ordinal());
+    }
+
+    public static boolean isWayKey(Long key) {
+        return key < 0;
+    }
+
+    public static Long itemOf(Long key) {
+        return isWayKey(key) ? -key / 10 : key;
+    }
+
+    private static SnackWay wayOf(SnackItem item, Long key) {
+        return item.way(SaleUnit.values()[(int) (-key % 10)]);
+    }
+
+    /** Adds one to the cart, refusing what is not on sale or not in stock. */
     @Transactional(readOnly = true)
-    public void add(Map<Long, Integer> cart, Long itemId) {
-        SnackItem item = onSale(itemId);
-        if (item.getUnit().isMeasured()) {
+    public void add(Map<Long, Integer> cart, Long key) {
+        add(cart, key, 1);
+    }
+
+    /** So many of what is counted. */
+    @Transactional(readOnly = true)
+    public void add(Map<Long, Integer> cart, Long key, int count) {
+        SnackItem item = onSale(itemOf(key));
+        if (isWayKey(key)) {
+            if (wayOf(item, key) == null) {
+                throw new InvalidSnackException(item.getName() + " is no longer sold that way.");
+            }
+        } else if (item.getUnit().isMeasured()) {
             throw new InvalidSnackException("Enter how much " + item.getName() + " is wanted.");
         }
-        put(cart, item, 1);
+        if (count <= 0 || count > 1000) {
+            throw new InvalidSnackException("Enter how many " + item.getName() + " are wanted.");
+        }
+        put(cart, item, key, count);
+    }
+
+    /** What the cart's lines of this item take from its stock, leaving out one of them. */
+    private static long taken(Map<Long, Integer> cart, SnackItem item, Long except) {
+        long taken = 0;
+        for (Map.Entry<Long, Integer> line : cart.entrySet()) {
+            Long key = line.getKey();
+            if (itemOf(key).equals(item.getId()) && !key.equals(except)) {
+                SnackWay way = isWayKey(key) ? wayOf(item, key) : null;
+                taken += isWayKey(key) ? way == null ? 0 : (long) line.getValue() * way.getHolds() : line.getValue();
+            }
+        }
+        return taken;
     }
 
     /**
@@ -101,7 +148,7 @@ public class SnackBillService {
             throw new InvalidSnackException("Enter how much " + item.getName() + " is wanted.");
         }
         int before = cart.getOrDefault(itemId, 0);
-        put(cart, item, more);
+        put(cart, item, itemId, more);
         if (byMoney || charges.containsKey(itemId)) {
             BigDecimal sofar = charges.getOrDefault(itemId, unit.amount(item.priceFor(partner), before));
             charges.put(itemId, sofar.add(byMoney ? paid : unit.amount(item.priceFor(partner), more)));
@@ -116,19 +163,21 @@ public class SnackBillService {
         return item;
     }
 
-    private static void put(Map<Long, Integer> cart, SnackItem item, int more) {
-        int wanted = cart.getOrDefault(item.getId(), 0) + more;
-        if (wanted > item.getStockQuantity()) {
+    private static void put(Map<Long, Integer> cart, SnackItem item, Long key, int more) {
+        int wanted = cart.getOrDefault(key, 0) + more;
+        // every way of selling comes from the same stock
+        long each = isWayKey(key) ? wayOf(item, key).getHolds() : 1;
+        if (taken(cart, item, key) + wanted * each > item.getStockQuantity()) {
             throw new InvalidSnackException(item.getStockQuantity() <= 0
                     ? item.getName() + " is out of stock. Enter what arrived under Inventory."
                     : "Only " + item.getStockText() + " " + item.getName() + " in stock.");
         }
-        cart.put(item.getId(), wanted);
+        cart.put(key, wanted);
     }
 
     /** One piece off; a weighed or measured line goes altogether. */
     public void takeOne(Map<Long, Integer> cart, Long itemId) {
-        boolean whole = itemService.item(itemId).getUnit().isMeasured();
+        boolean whole = !isWayKey(itemId) && itemService.item(itemId).getUnit().isMeasured();
         cart.computeIfPresent(itemId, (id, quantity) -> !whole && quantity > 1 ? quantity - 1 : null);
     }
 
@@ -144,13 +193,30 @@ public class SnackBillService {
 
     @Transactional(readOnly = true)
     public List<CartLine> lines(Map<Long, Integer> cart, Map<Long, BigDecimal> charges, String partner) {
-        return cart.entrySet().stream().map(entry -> {
-            SnackItem item = itemService.item(entry.getKey());
-            BigDecimal amount = charges.containsKey(item.getId()) ? charges.get(item.getId())
+        Map<Long, Integer> kept = sellable(cart);
+        return kept.entrySet().stream().map(entry -> {
+            Long key = entry.getKey();
+            SnackItem item = itemService.item(itemOf(key));
+            // as many as the stock allows beside the item's other lines
+            long free = Math.max(0, item.getStockQuantity() - taken(kept, item, key));
+            if (isWayKey(key)) {
+                SnackWay way = wayOf(item, key);
+                BigDecimal price = way.priceFor(partner);
+                return new CartLine(key, item.getName(), entry.getValue(), price,
+                        way.getUnit().amount(price, entry.getValue()), (int) (free / way.getHolds()), way.getUnit());
+            }
+            BigDecimal amount = charges.containsKey(key) ? charges.get(key)
                     : item.getUnit().amount(item.priceFor(partner), entry.getValue());
-            return new CartLine(item.getId(), item.getName(), entry.getValue(), item.priceFor(partner), amount,
-                    item.getStockQuantity(), item.getUnit());
+            return new CartLine(key, item.getName(), entry.getValue(), item.priceFor(partner), amount,
+                    (int) free, item.getUnit());
         }).toList();
+    }
+
+    /** The cart without ways of selling that an item has since lost. */
+    private Map<Long, Integer> sellable(Map<Long, Integer> cart) {
+        Map<Long, Integer> kept = new LinkedHashMap<>(cart);
+        kept.keySet().removeIf(key -> isWayKey(key) && wayOf(itemService.item(itemOf(key)), key) == null);
+        return kept;
     }
 
     public SnackBill pay(Map<Long, Integer> cart, String payment) {
@@ -203,17 +269,24 @@ public class SnackBillService {
         if (online && billRepository.existsByPaymentAndPartnerOrderNoAndStatus(payment, number, SnackBill.PAID)) {
             throw new InvalidSnackException(payment + " order " + number + " is already billed.");
         }
-        if (cart.isEmpty()) {
+        Map<Long, Integer> buying = sellable(cart);
+        if (buying.isEmpty()) {
             throw new InvalidSnackException("Scan an item first.");
         }
         SnackBill bill = new SnackBill();
-        cart.forEach((itemId, quantity) -> {
-            itemService.sell(itemId, quantity);
-            SnackBillItem line = new SnackBillItem(bill, itemService.item(itemId), quantity);
-            if (online) {
-                line.setPrice(itemService.item(itemId).priceFor(payment));
+        buying.forEach((key, quantity) -> {
+            SnackItem item = itemService.item(itemOf(key));
+            SnackBillItem line;
+            if (isWayKey(key)) {
+                line = SnackBillItem.of(bill, item, wayOf(item, key), quantity, online ? payment : null);
+            } else {
+                line = new SnackBillItem(bill, item, quantity);
+                if (online) {
+                    line.setPrice(item.priceFor(payment));
+                }
             }
-            line.setTypedAmount(charges.get(itemId));
+            itemService.sell(item.getId(), line.stockUsed(quantity));
+            line.setTypedAmount(charges.get(key));
             bill.getItems().add(line);
         });
         bill.setBillNo(itemService.nextBillNo());
@@ -257,7 +330,7 @@ public class SnackBillService {
         if (bill.isCancelled()) {
             throw new InvalidSnackException("This bill is already cancelled.");
         }
-        bill.getItems().forEach(line -> itemService.sell(line.getItemId(), -line.getQuantity()));
+        bill.getItems().forEach(line -> itemService.sell(line.getItemId(), -line.stockUsed(line.getQuantity())));
         bill.setStatus(SnackBill.CANCELLED);
     }
 
@@ -297,7 +370,8 @@ public class SnackBillService {
         SnackBill bill = paidBill(id);
         for (SnackBillItem line : List.copyOf(bill.getItems())) {
             Correction correction = corrections.get(line.getId());
-            itemService.sell(line.getItemId(), correction.quantity() - line.getQuantity());
+            itemService.sell(line.getItemId(),
+                    line.stockUsed(correction.quantity()) - line.stockUsed(line.getQuantity()));
             if (correction.quantity() == 0) {
                 bill.getItems().remove(line);
             } else {
@@ -336,7 +410,7 @@ public class SnackBillService {
     public ChannelSales channels(LocalDate from, LocalDate to) {
         return ChannelSales.of(billsBetween(from, to).stream().filter(SnackBill::isPaid)
                 .flatMap(bill -> bill.getItems().stream().map(item -> new ChannelSales.Line(
-                        bill.getPartnerOrderNo() != null ? bill.getPayment() : ChannelSales.COUNTER, item.getName(),
+                        bill.getPartnerOrderNo() != null ? bill.getPayment() : ChannelSales.COUNTER, item.getReportName(),
                         item.getQuantity(), item.getAmount(), item.getUnit()::show)))
                 .toList());
     }
@@ -352,7 +426,8 @@ public class SnackBillService {
         for (SnackBill bill : paid) {
             byPayment.merge(bill.getPayment(), bill.getTotal(), BigDecimal::add);
             for (SnackBillItem line : bill.getItems()) {
-                items.merge(line.getName(), new CafeSales.ItemSold(line.getName(), line.getQuantity(), line.getAmount()),
+                items.merge(line.getReportName(),
+                        new CafeSales.ItemSold(line.getReportName(), line.getQuantity(), line.getAmount()),
                         (a, b) -> new CafeSales.ItemSold(a.name(), a.quantity() + b.quantity(), a.amount().add(b.amount())));
             }
             // added up bill by bill, so the report agrees with the invoices
@@ -377,8 +452,14 @@ public class SnackBillService {
                         bill.getCustomerName(), bill.getCustomerPhone()))
                 .toList();
         // grams and pieces cannot be compared, so a shop that weighs ranks by money
-        return SalesTrends.of(sales(from, to), itemService.items().stream().map(SnackItem::getName).toList(),
-                paid, from, to, units(from, to).values().stream().anyMatch(SaleUnit::isMeasured), overview(from, to));
+        Map<String, SaleUnit> units = units(from, to);
+        // sold only by the bag, say, is still sold
+        List<String> names = itemService.items().stream().map(SnackItem::getName)
+                .filter(name -> Arrays.stream(SaleUnit.values())
+                        .noneMatch(way -> units.containsKey(SnackBillItem.reportName(name, way))))
+                .toList();
+        return SalesTrends.of(sales(from, to), names,
+                paid, from, to, units.values().stream().anyMatch(SaleUnit::isMeasured), overview(from, to));
     }
 
     private SalesOverview overview(LocalDate from, LocalDate to) {
@@ -406,7 +487,7 @@ public class SnackBillService {
     public Map<String, SaleUnit> units(LocalDate from, LocalDate to) {
         Map<String, SaleUnit> units = new HashMap<>();
         billsBetween(from, to).stream().filter(SnackBill::isPaid).flatMap(bill -> bill.getItems().stream())
-                .forEach(line -> units.put(line.getName(), line.getUnit()));
+                .forEach(line -> units.put(line.getReportName(), line.getUnit()));
         return units;
     }
 
@@ -489,24 +570,35 @@ public class SnackBillService {
         List<BigDecimal> shop = new ArrayList<>(), typed = new ArrayList<>();
         List<SnackBillItem> lines = new ArrayList<>();
         for (SnackItem item : itemService.items()) {
-            String wanted = fields.getOrDefault("quantity|" + item.getId(), "").trim();
-            if (wanted.isEmpty() || wanted.equals("0")) {
-                continue;
+            List<Long> keys = new ArrayList<>(List.of(item.getId()));
+            item.getWays().forEach(way -> keys.add(wayKey(item.getId(), way.getUnit())));
+            for (Long key : keys) {
+                String name = isWayKey(key)
+                        ? SnackBillItem.reportName(item.getName(), wayOf(item, key).getUnit()) : item.getName();
+                String wanted = fields.getOrDefault("quantity|" + key, "").trim();
+                if (wanted.isEmpty() || wanted.equals("0")) {
+                    continue;
+                }
+                int quantity;
+                try {
+                    quantity = Integer.parseInt(wanted);
+                } catch (NumberFormatException e) {
+                    quantity = 0;
+                }
+                if (quantity <= 0 || quantity > (isWayKey(key) ? 1000 : 1_000_000)) {
+                    throw new InvalidSnackException("Enter a whole quantity for " + name + ".");
+                }
+                SnackBillItem line;
+                if (isWayKey(key)) {
+                    line = SnackBillItem.of(bill, item, wayOf(item, key), quantity, bill.getPayment());
+                } else {
+                    line = new SnackBillItem(bill, item, quantity);
+                    line.setPrice(item.priceFor(bill.getPayment()));
+                }
+                lines.add(line);
+                shop.add(line.getAmount());
+                typed.add(lineAmount(fields.get("amount|" + key), name));
             }
-            int quantity;
-            try {
-                quantity = Integer.parseInt(wanted);
-            } catch (NumberFormatException e) {
-                quantity = 0;
-            }
-            if (quantity <= 0 || quantity > 1_000_000) {
-                throw new InvalidSnackException("Enter a whole quantity for " + item.getName() + ".");
-            }
-            SnackBillItem line = new SnackBillItem(bill, item, quantity);
-            line.setPrice(item.priceFor(bill.getPayment()));
-            lines.add(line);
-            shop.add(line.getAmount());
-            typed.add(lineAmount(fields.get("amount|" + item.getId()), item.getName()));
         }
         if (lines.isEmpty()) {
             throw new InvalidSnackException("Enter the quantity of at least one item.");
@@ -517,7 +609,7 @@ public class SnackBillService {
         } catch (IllegalArgumentException e) {
             throw new InvalidSnackException(e.getMessage());
         }
-        lines.forEach(line -> itemService.sell(line.getItemId(), line.getQuantity()));
+        lines.forEach(line -> itemService.sell(line.getItemId(), line.stockUsed(line.getQuantity())));
         spread(lines, amounts);
         bill.getItems().addAll(lines);
         return bill;
