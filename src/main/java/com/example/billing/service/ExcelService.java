@@ -83,7 +83,8 @@ public class ExcelService {
     public byte[] cafeStock(List<CafeMenuItem> items) {
         List<Object[]> rows = items.stream().map(item -> new Object[]{item.getName(),
                 item.getCategory() != null ? item.getCategory() : "",
-                item.isTrackStock() ? (Object) item.getStockQuantity() : "-", item.getStockStatus()}).toList();
+                item.isTrackStock() ? item.getUnit().isMeasured() ? item.getStockText() : (Object) item.getStockQuantity() : "-",
+                item.getStockStatus()}).toList();
         return workbook("Stock", new String[]{"Item", "Category", "In Stock", "Status"}, rows, null);
     }
 

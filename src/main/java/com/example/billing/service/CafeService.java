@@ -9,6 +9,9 @@ import com.example.billing.model.CafeTable;
 import com.example.billing.repository.CafeBillRepository;
 import com.example.billing.repository.CafeMenuItemRepository;
 import com.example.billing.repository.CafeSettingRepository;
+import com.example.billing.repository.CafeStockEntryRepository;
+import com.example.billing.model.SaleUnit;
+import com.example.billing.model.SnackWay;
 import com.example.billing.repository.CafeTableRepository;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -35,8 +38,11 @@ public class CafeService implements ApplicationRunner {
     private final CafeBillRepository billRepository;
 
     private final CafeStockService stockService;
+    private final CafeStockEntryRepository entryRepository;
     public CafeService(CafeMenuItemRepository menuRepository, CafeTableRepository tableRepository,
-                       CafeSettingRepository settingRepository, CafeBillRepository billRepository, CafeStockService stockService) {
+                       CafeSettingRepository settingRepository, CafeBillRepository billRepository, CafeStockService stockService,
+                       CafeStockEntryRepository entryRepository) {
+        this.entryRepository = entryRepository;
         this.stockService = stockService;
         this.billRepository = billRepository;
         this.menuRepository = menuRepository;
@@ -109,7 +115,13 @@ public class CafeService implements ApplicationRunner {
             if (MenuOption.parse(item.getAddOns()).stream().anyMatch(extra -> extra.takes() > 1)) {
                 throw new InvalidCafeException("Only variations of " + item.getName() + " can say how much stock they take.");
             }
-            if (item.getLowAt() != null && (item.getLowAt() < 0 || item.getLowAt() > 100_000)) {
+            takeSoldBy(item);
+            if (item.isAsked() && (item.getVariations() != null || item.getAddOns() != null)) {
+                throw new InvalidCafeException(item.getName() + " is sold by " + item.getUnit().getLabel()
+                        + (item.getWays().isEmpty() ? "" : " and more")
+                        + ", so it cannot also have variations or add-ons. Clear them under Options.");
+            }
+            if (item.getLowAt() != null && (item.getLowAt() < 0 || item.getLowAt() > 10_000_000)) {
                 throw new InvalidCafeException("Enter a whole number to alert at for " + item.getName() + ".");
             }
         }
@@ -124,6 +136,81 @@ public class CafeService implements ApplicationRunner {
         items.forEach(CafeService::takeRates);
         menuRepository.deleteAllById(removedIds);
         menuRepository.saveAll(items);
+    }
+
+    /** Puts the Sold by of a row onto the item; a row that did not send it keeps what is saved. */
+    private void takeSoldBy(CafeMenuItem item) {
+        CafeMenuItem saved = item.getId() == null ? null : menuRepository.findById(item.getId()).orElse(null);
+        if (item.getSoldBy() == null) {
+            if (saved != null && saved != item) {
+                item.setUnit(saved.getUnit());
+                item.setWays(saved.getWays());
+            }
+            return;
+        }
+        SaleUnit unit = unit(item.getSoldBy(), item);
+        List<SnackWay> ways = new ArrayList<>();
+        for (String key : item.getWayPrice().keySet()) {
+            SaleUnit sold = unit(key, item);
+            // stock is counted in the weight, or else in the smallest counted one
+            if (sold.isMeasured() || !unit.isMeasured() && sold.compareTo(unit) <= 0) {
+                throw new InvalidCafeException(item.getName() + ": that combination of Sold by is not possible.");
+            }
+            String per = unit.isMeasured() ? unit.getSmall() : unit.getMany();
+            int holds;
+            BigDecimal price;
+            try {
+                holds = Integer.parseInt(clean(item.getWayHolds().get(key)));
+            } catch (NumberFormatException e) {
+                holds = 0;
+            }
+            if (holds < 1 || holds > 100_000) {
+                throw new InvalidCafeException(item.getName() + ": enter how much one " + sold.getLabel()
+                        + " holds, in " + per + ".");
+            }
+            try {
+                price = PartnerRates.price(item.getWayPrice().get(key));
+            } catch (IllegalArgumentException e) {
+                price = null;
+            }
+            if (price == null) {
+                throw new InvalidCafeException(item.getName() + ": enter the price of one " + sold.getLabel() + ".");
+            }
+            SnackWay way = new SnackWay(sold, holds, price);
+            SnackWay before = saved == null ? null : saved.way(sold);
+            if (before != null) {
+                way.setPartnerRates(before.getPartnerRates()); // partners not on the screen keep theirs
+            }
+            item.getWayRate().forEach((name, typed) -> {
+                if (name.startsWith(key + "|")) {
+                    String partner = name.substring(key.length() + 1);
+                    try {
+                        way.setPartnerRates(PartnerRates.with(way.getPartnerRates(), partner,
+                                new PartnerRates.Rate(PartnerRates.price(typed), "", "")));
+                    } catch (IllegalArgumentException e) {
+                        throw new InvalidCafeException(partner + " price of " + item.getName() + ": " + e.getMessage());
+                    }
+                }
+            });
+            ways.add(way);
+        }
+        // 10 pieces must not turn into 10 grams
+        if (saved != null && saved.getUnit() != unit
+                && (saved.getUnit().isMeasured() || unit.isMeasured() || !ways.isEmpty())
+                && (saved.getStockQuantity() != 0 || entryRepository.existsByMenuItemId(saved.getId()))) {
+            throw new InvalidCafeException(item.getName() + " already has stock or sales, so what its stock is "
+                    + "counted in cannot change. Add a new item instead.");
+        }
+        item.setUnit(unit);
+        item.setWays(ways);
+    }
+
+    private static SaleUnit unit(String name, CafeMenuItem item) {
+        try {
+            return SaleUnit.valueOf(name);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidCafeException("Choose how " + item.getName() + " is sold.");
+        }
     }
 
     /** Puts the partner prices typed on a row onto the item. Partners not on the screen keep theirs. */
@@ -173,6 +260,12 @@ public class CafeService implements ApplicationRunner {
         }
         int filled = 0;
         for (CafeMenuItem item : menuRepository.findAll()) {
+            for (SnackWay way : item.getWays()) {
+                if (way.ownPrice(partner) == null) {
+                    way.setPartnerRates(PartnerRates.with(way.getPartnerRates(), partner,
+                            new PartnerRates.Rate(PartnerRates.markUp(way.getPrice(), more), "", "")));
+                }
+            }
             PartnerRates.Rate rate = PartnerRates.of(item.getPartnerRates(), partner);
             if (rate.price() != null) {
                 continue;
@@ -204,10 +297,14 @@ public class CafeService implements ApplicationRunner {
             for (CafeMenuItem row : rows) {
                 Integer level = levels.get(row);
                 if (row.getId() != null && !removedIds.contains(row.getId())) {
-                    if (level != null && (level < 0 || level > 100_000)) {
+                    if (row.getLowText() != null) {
+                        level = row.getLowText().isBlank() ? null : CafeStockService.number(row.getLowText(), row);
+                    }
+                    if (level != null && (level < 0 || level > (row.getUnit().isMeasured() ? 10_000_000 : 100_000))) {
                         throw new InvalidCafeException("Enter a whole number to alert at for " + row.getName() + ".");
                     }
-                    menuRepository.findById(row.getId()).ifPresent(saved -> saved.setLowAt(level));
+                    Integer alert = level;
+                    menuRepository.findById(row.getId()).ifPresent(saved -> saved.setLowAt(alert));
                 }
             }
             List<Long> shown = new ArrayList<>();

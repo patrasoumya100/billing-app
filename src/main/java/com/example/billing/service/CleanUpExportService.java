@@ -97,7 +97,7 @@ public class CleanUpExportService {
                         .map(b -> row(b.isPaid() ? b.getPaidAt() : b.getCancelledAt(), b.getBillNo(), b.getTableName(),
                                 b.getStatus(), b.getPayment() == null || b.getPartnerOrderNo() == null
                                         ? b.getPaymentSummary() : b.getPayment() + " " + b.getPartnerOrderNo(), b.getItems().stream()
-                                        .map(i -> i.getQuantity() + " x " + i.getName())
+                                        .map(i -> i.getQuantityText() + " x " + i.getName())
                                         .collect(Collectors.joining(", ")), b.getTotal(), b.getCustomerName(), b.getCustomerPhone())),
                         "Date", "Bill No", "Table", "Status", "Paid By", "Items", "Total", "Customer", "Phone"));
                 sheets.add(sheet("Cafe Removed Items", cafeRemovalRepository.findByRemovedAtBetweenOrderById(

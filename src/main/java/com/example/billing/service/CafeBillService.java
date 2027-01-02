@@ -74,12 +74,28 @@ public class CafeBillService {
     /** {@code channel} is the partner a new takeaway order is for, whose prices it takes. */
     public CafeBill add(Long billId, Long tableId, Long menuItemId, String variation, List<String> addOns,
                         String channel) {
+        return add(billId, tableId, menuItemId, variation, addOns, channel, null, null);
+    }
+
+    /**
+     * {@code sold} is the way it is bought, for an item sold in more than one; {@code quantity} is how many,
+     * or how many grams or ml of what is weighed.
+     */
+    public CafeBill add(Long billId, Long tableId, Long menuItemId, String variation, List<String> addOns,
+                        String channel, String sold, String quantity) {
         CafeMenuItem item = menuRepository.findById(menuItemId)
                 .filter(CafeMenuItem::isAvailable)
                 .orElseThrow(() -> new InvalidCafeException("That item is not available."));
-        int takes = item.variationsFor(null).stream().filter(option -> option.name().equals(variation))
-                .mapToInt(MenuOption::takes).findFirst().orElse(1);
-        stockService.requireStock(menuItemId, takes);
+        SnackWay way = null;
+        if (sold != null && !sold.isBlank() && !sold.equals(item.getUnit().name())) {
+            way = item.getWays().stream().filter(one -> one.getUnit().name().equals(sold)).findFirst()
+                    .orElseThrow(() -> new InvalidCafeException("Choose how " + item.getName() + " is sold."));
+        }
+        SaleUnit unit = way != null ? way.getUnit() : item.getUnit();
+        int takes = way != null ? way.getHolds() : item.variationsFor(null).stream()
+                .filter(option -> option.name().equals(variation)).mapToInt(MenuOption::takes).findFirst().orElse(1);
+        int more = amountWanted(item, unit, quantity);
+        stockService.requireStock(menuItemId, more * takes);
         CafeBill bill;
         if (billId != null) {
             bill = openBill(billId);
@@ -89,8 +105,8 @@ public class CafeBillService {
             bill = start(null);
             bill.setChannel(partner(channel));
         }
-        String name = item.getName();
-        BigDecimal price = item.priceFor(bill.getChannel());
+        String name = way == null ? item.getName() : item.getName() + " (" + unit.getLabel() + ")";
+        BigDecimal price = way == null ? item.priceFor(bill.getChannel()) : way.priceFor(bill.getChannel());
         List<MenuOption> variations = item.variationsFor(bill.getChannel());
         if (!variations.isEmpty()) {
             MenuOption chosen = variations.stream().filter(option -> option.name().equals(variation)).findFirst()
@@ -107,20 +123,38 @@ public class CafeBillService {
         String title = name;
         BigDecimal each = price;
         CafeBillItem line = bill.getItems().stream()
-                .filter(existing -> existing.sameAs(title, each, item.getGstRate(), null) && existing.getHolds() == takes)
+                .filter(existing -> existing.sameAs(title, each, item.getGstRate(), null) && existing.getHolds() == takes && existing.getUnit() == unit)
                 .findFirst().orElse(null);
         if (line == null) {
             line = new CafeBillItem(bill, item);
             line.choose(title, each);
             line.setHolds(takes);
+            line.setUnit(unit);
             bill.getItems().add(line);
         }
-        line.setQuantity(line.getQuantity() + 1);
+        line.setQuantity(line.getQuantity() + more);
         bill.ordered(LocalDateTime.now());
-        if (stockService.take(item.getId(), takes)) {
-            line.setStockTaken(line.getStockTaken() + takes);
+        if (stockService.take(item.getId(), more * takes)) {
+            line.setStockTaken(line.getStockTaken() + more * takes);
         }
         return billRepository.save(bill);
+    }
+
+    private static int amountWanted(CafeMenuItem item, SaleUnit unit, String typed) {
+        if (!unit.isMeasured() && (typed == null || typed.isBlank())) {
+            return 1;
+        }
+        int more;
+        try {
+            more = Integer.parseInt(typed.trim());
+        } catch (NumberFormatException | NullPointerException e) {
+            more = 0;
+        }
+        if (more <= 0 || more > (unit.isMeasured() ? 1_000_000 : 1000)) {
+            throw new InvalidCafeException("Enter how much " + item.getName() + " is wanted"
+                    + (unit.isMeasured() ? ", in " + unit.getSmall() + "." : "."));
+        }
+        return more;
     }
 
     /** Makes an open takeaway order a partner's, or the counter's again, at those prices. */
@@ -152,6 +186,13 @@ public class CafeBillService {
             if (item == null || !line.getName().startsWith(item.getName())) {
                 continue; // taken off the menu or renamed since: it keeps what it was
             }
+            if (line.getUnit() != item.getUnit()) {
+                SnackWay way = item.way(line.getUnit());
+                if (way != null) {
+                    line.setPrice(way.priceFor(partner));
+                }
+                continue;
+            }
             BigDecimal price = item.variationsFor(partner).stream()
                     .filter(one -> line.getName().startsWith(item.getName() + " (" + one.name() + ")"))
                     .map(MenuOption::price).findFirst().orElse(item.priceFor(partner));
@@ -178,7 +219,11 @@ public class CafeBillService {
     public CafeBill change(Long billId, Long lineId, int by) {
         CafeBill bill = openBill(billId);
         CafeBillItem line = line(bill, lineId);
-        int quantity = line.getQuantity() + Integer.signum(by);
+        // a weight goes as a whole; more of it is ordered by choosing the item again
+        if (line.getUnit().isMeasured() && by > 0) {
+            throw new InvalidCafeException("Tap " + line.getName() + " again to add more.");
+        }
+        int quantity = line.getUnit().isMeasured() ? 0 : line.getQuantity() + Integer.signum(by);
         if (by > 0) {
             stockService.requireStock(line.getMenuItemId(), line.getHolds());
         }
@@ -254,7 +299,7 @@ public class CafeBillService {
         for (CafeBillItem from : other.getItems()) {
             CafeBillItem same = bill.getItems().stream()
                     .filter(line -> line.sameAs(from.getName(), from.getPrice(), from.getGstRate(), from.getNote())
-                            && line.getHolds() == from.getHolds())
+                            && line.getHolds() == from.getHolds() && line.getUnit() == from.getUnit())
                     .findFirst().orElse(null);
             if (same == null) {
                 bill.getItems().add(new CafeBillItem(bill, from));
@@ -277,9 +322,12 @@ public class CafeBillService {
         for (CafeBillItem line : bill.getItems()) {
             int quantity = quantities.getOrDefault(line.getId(), 0);
             if (quantity < 0 || quantity > line.getQuantity()) {
-                throw new InvalidCafeException("There are only " + line.getQuantity() + " " + line.getName() + ".");
+                throw new InvalidCafeException("There are only " + line.getQuantityText() + " " + line.getName() + ".");
             }
-            chosen += quantity;
+            if (line.getUnit().isMeasured() && quantity != 0 && quantity != line.getQuantity()) {
+                throw new InvalidCafeException("A weight moves as a whole: " + line.getName() + ".");
+            }
+            chosen += line.getUnit().isMeasured() ? Math.min(quantity, 1) : quantity;
         }
         if (chosen == 0 || chosen == bill.getItemCount()) {
             throw new InvalidCafeException("Choose some of the items for the new bill, and leave some on this one.");
@@ -466,10 +514,10 @@ public class CafeBillService {
     }
 
     /** A line as it should read after a correction. A quantity of 0 takes it off the bill. */
-    public record Correction(int quantity, BigDecimal price, BigDecimal amount) {
+    public record Correction(int quantity, BigDecimal price, BigDecimal amount, SaleUnit unit) {
         /** What the line will be charged; amount is the typed one, or null. */
         public BigDecimal total() {
-            return amount != null ? amount : price.multiply(BigDecimal.valueOf(quantity));
+            return amount != null ? amount : unit.amount(price, quantity);
         }
     }
 
@@ -482,7 +530,7 @@ public class CafeBillService {
             try {
                 int quantity = Integer.parseInt(fields.getOrDefault("quantity|" + line.getId(), "").trim());
                 BigDecimal price = new BigDecimal(fields.getOrDefault("price|" + line.getId(), "").trim());
-                if (quantity < 0 || quantity > 1000 || price.signum() < 0 || price.scale() > 2
+                if (quantity < 0 || quantity > (line.getUnit().isMeasured() ? 1_000_000 : 1000) || price.signum() < 0 || price.scale() > 2
                         || price.compareTo(new BigDecimal("100000")) > 0) {
                     throw new NumberFormatException();
                 }
@@ -492,7 +540,7 @@ public class CafeBillService {
                         || amount.compareTo(new BigDecimal("100000000")) > 0)) {
                     throw new NumberFormatException();
                 }
-                corrections.put(line.getId(), new Correction(quantity, price, amount));
+                corrections.put(line.getId(), new Correction(quantity, price, amount, line.getUnit()));
             } catch (NumberFormatException e) {
                 throw new InvalidCafeException("Enter a whole quantity and an amount for " + line.getName() + ".");
             }
@@ -513,10 +561,11 @@ public class CafeBillService {
         for (CafeBillItem line : List.copyOf(bill.getItems())) {
             Correction correction = corrections.get(line.getId());
             int quantity = correction.quantity();
-            for (int extra = line.getQuantity(); extra < quantity; extra++) {
-                stockService.requireStock(line.getMenuItemId(), line.getHolds());
-                if (stockService.take(line.getMenuItemId(), line.getHolds())) {
-                    line.setStockTaken(line.getStockTaken() + line.getHolds());
+            int extra = (quantity - line.getQuantity()) * line.getHolds();
+            if (extra > 0) {
+                stockService.requireStock(line.getMenuItemId(), extra);
+                if (stockService.take(line.getMenuItemId(), extra)) {
+                    line.setStockTaken(line.getStockTaken() + extra);
                 }
             }
             if (line.getStockTaken() > quantity * line.getHolds()) {
@@ -677,7 +726,8 @@ public class CafeBillService {
      *
      * @param key "itemId", or "itemId|variation"
      */
-    public record OnlineChoice(String key, CafeMenuItem item, String name, BigDecimal price, int takes) {
+    public record OnlineChoice(String key, CafeMenuItem item, String name, BigDecimal price, int takes,
+                               SaleUnit unit) {
     }
 
     @Transactional(readOnly = true)
@@ -694,10 +744,14 @@ public class CafeBillService {
                 .forEach(item -> {
                     List<MenuOption> variations = item.variationsFor(partner);
                     if (variations.isEmpty()) {
-                        choices.add(new OnlineChoice(item.getId().toString(), item, item.getName(), item.priceFor(partner), 1));
+                        choices.add(new OnlineChoice(item.getId().toString(), item, item.getName(), item.priceFor(partner), 1,
+                                item.getUnit()));
                     }
                     variations.forEach(option -> choices.add(new OnlineChoice(item.getId() + "|" + option.name(), item,
-                            item.getName() + " (" + option.name() + ")", option.price(), option.takes())));
+                            item.getName() + " (" + option.name() + ")", option.price(), option.takes(), SaleUnit.PIECE)));
+                    item.getWays().forEach(way -> choices.add(new OnlineChoice(item.getId() + "|#" + way.getUnit(), item,
+                            item.getName() + " (" + way.getUnit().getLabel() + ")", way.priceFor(partner), way.getHolds(),
+                            way.getUnit())));
                 });
         return choices;
     }
@@ -722,19 +776,19 @@ public class CafeBillService {
             } catch (NumberFormatException e) {
                 quantity = 0;
             }
-            if (quantity <= 0 || quantity > 1000) {
+            if (quantity <= 0 || quantity > (choice.unit().isMeasured() ? 1_000_000 : 1000)) {
                 throw new InvalidCafeException("Enter a whole quantity for " + choice.name() + ".");
             }
             CafeBillItem line = new CafeBillItem(bill, choice.item());
             line.choose(choice.name(), choice.price());
             line.setHolds(choice.takes());
+            line.setUnit(choice.unit());
             line.setQuantity(quantity);
             line.setSentQuantity(quantity); // already made and gone
-            for (int i = 0; i < quantity; i++) {
-                stockService.requireStock(choice.item().getId(), choice.takes());
-                if (stockService.take(choice.item().getId(), choice.takes())) {
-                    line.setStockTaken(line.getStockTaken() + choice.takes());
-                }
+            int needed = quantity * choice.takes();
+            stockService.requireStock(choice.item().getId(), needed);
+            if (stockService.take(choice.item().getId(), needed)) {
+                line.setStockTaken(needed);
             }
             lines.add(line);
             shop.add(line.getAmount());
@@ -772,7 +826,8 @@ public class CafeBillService {
         for (int i = 0; i < lines.size(); i++) {
             CafeBillItem line = lines.get(i);
             line.setTypedAmount(amounts.get(i));
-            line.setPrice(amounts.get(i).divide(BigDecimal.valueOf(line.getQuantity()), 2,
+            line.setPrice(amounts.get(i).multiply(BigDecimal.valueOf(line.getUnit().getPer()))
+                    .divide(BigDecimal.valueOf(line.getQuantity()), 2,
                     java.math.RoundingMode.HALF_UP));
         }
     }

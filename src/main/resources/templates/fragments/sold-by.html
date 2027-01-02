@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!-- Sold by of a café item, in a row of the Inventory table; prefix is "items[3]", and item is null for a new row.
+     The Price column is for one of the unit stock is kept in: the weight ticked, or else the smallest counted -->
+<details class="sold" th:fragment="field(prefix, item)">
+  <summary class="sold-text">piece</summary>
+  <input type="hidden" class="sold-base" th:name="${prefix + '.soldBy'}" value="PIECE">
+  <label class="tick" th:each="way : ${saleUnits}">
+    <input type="checkbox" class="way" th:value="${way.name()}" th:attr="data-label=${way.label}, data-many=${way.many},
+           data-measured=${way.measured}, data-small=${way.small}, data-priced=${way.priced}"
+           th:checked="${item == null ? way.name() == 'PIECE' : item.ticked(way)}">
+    <span th:text="${way.label}">piece</span></label>
+  <div class="way-fields" th:each="way : ${saleUnits.?[!measured]}" th:attr="data-unit=${way.name()}" hidden>
+    <label><span class="holds">One holds</span>
+      <input type="number" min="1" max="100000" step="1" th:name="${prefix + '.wayHolds[' + way.name() + ']'}"
+             th:value="${item == null ? '' : item.formHolds(way)}"></label>
+    <label><span th:text="|Price of one ${way.label} (₹)|">Price of one</span>
+      <input type="number" min="0" max="100000" step="0.01" th:name="${prefix + '.wayPrice[' + way.name() + ']'}"
+             th:value="${item == null ? '' : item.formPrice(way)}"></label>
+    <label th:each="name : ${ratePartners}"><span th:text="|${name} price of one ${way.label} (₹)|">Swiggy price</span>
+      <input type="number" min="0" max="100000" step="0.01" placeholder="Same as shop"
+             th:name="${prefix + '.wayRate[' + way.name() + '|' + name + ']'}"
+             th:value="${item == null ? '' : item.formRate(way, name)}"></label>
+  </div>
+</details>
+</body>
+</html>

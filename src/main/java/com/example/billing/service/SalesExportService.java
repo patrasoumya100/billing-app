@@ -33,7 +33,7 @@ public class SalesExportService {
         List<Object[]> rows = bills.stream().map(bill -> {
             LocalDateTime time = bill.getPaidAt() != null ? bill.getPaidAt() : bill.getOpenedAt();
             return new Object[]{number(bill.getBillNo()), time.format(DATE), time.format(TIME), bill.getTableName(),
-                    bill.getItems().stream().map(i -> i.getQuantity() + " x " + i.getName())
+                    bill.getItems().stream().map(i -> i.getQuantityText() + " x " + i.getName())
                             .collect(Collectors.joining(", ")),
                     bill.getTotal(), status(bill.isPaid(), bill.isCancelled()), text(bill.getPaymentSummary()) + (bill.getPartnerOrderNo() != null ? " " + bill.getPartnerOrderNo() : ""),
                     text(bill.getCustomerName()), text(bill.getCustomerPhone()), bill.getDiscount(), bill.getParcel()};

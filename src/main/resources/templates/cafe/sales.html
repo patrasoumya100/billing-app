@@ -34,7 +34,7 @@
       <table>
         <thead><tr><th>Item</th><th>Quantity</th><th>Amount (₹)</th></tr></thead>
         <tbody>
-        <tr th:each="item : ${sales.items()}"><td th:text="${item.name()}">Item</td><td th:text="${item.quantity()}">0</td><td th:text="${item.amount()}">0</td></tr>
+        <tr th:each="item : ${sales.items()}"><td th:text="${item.name()}">Item</td><td th:text="${units != null and units[item.name()] != null ? units[item.name()].show(item.quantity()) : item.quantity()}">0</td><td th:text="${item.amount()}">0</td></tr>
         </tbody>
       </table>
     </div>

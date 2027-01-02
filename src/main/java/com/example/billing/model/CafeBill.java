@@ -155,7 +155,8 @@ public class CafeBill implements CustomerBill {
     public LocalDateTime getWaitingFrom() { return waitingSince != null ? waitingSince : openedAt; }
 
     public int getUnsent() {
-        return items.stream().mapToInt(CafeBillItem::getUnsent).sum();
+        return items.stream().mapToInt(item -> item.getUnit().isMeasured() ? Math.min(item.getUnsent(), 1) : item.getUnsent())
+                .sum();
     }
 
     public boolean isKitchenSlip() {
@@ -163,7 +164,7 @@ public class CafeBill implements CustomerBill {
     }
 
     public int getItemCount() {
-        return items.stream().mapToInt(CafeBillItem::getQuantity).sum();
+        return items.stream().mapToInt(CafeBillItem::getCount).sum();
     }
 
     /** What the items come to, before any discount. */
