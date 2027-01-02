@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title th:text="'Order | ' + ${@brand.name}">Order | Shop Billing</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <style>.popup [hidden] { display: none !important; }</style>
 </head>
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
@@ -44,16 +45,37 @@
       <div class="dishes rows">
         <th:block th:each="group : ${menu}">
           <form th:each="item : ${group.value}" th:action="@{/cafe/tables/add}" method="post" th:attr="data-category=${group.key},data-name=${item.name},data-barcode=${item.barcode}"
-                th:with="kinds=${variations.get(item.id)}, extras=${addOns.get(item.id)}, choice=${!variations.get(item.id).isEmpty() or !addOns.get(item.id).isEmpty()}">
+                th:with="kinds=${variations.get(item.id)}, extras=${addOns.get(item.id)}, choice=${!variations.get(item.id).isEmpty() or !addOns.get(item.id).isEmpty() or item.asked}">
             <input type="hidden" name="itemId" th:value="${item.id}">
             <input type="hidden" name="billId" th:value="${bill != null ? bill.id : null}" th:disabled="${bill == null}">
             <input type="hidden" name="tableId" th:value="${tableId}" th:disabled="${tableId == null}">
             <input type="hidden" name="channel" th:value="${channel}" th:disabled="${channel == null or bill != null}">
             <button class="dish" th:type="${choice} ? 'button' : 'submit'" th:attr="data-choose=${choice}"
-                    th:with="left=${stock.get(item.id)}" th:disabled="${left != null and left <= 0}"><strong><th:block th:replace="~{fragments/food :: mark(${item.foodType})}"></th:block><th:block th:text="${item.name}">Latte</th:block></strong><span th:text="${kinds.isEmpty()} ? |₹${prices.get(item.id)}| : 'Choose'">₹0</span>
-              <small th:if="${left != null}" th:classappend="${low.contains(item.id)} ? 'unsent'" th:text="${left > 0} ? |${left} left| : 'No stock'">4 left</small></button>
+                    th:with="left=${stock.get(item.id)}" th:disabled="${left != null and left <= 0}"><strong><th:block th:replace="~{fragments/food :: mark(${item.foodType})}"></th:block><th:block th:text="${item.name}">Latte</th:block></strong><span th:unless="${item.asked}" th:text="${kinds.isEmpty()} ? |₹${prices.get(item.id)}| : 'Choose'">₹0</span>
+              <span th:if="${item.asked}" th:each="price : ${item.cardPrices(channel)}" th:text="${price}">₹400 /kg</span>
+              <small th:if="${left != null}" th:classappend="${low.contains(item.id)} ? 'unsent'" th:text="${left > 0} ? |${item.stockText} left| : 'No stock'">4 left</small></button>
             <dialog class="popup" th:if="${choice}">
               <h2><th:block th:replace="~{fragments/food :: mark(${item.foodType})}"></th:block><th:block th:text="${item.name}">Pizza</th:block></h2>
+              <!-- an item sold in more than one way, or by weight -->
+              <th:block th:if="${item.asked}">
+                <th:block th:unless="${item.ways.isEmpty()}">
+                  <label class="choice"><input type="radio" name="sold" th:value="${item.unit.name()}" th:attr="data-measured=${item.unit.measured}" checked>
+                    <span th:text="|${item.unit.label} ₹${item.priceFor(channel)}|">kg ₹400</span></label>
+                  <label class="choice" th:each="way : ${item.ways}"><input type="radio" name="sold" th:value="${way.unit.name()}" data-measured="false">
+                    <span th:text="|${way.unit.label} ₹${way.priceFor(channel)}|">piece ₹20</span></label>
+                </th:block>
+                <div class="weigh" th:if="${item.unit.measured}" th:with="litres=${item.unit.small == 'ml'}">
+                  <div class="quick">
+                    <button type="button" class="btn btn-secondary" data-size="250" th:text="${litres} ? '250 ml' : '250 g'">250 g</button>
+                    <button type="button" class="btn btn-secondary" data-size="500" th:text="${litres} ? '500 ml' : '500 g'">500 g</button>
+                    <button type="button" class="btn btn-secondary" data-size="1000" th:text="${litres} ? '1 L' : '1 kg'">1 kg</button>
+                  </div>
+                  <label class="field"><span th:text="${litres} ? 'Millilitres (ml)' : 'Grams (g)'">Grams (g)</span>
+                    <input type="number" name="quantity" min="1" max="1000000" step="1" required></label>
+                </div>
+                <label class="field many"><span>How many</span>
+                  <input type="number" name="quantity" min="1" max="1000" step="1" value="1" required></label>
+              </th:block>
               <label class="choice" th:each="kind, at : ${kinds}"><input type="radio" name="variation" th:value="${kind.name}" th:checked="${at.first}">
                 <span th:text="|${kind.name} ₹${kind.price}|">Full</span></label>
               <label class="choice" th:each="extra : ${extras}"><input type="checkbox" name="addOn" th:value="${extra.name}">
@@ -74,7 +96,7 @@
       <th:block th:if="${bill != null}">
         <div class="line" th:each="line : ${bill.items}">
           <span class="line-name"><span th:text="${line.name}">Latte</span>
-            <small class="unsent" th:if="${line.unsent > 0}" th:text="|${line.unsent} new|">1 new</small>
+            <small class="unsent" th:if="${line.unsent > 0}" th:text="|${line.unsentText} new|">1 new</small>
             <small class="error" th:if="${stock.get(line.menuItemId) != null and stock.get(line.menuItemId) < 0}">check stock</small>
             <small class="hint" th:if="${line.note != null and line.unsent == 0}" th:text="${line.note}">less sugar</small>
             <form class="note" th:if="${line.unsent > 0}" th:action="@{/cafe/bill/{id}/note(id=${bill.id})}" method="post">
@@ -83,10 +105,17 @@
             </form></span>
           <form th:action="@{/cafe/bill/{id}/quantity(id=${bill.id})}" method="post">
             <input type="hidden" name="lineId" th:value="${line.id}">
-            <button type="submit" name="by" value="-1" class="step" aria-label="One less">−</button>
-            <span th:text="${line.quantity}">1</span>
-            <button type="submit" name="by" value="1" class="step" aria-label="One more"
-                    th:disabled="${stock.get(line.menuItemId) != null and stock.get(line.menuItemId) <= 0}">+</button>
+            <th:block th:unless="${line.unit.measured}">
+              <button type="submit" name="by" value="-1" class="step" aria-label="One less">−</button>
+              <span th:text="${line.quantity}">1</span>
+              <button type="submit" name="by" value="1" class="step" aria-label="One more"
+                      th:disabled="${stock.get(line.menuItemId) != null and stock.get(line.menuItemId) <= 0}">+</button>
+            </th:block>
+            <!-- a weight is taken off as a whole -->
+            <th:block th:if="${line.unit.measured}">
+              <span th:text="${line.quantityText}">250 g</span>
+              <button type="submit" name="by" value="-1" class="step" th:aria-label="|Remove ${line.name}|">×</button>
+            </th:block>
           </form>
           <span class="line-amount" th:text="${line.amount}">0</span>
         </div>
@@ -142,8 +171,9 @@
     <h2>New bill</h2>
     <p class="hint">How many of each go on the new bill?</p>
     <form th:action="@{/cafe/bill/{id}/split(id=${bill.id})}" method="post">
-      <label class="choice" th:each="line : ${bill.items}"><span th:text="|${line.name} (of ${line.quantity})|">Latte</span>
-        <input type="number" th:name="'split|' + ${line.id}" min="0" th:max="${line.quantity}" value="0"></label>
+      <label class="choice" th:each="line : ${bill.items}"><span th:text="|${line.name} (${line.unit.measured ? '' : 'of '}${line.quantityText})|">Latte</span>
+        <input type="number" th:unless="${line.unit.measured}" th:name="'split|' + ${line.id}" min="0" th:max="${line.quantity}" value="0">
+        <input type="checkbox" th:if="${line.unit.measured}" th:name="'split|' + ${line.id}" th:value="${line.quantity}"></label>
       <div class="popup-actions">
         <button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Cancel</button>
         <button type="submit" class="btn">Make the bill</button>
@@ -222,8 +252,33 @@
     choose();
   });
   choose();
+  // the popup asks how many, or how much for what is weighed; only what is asked is sent
+  function ask(dialog) {
+    const picked = dialog.querySelector('input[name="sold"]:checked');
+    const weigh = dialog.querySelector('.weigh');
+    const many = dialog.querySelector('.many');
+    if (!many) return;
+    const weighed = weigh && (!picked || picked.dataset.measured === 'true');
+    if (weigh) {
+      weigh.hidden = !weighed;
+      weigh.querySelector('input').disabled = !weighed;
+    }
+    many.hidden = weighed;
+    many.querySelector('input').disabled = weighed;
+  }
+  document.querySelectorAll('.dishes dialog').forEach(dialog => {
+    dialog.addEventListener('change', () => ask(dialog));
+    dialog.querySelectorAll('[data-size]').forEach(button => button.addEventListener('click', () => {
+      dialog.querySelector('.weigh input').value = button.dataset.size;
+      button.form.requestSubmit();
+    }));
+  });
   document.querySelectorAll('[data-choose="true"]').forEach(button =>
-    button.addEventListener('click', () => button.parentElement.querySelector('dialog').showModal()));
+    button.addEventListener('click', () => {
+      const dialog = button.parentElement.querySelector('dialog');
+      ask(dialog);
+      dialog.showModal();
+    }));
   // the amount to pay, discount included, is the one the confirm box shows
   const toPayNow = () => Number(document.querySelector('#confirm-payment .popup-amount').textContent.replace('₹', ''));
   function openParts() {

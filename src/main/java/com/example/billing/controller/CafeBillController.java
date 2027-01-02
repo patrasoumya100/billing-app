@@ -133,8 +133,9 @@ public class CafeBillController {
             model.addAttribute("action", "/cafe/tables/online/" + id);
             model.addAttribute("choices", billService.onlineChoices(bill.getPayment()).stream()
                     .map(choice -> Map.of("key", choice.key(), "name", choice.name(), "price", choice.price(),
-                            "per", 1, "unit", "", "shown", "₹" + choice.price(),
-                            "left", choice.item().isTrackStock() ? String.valueOf(choice.item().getStockQuantity()) : ""))
+                            "per", choice.unit().getPer(), "unit", choice.unit().getSmall(),
+                            "shown", "₹" + choice.price() + choice.unit().getPriceSuffix(),
+                            "left", choice.item().isTrackStock() ? choice.item().getStockText() : ""))
                     .toList());
             return "cafe/online-items";
         } catch (InvalidCafeException e) {
@@ -160,10 +161,12 @@ public class CafeBillController {
     public String add(@RequestParam(required = false) Long billId, @RequestParam(required = false) Long tableId,
                       @RequestParam Long itemId, @RequestParam(required = false) String variation,
                       @RequestParam(required = false) List<String> addOn,
-                      @RequestParam(required = false) String channel, RedirectAttributes redirect) {
+                      @RequestParam(required = false) String channel,
+                      @RequestParam(required = false) String sold, @RequestParam(required = false) String quantity,
+                      RedirectAttributes redirect) {
         try {
             return "redirect:/cafe/bill/" + billService.add(billId, tableId, itemId, variation,
-                    addOn != null ? addOn : List.of(), channel).getId();
+                    addOn != null ? addOn : List.of(), channel, sold, quantity).getId();
         } catch (InvalidCafeException e) {
             redirect.addFlashAttribute("error", e.getMessage());
             return billId != null ? "redirect:/cafe/bill/" + billId : "redirect:/cafe/tables";

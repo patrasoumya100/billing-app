@@ -3,11 +3,13 @@ package com.example.billing.service;
 import com.example.billing.dto.CafeStockReport;
 import com.example.billing.model.CafeMenuItem;
 import com.example.billing.model.CafeStockEntry;
+import com.example.billing.model.SaleUnit;
 import com.example.billing.repository.CafeMenuItemRepository;
 import com.example.billing.repository.CafeStockEntryRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -36,8 +38,8 @@ public class CafeStockService {
             throw new InvalidCafeException(item.getName() + " is out of stock. Enter what arrived under Inventory.");
         }
         if (item != null && item.isTrackStock() && item.getStockQuantity() < needed) {
-            throw new InvalidCafeException("Only " + item.getStockQuantity() + " " + item.getName() + " left, and "
-                    + "this takes " + needed + ".");
+            throw new InvalidCafeException("Only " + item.getStockText() + " " + item.getName() + " left, and "
+                    + "this takes " + item.getUnit().show(needed) + ".");
         }
     }
 
@@ -114,18 +116,22 @@ public class CafeStockService {
         }
     }
 
-    private static int number(String value, CafeMenuItem item) {
+    /** What was typed, in what stock is counted in: pieces, or g or ml for an amount typed in kg or litres. */
+    static int number(String value, CafeMenuItem item) {
         if (value == null || value.isBlank()) {
             return 0;
         }
+        SaleUnit unit = item.getUnit();
         try {
-            int number = Integer.parseInt(value.trim());
-            if (number >= 0 && number <= 100_000) {
+            int number = new BigDecimal(value.trim()).multiply(BigDecimal.valueOf(unit.getPer())).intValueExact();
+            if (number >= 0 && number <= (unit.isMeasured() ? 10_000_000 : 100_000)) {
                 return number;
             }
-        } catch (NumberFormatException e) {
+        } catch (NumberFormatException | ArithmeticException e) {
             // reported below
         }
-        throw new InvalidCafeException("Enter a whole number for " + item.getName() + ".");
+        throw new InvalidCafeException(unit.isMeasured()
+                ? "Enter how much " + item.getName() + " in " + unit.getPriced() + "."
+                : "Enter a whole number for " + item.getName() + ".");
     }
 }

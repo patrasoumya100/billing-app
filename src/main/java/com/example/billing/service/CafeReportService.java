@@ -7,6 +7,7 @@ import com.example.billing.dto.CafeTrends;
 import com.example.billing.dto.SalesOverview;
 import com.example.billing.model.CafeBill;
 import com.example.billing.model.CafeBillItem;
+import com.example.billing.model.SaleUnit;
 import com.example.billing.model.CafeMenuItem;
 import com.example.billing.repository.CafeBillRepository;
 import com.example.billing.repository.CafeMenuItemRepository;
@@ -47,8 +48,16 @@ public class CafeReportService {
         return ChannelSales.of(billsBetween(from, to).stream().filter(CafeBill::isPaid)
                 .flatMap(bill -> bill.getItems().stream().map(item -> new ChannelSales.Line(
                         bill.getPartnerOrderNo() != null ? bill.getPayment() : ChannelSales.COUNTER, item.getName(),
-                        item.getQuantity(), item.getAmount(), String::valueOf)))
+                        item.getQuantity(), item.getAmount(), item.getUnit()::show)))
                 .toList());
+    }
+
+    /** How each sold line is counted, by its name: to write 250 g rather than 250. */
+    public Map<String, SaleUnit> units(LocalDate from, LocalDate to) {
+        Map<String, SaleUnit> units = new HashMap<>();
+        billsBetween(from, to).stream().filter(CafeBill::isPaid).flatMap(bill -> bill.getItems().stream())
+                .forEach(line -> units.put(line.getName(), line.getUnit()));
+        return units;
     }
 
     public CafeSales sales(LocalDate from, LocalDate to) {
@@ -94,7 +103,8 @@ public class CafeReportService {
                         .map(CafeMenuItem::getName).toList(),
                 paid.stream().map(bill -> new SalesTrends.Visit(bill.getOpenedAt(), bill.getPaidAt(), bill.getTotal(),
                         bill.getCustomerName(), bill.getCustomerPhone()))
-                        .toList(), from, to, false, overview(paid, from, to));
+                        .toList(), from, to, units(from, to).values().stream().anyMatch(SaleUnit::isMeasured),
+                overview(paid, from, to));
     }
 
     private SalesOverview overview(List<CafeBill> paid, LocalDate from, LocalDate to) {

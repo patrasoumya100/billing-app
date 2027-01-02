@@ -1,5 +1,6 @@
 package com.example.billing.controller;
 
+import com.example.billing.model.CafeMenuItem;
 import com.example.billing.model.Screen;
 import com.example.billing.service.CafeService;
 import com.example.billing.service.CafeStockService;
@@ -16,6 +17,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
 import java.util.*;
+import java.util.stream.Collectors;
 
 /** The café's Stock screen. */
 @Controller
@@ -69,6 +71,8 @@ public class CafeStockController {
             model.addAttribute("error", "The end date is before the start date.");
         } else {
             model.addAttribute("report", stockService.report(start, end));
+            model.addAttribute("units", cafeService.menu().stream()
+                    .collect(Collectors.toMap(CafeMenuItem::getName, CafeMenuItem::getUnit, (a, b) -> a)));
         }
         return "cafe/stock-report";
     }

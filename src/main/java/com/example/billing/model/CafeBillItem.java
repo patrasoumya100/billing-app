@@ -21,7 +21,10 @@ public class CafeBillItem implements BillLine {
     private BigDecimal price;
     @Column(precision = 5, scale = 2)
     private BigDecimal gstRate;
-    private int quantity;
+    private int quantity; // pieces, grams or millilitres
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private SaleUnit unit; // null for a piece
     @Column(precision = 12, scale = 2)
     private BigDecimal typedAmount; // charged in place of price x quantity, when typed on Edit Bill
     private Integer sentQuantity; // already on a kitchen slip
@@ -36,6 +39,7 @@ public class CafeBillItem implements BillLine {
         this.name = item.getName();
         this.price = item.getPrice();
         this.gstRate = item.getGstRate();
+        setUnit(item.getUnit());
     }
 
     @Column(length = 100)
@@ -52,6 +56,7 @@ public class CafeBillItem implements BillLine {
         this.quantity = other.quantity;
         this.stockTaken = other.stockTaken;
         this.holds = other.holds;
+        this.unit = other.unit;
         this.sentQuantity = other.sentQuantity;
         this.lastSlip = other.lastSlip;
     }
@@ -84,8 +89,21 @@ public class CafeBillItem implements BillLine {
     public int getQuantity() { return quantity; }
     public void setQuantity(int quantity) { this.quantity = quantity; }
 
-    public String getQuantityText() { return String.valueOf(quantity); }
-    public String getRateText() { return price.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString(); }
+    public SaleUnit getUnit() { return unit != null ? unit : SaleUnit.PIECE; }
+    public void setUnit(SaleUnit unit) { this.unit = unit == SaleUnit.PIECE ? null : unit; }
+    /** "2", "2 packets" or "250 g". */
+    public String getQuantityText() { return getUnit().show(quantity); }
+    public String getRateText() {
+        return price.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString() + getUnit().getPriceSuffix();
+    }
+    /** The price of one piece, gram or millilitre, for working out an amount on screen. */
+    public BigDecimal getRatePerOne() {
+        return price.divide(BigDecimal.valueOf(getUnit().getPer()), 6, java.math.RoundingMode.HALF_UP);
+    }
+    /** How many things this line counts as: a weight is one. */
+    public int getCount() { return getUnit().isMeasured() ? Math.min(quantity, 1) : quantity; }
+    public String getUnsentText() { return getUnit().show(getUnsent()); }
+    public String getLastSlipText() { return getUnit().show(getLastSlip()); }
 
     public int getSentQuantity() { return sentQuantity != null ? sentQuantity : 0; }
     public void setSentQuantity(int sentQuantity) { this.sentQuantity = sentQuantity; }
@@ -97,7 +115,7 @@ public class CafeBillItem implements BillLine {
     }
 
     public BigDecimal getAmount() {
-        return typedAmount != null ? typedAmount : price.multiply(BigDecimal.valueOf(quantity));
+        return typedAmount != null ? typedAmount : getUnit().amount(price, quantity);
     }
 
     public boolean isTyped() { return typedAmount != null; }

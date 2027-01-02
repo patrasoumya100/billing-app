@@ -3,6 +3,11 @@ package com.example.billing.model;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /** Something sold in the café. The price includes GST. Kept apart from the factory's price list. */
 @Entity
@@ -14,6 +19,90 @@ public class CafeMenuItem {
     private String name;
     @Column(length = 40)
     private String barcode; // none for what is made to order
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private SaleUnit unit; // what the price is for and stock is kept in; null for a piece
+    // the other ways it is sold, such as by the piece beside by the kg
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "cafe_menu_way", joinColumns = @JoinColumn(name = "menu_item_id"))
+    private List<SnackWay> ways = new ArrayList<>();
+
+    // Sold by as the Menu screen sends it; not kept as such. Null where the screen did not send it
+    @Transient
+    private String soldBy;
+    @Transient
+    private Map<String, String> wayHolds = new LinkedHashMap<>();
+    @Transient
+    private Map<String, String> wayPrice = new LinkedHashMap<>();
+    @Transient
+    private Map<String, String> wayRate = new LinkedHashMap<>(); // by "UNIT|partner"
+    @Transient
+    private String lowText; // the alert level as typed, in kg or litres for what is weighed
+
+    public SaleUnit getUnit() { return unit != null ? unit : SaleUnit.PIECE; }
+    public void setUnit(SaleUnit unit) { this.unit = unit == SaleUnit.PIECE ? null : unit; }
+    public List<SnackWay> getWays() { return ways.stream().sorted(Comparator.comparing(SnackWay::getUnit)).toList(); }
+    public void setWays(List<SnackWay> chosen) {
+        ways.clear();
+        ways.addAll(chosen);
+    }
+    public SnackWay way(SaleUnit sold) {
+        return ways.stream().filter(one -> one.getUnit() == sold).findFirst().orElse(null);
+    }
+    /** Whether ordering has to ask how it is being bought, or how much. */
+    public boolean isAsked() { return getUnit().isMeasured() || !ways.isEmpty(); }
+    public String getStockText() { return getUnit().show(getStockQuantity()); }
+    public String priceText(String partner) { return "₹" + priceFor(partner) + getUnit().getPriceSuffix(); }
+
+    /** The prices on the order card of an item sold by weight or in several ways: one line for each. */
+    public List<String> cardPrices(String partner) {
+        List<String> lines = new ArrayList<>();
+        lines.add(rupees(priceFor(partner)) + " /" + (getUnit().isMeasured() ? getUnit().getPriced() : getUnit().getLabel()));
+        getWays().forEach(way -> lines.add(rupees(way.priceFor(partner)) + " /" + way.getUnit().getLabel()));
+        return lines;
+    }
+    private static String rupees(BigDecimal price) {
+        BigDecimal plain = price.stripTrailingZeros();
+        return "₹" + (plain.scale() <= 0 ? plain : price).toPlainString();
+    }
+
+    public String getSoldBy() { return soldBy; }
+    public void setSoldBy(String soldBy) { this.soldBy = soldBy; }
+    public Map<String, String> getWayHolds() { return wayHolds; }
+    public void setWayHolds(Map<String, String> wayHolds) { this.wayHolds = wayHolds; }
+    public Map<String, String> getWayPrice() { return wayPrice; }
+    public void setWayPrice(Map<String, String> wayPrice) { this.wayPrice = wayPrice; }
+    public Map<String, String> getWayRate() { return wayRate; }
+    public void setWayRate(Map<String, String> wayRate) { this.wayRate = wayRate; }
+    public String getLowText() { return lowText; }
+    public void setLowText(String lowText) { this.lowText = lowText; }
+
+    // what the Menu screen shows: what was just typed, or else what is kept
+    public boolean ticked(SaleUnit sold) {
+        return soldBy != null ? sold.name().equals(soldBy) || wayPrice.containsKey(sold.name())
+                : sold == getUnit() || way(sold) != null;
+    }
+    public String formHolds(SaleUnit sold) {
+        return soldBy != null ? wayHolds.getOrDefault(sold.name(), "") : way(sold) == null ? "" : "" + way(sold).getHolds();
+    }
+    public String formPrice(SaleUnit sold) {
+        return soldBy != null ? wayPrice.getOrDefault(sold.name(), "")
+                : way(sold) == null ? "" : way(sold).getPrice().toPlainString();
+    }
+    public String formRate(SaleUnit sold, String partner) {
+        if (soldBy != null) {
+            return wayRate.getOrDefault(sold.name() + "|" + partner, "");
+        }
+        BigDecimal own = way(sold) == null ? null : way(sold).ownPrice(partner);
+        return own == null ? "" : own.toPlainString();
+    }
+    public String getLowAtText() {
+        if (lowText != null) {
+            return lowText;
+        }
+        return lowAt == null ? "" : BigDecimal.valueOf(lowAt).divide(BigDecimal.valueOf(getUnit().getPer()))
+                .stripTrailingZeros().toPlainString();
+    }
     @Enumerated(EnumType.STRING)
     @Column(length = 10)
     private FoodType foodType; // veg where none was chosen
@@ -35,7 +124,7 @@ public class CafeMenuItem {
 
     public Integer getLowAt() { return lowAt; }
     public void setLowAt(Integer lowAt) { this.lowAt = lowAt; }
-    public int getLowLevel() { return lowAt != null ? lowAt : 5; }
+    public int getLowLevel() { return lowAt != null ? lowAt : getUnit().isMeasured() ? 1000 : 5; }
     public boolean isLow() { return isTrackStock() && getStockQuantity() <= getLowLevel(); }
     public String getVariations() { return variations; }
     public void setVariations(String variations) { this.variations = variations; }

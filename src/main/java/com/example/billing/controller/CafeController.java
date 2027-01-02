@@ -49,6 +49,11 @@ public class CafeController {
         return FoodType.values();
     }
 
+    @ModelAttribute("saleUnits")
+    public com.example.billing.model.SaleUnit[] saleUnits() {
+        return com.example.billing.model.SaleUnit.values();
+    }
+
     @PostMapping("/menu/rates")
     public String fillRates(@RequestParam String partner, @RequestParam String percent, RedirectAttributes redirect) {
         try {
@@ -99,6 +104,7 @@ public class CafeController {
                     .collect(Collectors.toMap(CafeMenuItem::getId, item -> item));
             typed.stream().filter(item -> saved.containsKey(item.getId())).forEach(item -> {
                 item.setTrackStock(saved.get(item.getId()).isTrackStock());
+                item.setUnit(saved.get(item.getId()).getUnit()); // what the count is in
                 item.setStockQuantity(saved.get(item.getId()).getStockQuantity());
             });
             model.addAttribute("items", typed);

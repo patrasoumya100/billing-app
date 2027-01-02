@@ -1,6 +1,7 @@
 package com.example.billing.controller;
 
 import com.example.billing.model.CafeBill;
+import com.example.billing.model.SaleUnit;
 import com.example.billing.dto.CafeTrends;
 import com.example.billing.service.BillStatus;
 import com.example.billing.service.SalesExportService;
@@ -131,6 +132,9 @@ public class CafeReportController {
         TrendPeriod.show(model, range, month, from, to, reportService::trends);
         model.addAttribute("base", "/cafe/sales");
         model.addAttribute("heading", "Sales");
+        Map<String, SaleUnit> units = reportService.units(LocalDate.of(2000, 1, 1), LocalDate.now());
+        model.addAttribute("units", units);
+        model.addAttribute("byValue", units.values().stream().anyMatch(SaleUnit::isMeasured));
         return "cafe/trends";
     }
 
@@ -147,6 +151,7 @@ public class CafeReportController {
         } else {
             model.addAttribute("sales", reportService.sales(start, end));
             model.addAttribute("channels", reportService.channels(start, end));
+            model.addAttribute("units", reportService.units(start, end));
         }
         return "cafe/sales";
     }
@@ -173,7 +178,7 @@ public class CafeReportController {
             return "redirect:/cafe/sales?from=" + from + "&to=" + to;
         }
         return ExcelDownload.of("cafe_sales_" + from + "_to_" + to,
-                exportService.summary(reportService.sales(from, to), from, to));
+                exportService.summary(reportService.sales(from, to), from, to, reportService.units(from, to)));
     }
 
     @GetMapping("/sales/trends/download")
@@ -184,6 +189,6 @@ public class CafeReportController {
         if (!(model.getAttribute("trends") instanceof CafeTrends trends)) {
             return "redirect:/cafe/sales/trends?from=" + from + "&to=" + to;
         }
-        return ExcelDownload.of("cafe_trending_" + from + "_to_" + to, exportService.trends(trends));
+        return ExcelDownload.of("cafe_trending_" + from + "_to_" + to, exportService.trends(trends, reportService.units(from, to)));
     }
 }
