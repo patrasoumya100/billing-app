@@ -14,6 +14,16 @@
   <p th:if="${message}" th:text="${message}" class="success"></p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
   <div class="card">
+    <h2>Stock</h2>
+    <form th:action="@{/snacks/setup/stock}" method="post" id="stock" th:attr="data-counted=${setting.stockCounted}">
+      <label style="display: flex; gap: 8px; align-items: center;"><input type="checkbox" name="counted" value="true" th:checked="${setting.stockCounted}" style="width: auto;"> <span>Keep stock count</span></label>
+      <p class="hint">Ticked: enter what arrives, and an item with no stock cannot be billed.
+        Not ticked: any item on sale can be billed and no stock is shown. Those bills take nothing from stock.</p>
+      <button type="submit" class="btn">Save</button>
+    </form>
+  </div>
+
+  <div class="card">
     <form th:action="@{/snacks/setup}" method="post">
       <div class="field"><label for="companyName">Company name</label><input type="text" id="companyName" name="companyName" maxlength="100" th:value="${setting.companyName}" th:placeholder="${@brand.heading + ' ' + #strings.toUpperCase(@brand.section('Snacks'))}"></div>
       <div class="field"><label for="gstin">GSTIN</label><input type="text" id="gstin" name="gstin" maxlength="15" th:value="${setting.gstin}"></div>
@@ -58,5 +68,15 @@
   </div>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
+<script>
+  // the figures are out of date after billing without them, so switching on is asked about
+  const stock = document.getElementById('stock');
+  stock.addEventListener('submit', event => {
+    if (stock.dataset.counted === 'false' && stock.counted.checked && !confirm('Keep stock count again? '
+        + 'Count what is on the shelf and enter it under Inventory. An item showing no stock cannot be billed until then.')) {
+      event.preventDefault();
+    }
+  });
+</script>
 </body>
 </html>

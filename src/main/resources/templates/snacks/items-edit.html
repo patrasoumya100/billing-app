@@ -31,7 +31,8 @@
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <main class="page">
   <h1>Edit all items</h1>
-  <p class="hint">Change what you need and save once. Add stock is what has arrived; it is added to what is in stock.
+  <p class="hint">Change what you need and save once.
+    <th:block th:if="${stockCounted}">Add stock is what has arrived; it is added to what is in stock.</th:block>
     Weight is in kg and volume in litres, unless the item says g or ml.</p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
   <form th:action="@{/snacks/items/edit}" method="post" id="edit" autocomplete="off">
@@ -45,18 +46,19 @@
     <div class="card card-flush">
       <table id="table">
         <thead><tr><th>Item</th><th>Food type</th><th>Price (₹)</th><th th:each="partner : ${partners}" th:text="|${partner} (₹)|">Swiggy (₹)</th>
-          <th>GST %</th><th>In stock</th><th>Add stock</th><th>Alert at</th></tr></thead>
+          <th>GST %</th><th th:if="${stockCounted}">In stock</th><th th:if="${stockCounted}">Add stock</th><th th:if="${stockCounted}">Alert at</th><th th:unless="${stockCounted}"></th></tr></thead>
         <tbody>
         <tr th:each="one : ${items}" th:data-name="${one.name}" th:data-group="${one.category}">
           <td><span th:text="${one.name}">Item</span>
-            <small class="hint" th:text="|${one.category != null ? one.category + ' · ' : ''}per ${one.unit.priced == '' ? 'piece' : one.unit.priced}|">per piece</small></td>
+            <small class="hint" th:text="|${one.category != null ? one.category + ' · ' : ''}${one.openPrice ? 'price at billing' : 'per ' + (one.unit.priced == '' ? 'piece' : one.unit.priced)}|">per piece</small></td>
           <td th:with="key=${'food|' + one.id}, was=${one.foodType.name()}">
             <select class="food-pick" th:name="${key}" th:aria-label="|Food type of ${one.name}|" th:attr="data-was=${was}">
               <option th:each="type : ${foodTypes}" th:value="${type.name()}" th:text="${type.label}"
                       th:selected="${(typed.get(key) != null ? typed.get(key) : was) == type.name()}">Veg</option>
             </select></td>
           <td th:with="key=${'price|' + one.id}, was=${one.price + ''}">
-            <input type="number" min="0" max="100000" step="0.01" required th:name="${key}" th:aria-label="|Price of ${one.name}|"
+            <span th:if="${one.openPrice}">At billing</span>
+            <input type="number" min="0" max="100000" step="0.01" required th:unless="${one.openPrice}" th:name="${key}" th:aria-label="|Price of ${one.name}|"
                    th:data-was="${was}" th:value="${typed.get(key) != null ? typed.get(key) : was}">
             <th:block th:each="way : ${one.ways}" th:with="each=${'way|' + way.unit.name() + '|' + one.id}, old=${way.price + ''}">
               <small class="hint" th:text="|a ${way.unit.label}|">a piece</small>
@@ -64,18 +66,19 @@
                      th:data-was="${old}" th:value="${typed.get(each) != null ? typed.get(each) : old}">
             </th:block></td>
           <td th:each="partner : ${partners}" th:with="key=${'rate|' + partner + '|' + one.id}, was=${one.ownPrice(partner) != null ? one.ownPrice(partner) + '' : ''}">
-            <input type="number" min="0" max="100000" step="0.01" placeholder="Shop" th:name="${key}" th:aria-label="|${partner} price of ${one.name}|"
+            <input type="number" min="0" max="100000" step="0.01" placeholder="Shop" th:unless="${one.openPrice}" th:name="${key}" th:aria-label="|${partner} price of ${one.name}|"
                    th:data-was="${was}" th:value="${typed.get(key) != null ? typed.get(key) : was}"></td>
           <td th:with="key=${'gst|' + one.id}, was=${one.gstRate + ''}">
             <input type="number" min="0" max="40" step="0.01" required th:name="${key}" th:aria-label="|GST of ${one.name}|"
                    th:data-was="${was}" th:value="${typed.get(key) != null ? typed.get(key) : was}"></td>
-          <td th:text="${one.stockText}">0</td>
-          <td th:with="key=${'add|' + one.id}">
-            <input type="number" min="0" th:step="${one.unit.per > 1 ? '0.001' : '1'}" th:name="${key}" th:aria-label="|Add stock of ${one.name}|"
+          <td th:if="${stockCounted}" th:text="${one.openPrice} ? '-' : ${one.stockText}">0</td>
+          <td th:if="${stockCounted}" th:with="key=${'add|' + one.id}">
+            <input type="number" min="0" th:unless="${one.openPrice}" th:step="${one.unit.per > 1 ? '0.001' : '1'}" th:name="${key}" th:aria-label="|Add stock of ${one.name}|"
                    th:value="${typed.get(key)}"></td>
-          <td th:with="key=${'low|' + one.id}">
-            <input type="number" min="0" max="100000" th:step="${one.unit.per > 1 ? '0.001' : '1'}" placeholder="Usual" th:name="${key}" th:aria-label="|Alert level of ${one.name}|"
+          <td th:if="${stockCounted}" th:with="key=${'low|' + one.id}">
+            <input type="number" min="0" max="100000" th:unless="${one.openPrice}" th:step="${one.unit.per > 1 ? '0.001' : '1'}" placeholder="Usual" th:name="${key}" th:aria-label="|Alert level of ${one.name}|"
                    th:data-was="${one.lowAtText}" th:value="${typed.get(key) != null ? typed.get(key) : one.lowAtText}"></td>
+          <td th:unless="${stockCounted}"></td>
         </tr>
         </tbody>
       </table>
@@ -100,8 +103,8 @@
         <td th:each="partner : ${partners}"><input type="number" th:attr="data-field=${'rate|' + partner}" min="0" max="100000" step="0.01" placeholder="Shop" th:aria-label="|${partner} price of new item|"></td>
         <td><input type="number" data-field="gst" min="0" max="40" step="0.01" value="0" aria-label="GST of new item"></td>
         <td><button type="button" class="btn btn-secondary remove">Remove</button></td>
-        <td><input type="number" data-field="add" min="0" step="1" aria-label="Stock of new item"></td>
-        <td><input type="number" data-field="low" min="0" max="100000" step="1" placeholder="Usual" aria-label="Alert level of new item"></td>
+        <td th:if="${stockCounted}"><input type="number" data-field="add" min="0" step="1" aria-label="Stock of new item"></td>
+        <td th:if="${stockCounted}"><input type="number" data-field="low" min="0" max="100000" step="1" placeholder="Usual" aria-label="Alert level of new item"></td>
       </tr>
     </template>
     <div class="savebar">
@@ -145,7 +148,7 @@
   }
   function steps(row) {
     const step = row.querySelector('select').selectedOptions[0].dataset.step;
-    ['add', 'low'].forEach(field => row.querySelector('[data-field="' + field + '"]').step = step);
+    row.querySelectorAll('[data-field="add"], [data-field="low"]').forEach(box => box.step = step);
   }
   function addRow(number, values) {
     const row = document.getElementById('newRow').content.firstElementChild.cloneNode(true);

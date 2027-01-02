@@ -23,12 +23,12 @@
     <div class="card"><input type="search" id="find" placeholder="Find item…" aria-label="Find item" autocomplete="off"></div>
     <div class="card card-flush">
       <table class="fill">
-        <thead><tr><th>Item</th><th th:text="|${bill.payment} price|">Price</th><th>In stock</th><th>Quantity</th><th>Amount (₹)</th></tr></thead>
+        <thead><tr><th>Item</th><th th:text="|${bill.payment} price|">Price</th><th th:unless="${stockCounted == false}">In stock</th><th>Quantity</th><th>Amount (₹)</th></tr></thead>
         <tbody>
         <tr th:each="choice : ${choices}" th:attr="data-name=${choice.name}, data-price=${choice.price}, data-per=${choice.per}">
           <td th:text="${choice.name}">Item</td>
           <td th:text="${choice.shown}">₹0</td>
-          <td th:text="${choice.left == '' ? '-' : choice.left}">0</td>
+          <td th:unless="${stockCounted == false}" th:text="${choice.left == '' ? '-' : choice.left}">0</td>
           <td><input type="number" class="quantity" min="0" step="1" th:name="'quantity|' + ${choice.key}" th:attr="aria-label=|Quantity of ${choice.name}|" th:placeholder="${choice.unit == '' ? '0' : (choice.unit == 'g' ? 'grams' : choice.unit)}">
             <small class="hint weight" th:if="${choice.unit != ''}" th:data-unit="${choice.unit}" th:text="${choice.unit == 'g' ? 'grams' : choice.unit}">grams</small></td>
           <td><input type="number" class="amount" min="0" step="0.01" th:name="'amount|' + ${choice.key}" th:attr="aria-label=|Amount for ${choice.name}|"></td>

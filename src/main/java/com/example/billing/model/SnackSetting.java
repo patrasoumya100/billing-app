@@ -21,7 +21,10 @@ public class SnackSetting {
     @Column(length = 500)
     private String addedPartners; // the shop's own, besides the built-in ones
     private Long lastBillNo; // snacks has its own run of bill numbers
+    private Boolean stockOff; // billing without a stock count; null means stock is counted
 
+    public boolean isStockCounted() { return !Boolean.TRUE.equals(stockOff); }
+    public void setStockCounted(boolean counted) { this.stockOff = !counted; }
     public java.math.BigDecimal getParcelCharge() { return parcelCharge; }
     public void setParcelCharge(java.math.BigDecimal charge) { this.parcelCharge = charge; }
     public boolean isBillOfSupply() { return Boolean.TRUE.equals(billOfSupply); }
