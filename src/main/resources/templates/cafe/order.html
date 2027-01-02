@@ -32,13 +32,18 @@
         </details>
       </th:block>
       <p th:if="${menu.isEmpty()}">The menu is empty. Add them under Inventory.</p>
+      <div class="field" th:unless="${menu.isEmpty()}">
+        <label for="find">Scan a barcode or search</label>
+        <input type="search" id="find" autocomplete="off" placeholder="Scan, or type part of a name or barcode">
+        <p class="error" id="notFound" hidden></p>
+      </div>
       <div class="chips" id="categories" th:if="${menu.size() > 1}">
         <a href="#" class="active" data-category="">All</a>
         <a href="#" th:each="group : ${menu}" th:attr="data-category=${group.key}" th:text="${group.key}">Coffee</a>
       </div>
       <div class="dishes rows">
         <th:block th:each="group : ${menu}">
-          <form th:each="item : ${group.value}" th:action="@{/cafe/tables/add}" method="post" th:attr="data-category=${group.key}"
+          <form th:each="item : ${group.value}" th:action="@{/cafe/tables/add}" method="post" th:attr="data-category=${group.key},data-name=${item.name},data-barcode=${item.barcode}"
                 th:with="kinds=${variations.get(item.id)}, extras=${addOns.get(item.id)}, choice=${!variations.get(item.id).isEmpty() or !addOns.get(item.id).isEmpty()}">
             <input type="hidden" name="itemId" th:value="${item.id}">
             <input type="hidden" name="billId" th:value="${bill != null ? bill.id : null}" th:disabled="${bill == null}">
@@ -177,8 +182,38 @@
     const saved = sessionStorage.getItem('cafeCategory') || '';
     const category = chips.some(a => a.dataset.category === saved) ? saved : '';
     chips.forEach(a => a.classList.toggle('active', a.dataset.category === category));
-    document.querySelectorAll('.dishes > form').forEach(form => form.hidden = category !== '' && form.dataset.category !== category);
+    const typed = (find?.value || '').trim().toLowerCase();
+    // a search looks through every category
+    dishes.forEach(form => form.hidden = typed !== ''
+      ? !form.dataset.name.toLowerCase().includes(typed) && !(form.dataset.barcode || '').toLowerCase().includes(typed)
+      : category !== '' && form.dataset.category !== category);
   }
+  const find = document.getElementById('find');
+  const dishes = [...document.querySelectorAll('.dishes > form')];
+  const notFound = document.getElementById('notFound');
+  find?.addEventListener('input', () => {
+    notFound.hidden = true;
+    choose();
+  });
+  // Enter, which a scanner presses itself, adds the item with that barcode, or the only one found
+  find?.addEventListener('keydown', event => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    const typed = find.value.trim().toLowerCase();
+    if (!typed) return;
+    const left = dishes.filter(form => !form.hidden);
+    const one = dishes.find(form => (form.dataset.barcode || '').toLowerCase() === typed) || (left.length === 1 ? left[0] : null);
+    const button = one?.querySelector('.dish');
+    notFound.hidden = Boolean(button && !button.disabled);
+    notFound.textContent = !one ? (left.length ? 'Tap the one you want.' : 'No item has that name or barcode.')
+      : one.dataset.name + ' has no stock.';
+    find.value = '';
+    if (!one && left.length) find.value = typed;
+    choose();
+    button?.click(); // a disabled one does nothing
+  });
+  // ready for the next scan, only where the shop uses barcodes: on a tablet it would open the keyboard
+  if (dishes.some(form => form.dataset.barcode)) find.focus();
   document.getElementById('categories')?.addEventListener('click', event => {
     const chip = event.target.closest('a');
     if (!chip) return;

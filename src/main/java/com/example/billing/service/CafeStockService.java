@@ -30,16 +30,20 @@ public class CafeStockService {
 
     /** Refuses a counted item that has none left. Call it before putting the item on an order. */
     @Transactional(readOnly = true)
-    public void requireStock(Long menuItemId) {
+    public void requireStock(Long menuItemId, int needed) {
         CafeMenuItem item = menuItemId == null ? null : menuRepository.findById(menuItemId).orElse(null);
         if (item != null && item.isTrackStock() && item.getStockQuantity() <= 0) {
             throw new InvalidCafeException(item.getName() + " is out of stock. Enter what arrived under Inventory.");
         }
+        if (item != null && item.isTrackStock() && item.getStockQuantity() < needed) {
+            throw new InvalidCafeException("Only " + item.getStockQuantity() + " " + item.getName() + " left, and "
+                    + "this takes " + needed + ".");
+        }
     }
 
-    /** Takes one out of stock when it is ordered. False when the item is not counted. */
-    public boolean take(Long menuItemId) {
-        return move(menuItemId, 1);
+    /** Takes it out of stock when it is ordered. False when the item is not counted. */
+    public boolean take(Long menuItemId, int quantity) {
+        return move(menuItemId, quantity);
     }
 
     /** Puts back what was taken off an order or a cancelled bill. */

@@ -80,6 +80,7 @@ public class CafeService implements ApplicationRunner {
                 .filter(item -> item.getId() != null || !clean(item.getName()).isEmpty())
                 .toList();
         Set<String> names = new HashSet<>();
+        Set<String> barcodes = new HashSet<>();
         for (CafeMenuItem item : items) {
             item.setName(clean(item.getName()));
             item.setCategory(clean(item.getCategory()));
@@ -89,6 +90,14 @@ public class CafeService implements ApplicationRunner {
             if (!names.add(item.getName().toLowerCase(Locale.ROOT))) {
                 throw new InvalidCafeException(item.getName() + " is on the menu twice.");
             }
+            String barcode = clean(item.getBarcode());
+            item.setBarcode(barcode.isEmpty() ? null : barcode);
+            if (barcode.length() > 40) {
+                throw new InvalidCafeException("The barcode of " + item.getName() + " is too long.");
+            }
+            if (!barcode.isEmpty() && !barcodes.add(barcode.toLowerCase(Locale.ROOT))) {
+                throw new InvalidCafeException("Barcode " + barcode + " is on two items.");
+            }
             if (item.getPrice() == null || item.getPrice().signum() < 0) {
                 throw new InvalidCafeException("Enter a price for " + item.getName() + ".");
             }
@@ -97,6 +106,9 @@ public class CafeService implements ApplicationRunner {
             }
             item.setVariations(options(item.getVariations(), item));
             item.setAddOns(options(item.getAddOns(), item));
+            if (MenuOption.parse(item.getAddOns()).stream().anyMatch(extra -> extra.takes() > 1)) {
+                throw new InvalidCafeException("Only variations of " + item.getName() + " can say how much stock they take.");
+            }
             if (item.getLowAt() != null && (item.getLowAt() < 0 || item.getLowAt() > 100_000)) {
                 throw new InvalidCafeException("Enter a whole number to alert at for " + item.getName() + ".");
             }

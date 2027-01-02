@@ -12,6 +12,8 @@ public class CafeMenuItem {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private String name;
+    @Column(length = 40)
+    private String barcode; // none for what is made to order
     @Enumerated(EnumType.STRING)
     @Column(length = 10)
     private FoodType foodType; // veg where none was chosen
@@ -43,6 +45,8 @@ public class CafeMenuItem {
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getName() { return name; }
+    public String getBarcode() { return barcode; }
+    public void setBarcode(String barcode) { this.barcode = barcode; }
     public FoodType getFoodType() { return foodType != null ? foodType : FoodType.VEG; }
     public void setFoodType(FoodType foodType) { this.foodType = foodType; }
     public void setName(String name) { this.name = name; }
@@ -119,7 +123,7 @@ public class CafeMenuItem {
         var own = com.example.billing.dto.MenuOption.parse(partner);
         return com.example.billing.dto.MenuOption.parse(shop).stream()
                 .map(option -> own.stream().filter(one -> one.name().equalsIgnoreCase(option.name())).findFirst()
-                        .map(one -> new com.example.billing.dto.MenuOption(option.name(), one.price())).orElse(option))
+                        .map(one -> new com.example.billing.dto.MenuOption(option.name(), one.price(), option.takes())).orElse(option))
                 .toList();
     }
 

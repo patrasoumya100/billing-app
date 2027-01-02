@@ -11,6 +11,8 @@
       <small class="hint" th:text="${#temporals.format(one.paidAt, 'dd-MM HH:mm')}">time</small></span>
     <span class="line-amount" th:text="|₹${one.total}|">₹0</span>
     <a class="btn btn-secondary" th:href="@{${base + '/' + one.id}}">Add items</a>
+    <a class="btn btn-secondary" th:if="${receipts != null}" th:href="@{${receipts + '/' + one.id}(print=true)}"
+       target="_blank" rel="noopener">Print</a>
     <form th:if="${canSkip == true}" th:action="@{${base + '/' + one.id + '/skip'}}" method="post" style="margin: 0;">
       <button type="submit" class="btn btn-secondary">No items needed</button>
     </form>

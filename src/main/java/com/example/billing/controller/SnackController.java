@@ -110,6 +110,7 @@ public class SnackController {
                 .toList());
         model.addAttribute("payLater", accounts.payLater(Counter.SNACKS));
         model.addAttribute("pending", billService.pendingOnline());
+        model.addAttribute("receipts", "/snacks/billing/receipt");
         model.addAttribute("canSkip", true); // café orders have no such button
         model.addAttribute("parcelCharge",
                 features.has(com.example.billing.model.Extra.SNACK_PARCEL) ? itemService.setting().getParcelCharge() : null);

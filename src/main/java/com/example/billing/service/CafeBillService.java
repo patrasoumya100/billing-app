@@ -77,7 +77,9 @@ public class CafeBillService {
         CafeMenuItem item = menuRepository.findById(menuItemId)
                 .filter(CafeMenuItem::isAvailable)
                 .orElseThrow(() -> new InvalidCafeException("That item is not available."));
-        stockService.requireStock(menuItemId);
+        int takes = item.variationsFor(null).stream().filter(option -> option.name().equals(variation))
+                .mapToInt(MenuOption::takes).findFirst().orElse(1);
+        stockService.requireStock(menuItemId, takes);
         CafeBill bill;
         if (billId != null) {
             bill = openBill(billId);
@@ -105,17 +107,18 @@ public class CafeBillService {
         String title = name;
         BigDecimal each = price;
         CafeBillItem line = bill.getItems().stream()
-                .filter(existing -> existing.sameAs(title, each, item.getGstRate(), null))
+                .filter(existing -> existing.sameAs(title, each, item.getGstRate(), null) && existing.getHolds() == takes)
                 .findFirst().orElse(null);
         if (line == null) {
             line = new CafeBillItem(bill, item);
             line.choose(title, each);
+            line.setHolds(takes);
             bill.getItems().add(line);
         }
         line.setQuantity(line.getQuantity() + 1);
         bill.ordered(LocalDateTime.now());
-        if (stockService.take(item.getId())) {
-            line.setStockTaken(line.getStockTaken() + 1);
+        if (stockService.take(item.getId(), takes)) {
+            line.setStockTaken(line.getStockTaken() + takes);
         }
         return billRepository.save(bill);
     }
@@ -177,18 +180,18 @@ public class CafeBillService {
         CafeBillItem line = line(bill, lineId);
         int quantity = line.getQuantity() + Integer.signum(by);
         if (by > 0) {
-            stockService.requireStock(line.getMenuItemId());
+            stockService.requireStock(line.getMenuItemId(), line.getHolds());
         }
         boolean fromKitchen = quantity < line.getSentQuantity();
         if (quantity <= 0 && bill.getItems().size() == 1 && bill.getBillNo() != null) {
             // a numbered bill has been handed out, so it must not disappear
             throw new InvalidCafeException("This bill has been printed. Cancel it from Bills instead.");
         }
-        if (by > 0 && stockService.take(line.getMenuItemId())) {
-            line.setStockTaken(line.getStockTaken() + 1);
-        } else if (by < 0 && line.getStockTaken() > quantity) {
-            stockService.giveBack(line.getMenuItemId(), line.getStockTaken() - quantity);
-            line.setStockTaken(quantity);
+        if (by > 0 && stockService.take(line.getMenuItemId(), line.getHolds())) {
+            line.setStockTaken(line.getStockTaken() + line.getHolds());
+        } else if (by < 0 && line.getStockTaken() > quantity * line.getHolds()) {
+            stockService.giveBack(line.getMenuItemId(), line.getStockTaken() - quantity * line.getHolds());
+            line.setStockTaken(quantity * line.getHolds());
         }
         if (fromKitchen) {
             removalRepository.save(new CafeRemoval(bill.getTableName(), line.getName()));
@@ -250,7 +253,8 @@ public class CafeBillService {
         requireCounter(other);
         for (CafeBillItem from : other.getItems()) {
             CafeBillItem same = bill.getItems().stream()
-                    .filter(line -> line.sameAs(from.getName(), from.getPrice(), from.getGstRate(), from.getNote()))
+                    .filter(line -> line.sameAs(from.getName(), from.getPrice(), from.getGstRate(), from.getNote())
+                            && line.getHolds() == from.getHolds())
                     .findFirst().orElse(null);
             if (same == null) {
                 bill.getItems().add(new CafeBillItem(bill, from));
@@ -293,7 +297,7 @@ public class CafeBillService {
             }
             CafeBillItem moved = new CafeBillItem(part, line);
             moved.setQuantity(quantity);
-            moved.setStockTaken(Math.min(line.getStockTaken(), quantity));
+            moved.setStockTaken(Math.min(line.getStockTaken(), quantity * line.getHolds()));
             moved.setSentQuantity(Math.min(line.getSentQuantity(), quantity));
             moved.setLastSlip(Math.min(line.getLastSlip(), quantity));
             part.getItems().add(moved);
@@ -510,14 +514,14 @@ public class CafeBillService {
             Correction correction = corrections.get(line.getId());
             int quantity = correction.quantity();
             for (int extra = line.getQuantity(); extra < quantity; extra++) {
-                stockService.requireStock(line.getMenuItemId());
-                if (stockService.take(line.getMenuItemId())) {
-                    line.setStockTaken(line.getStockTaken() + 1);
+                stockService.requireStock(line.getMenuItemId(), line.getHolds());
+                if (stockService.take(line.getMenuItemId(), line.getHolds())) {
+                    line.setStockTaken(line.getStockTaken() + line.getHolds());
                 }
             }
-            if (line.getStockTaken() > quantity) {
-                stockService.giveBack(line.getMenuItemId(), line.getStockTaken() - quantity);
-                line.setStockTaken(quantity);
+            if (line.getStockTaken() > quantity * line.getHolds()) {
+                stockService.giveBack(line.getMenuItemId(), line.getStockTaken() - quantity * line.getHolds());
+                line.setStockTaken(quantity * line.getHolds());
             }
             if (quantity == 0) {
                 bill.getItems().remove(line);
@@ -673,7 +677,7 @@ public class CafeBillService {
      *
      * @param key "itemId", or "itemId|variation"
      */
-    public record OnlineChoice(String key, CafeMenuItem item, String name, BigDecimal price) {
+    public record OnlineChoice(String key, CafeMenuItem item, String name, BigDecimal price, int takes) {
     }
 
     @Transactional(readOnly = true)
@@ -690,10 +694,10 @@ public class CafeBillService {
                 .forEach(item -> {
                     List<MenuOption> variations = item.variationsFor(partner);
                     if (variations.isEmpty()) {
-                        choices.add(new OnlineChoice(item.getId().toString(), item, item.getName(), item.priceFor(partner)));
+                        choices.add(new OnlineChoice(item.getId().toString(), item, item.getName(), item.priceFor(partner), 1));
                     }
                     variations.forEach(option -> choices.add(new OnlineChoice(item.getId() + "|" + option.name(), item,
-                            item.getName() + " (" + option.name() + ")", option.price())));
+                            item.getName() + " (" + option.name() + ")", option.price(), option.takes())));
                 });
         return choices;
     }
@@ -723,12 +727,13 @@ public class CafeBillService {
             }
             CafeBillItem line = new CafeBillItem(bill, choice.item());
             line.choose(choice.name(), choice.price());
+            line.setHolds(choice.takes());
             line.setQuantity(quantity);
             line.setSentQuantity(quantity); // already made and gone
             for (int i = 0; i < quantity; i++) {
-                stockService.requireStock(choice.item().getId());
-                if (stockService.take(choice.item().getId())) {
-                    line.setStockTaken(line.getStockTaken() + 1);
+                stockService.requireStock(choice.item().getId(), choice.takes());
+                if (stockService.take(choice.item().getId(), choice.takes())) {
+                    line.setStockTaken(line.getStockTaken() + choice.takes());
                 }
             }
             lines.add(line);
