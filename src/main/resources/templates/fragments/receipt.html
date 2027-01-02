@@ -34,6 +34,11 @@
     <th:block th:unless="${#strings.isEmpty(setting.gstin)}"><span th:text="|GST NO: ${setting.gstin}|">GST NO</span><br/></th:block>
   </div>
 
+  <!-- the partner and its order number, large, to match the bill with the parcel -->
+  <div class="rule head shop" th:if="${bill.partnerOrderNo != null}">
+    <strong th:text="|${bill.payment} order ${bill.partnerOrderNo}|">Swiggy order 1234</strong>
+  </div>
+
   <div class="rule meta">
     <div>
       <div th:text="|Customer: ${bill.customerName ?: ''}|">Customer:</div>
@@ -47,7 +52,8 @@
     </div>
   </div>
 
-  <div class="rule">
+  <!-- an online order with its amount alone has no lines to show -->
+  <div class="rule" th:unless="${bill.items.isEmpty()}">
     <table class="lines">
       <thead><tr><th>S.</th><th>Description</th><th>Qty</th><th>Rate</th><th>Amt</th></tr></thead>
       <tbody>
@@ -60,7 +66,7 @@
   </div>
 
   <div class="rule meta">
-    <div th:text="|Item Qty: ${bill.itemCount}|">Item Qty:</div>
+    <div th:text="${bill.items.isEmpty()} ? '' : |Item Qty: ${bill.itemCount}|">Item Qty:</div>
     <div class="totals">
       <div><strong>SUB TOTAL:</strong> <span th:text="${#numbers.formatDecimal(bill.subtotal, 1, 2)}">0.00</span></div>
       <div th:if="${bill.discount.signum() > 0}">
@@ -90,7 +96,6 @@
     <p>1. Goods once sold will not be taken back or exchanged.</p>
     <p th:if="${bill.pointsEarned > 0}" th:text="|Reward points earned: ${bill.pointsEarned}|">Points</p>
     <p th:if="${bill.paid and bill.partnerOrderNo == null}" th:text="${bill.payment == 'Pay later'} ? 'To be paid later' : |Paid: ${bill.paymentSummary}|">Paid:</p>
-    <p th:if="${bill.paid and bill.partnerOrderNo != null}" th:text="${bill.paymentText}">Swiggy order</p>
   </div>
   <div th:replace="~{fragments/upi :: printed(${upiQr})}"></div>
   <div class="meta" style="margin-top: 14px; justify-content: flex-end;">

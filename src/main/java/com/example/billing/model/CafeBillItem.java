@@ -15,7 +15,8 @@ public class CafeBillItem implements BillLine {
     private CafeBill bill;
     private String name;
     private Long menuItemId;
-    private Integer stockTaken; // how many of this line came out of stock
+    private Integer stockTaken; // how much of this line came out of stock
+    private Integer holds; // what one of them takes from stock; null for 1
     @Column(precision = 12, scale = 2)
     private BigDecimal price;
     @Column(precision = 5, scale = 2)
@@ -50,6 +51,7 @@ public class CafeBillItem implements BillLine {
         this.note = other.note;
         this.quantity = other.quantity;
         this.stockTaken = other.stockTaken;
+        this.holds = other.holds;
         this.sentQuantity = other.sentQuantity;
         this.lastSlip = other.lastSlip;
     }
@@ -71,6 +73,8 @@ public class CafeBillItem implements BillLine {
 
     public Long getId() { return id; }
     public Long getMenuItemId() { return menuItemId; }
+    public int getHolds() { return holds != null ? holds : 1; }
+    public void setHolds(int holds) { this.holds = holds == 1 ? null : holds; }
     public int getStockTaken() { return stockTaken != null ? stockTaken : 0; }
     public void setStockTaken(int stockTaken) { this.stockTaken = stockTaken; }
     public String getName() { return name; }

@@ -92,6 +92,12 @@ class SnackNoStockTest {
         mvc.perform(post("/snacks/billing/online/" + id + "/skip"))
                 .andExpect(content().string(containsString("not taken out of stock")));
         mvc.perform(get("/snacks/billing")).andExpect(content().string(containsString("No items needed")));
+        // the waiting order can be printed with its amount alone, with no empty item lines
+        mvc.perform(get("/snacks/billing")).andExpect(content().string(containsString("/snacks/billing/receipt/" + id + "?print=true")));
+        mvc.perform(get("/snacks/billing/receipt/" + id)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("G.TOTAL")))
+                .andExpect(content().string(containsString("Swiggy order 34567")))
+                .andExpect(content().string(not(containsString("Item Qty"))));
         mvc.perform(post("/snacks/billing/online/" + id + "/skip")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Close this order without items?")));
         mvc.perform(post("/snacks/billing/online/" + id + "/skip").param("confirmed", "true"))

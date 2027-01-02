@@ -12,6 +12,7 @@
     .menu td select { width: 96px; margin: 0; padding: 8px 4px; }
     .menu td input[type="number"] { width: 68px; }
     .menu td input.name { width: 150px; }
+    .menu td input.barcode { width: 130px; }
     .menu td input[list] { width: 100px; }
     .menu td input[type="checkbox"] { width: auto; }
     .menu td input[type="number"].rate { display: block; width: 100%; }
@@ -25,6 +26,7 @@
   <h1>Inventory</h1>
   <th:block th:replace="~{fragments/cafe-items-tabs :: tabs('items')}"></th:block>
   <p class="subtitle">Café items and prices. Prices include GST. Untick On sale when an item is sold out.
+    A variation can take more than one from stock: Box:200/6 takes 6.
     <th:block th:if="${stock}">Tick Count stock only for items you keep, enter what arrived or was thrown away, then save. If a count is wrong, type what is really there under Actual count.</th:block></p>
   <p th:if="${message}" th:text="${message}" class="success"></p>
   <p th:if="${error}" th:text="${error}" class="error"></p>
@@ -35,7 +37,7 @@
   <form th:action="@{/cafe/menu/save}" method="post">
     <div class="card card-flush">
       <table class="menu">
-        <thead><tr><th>Item</th><th>Food type</th><th>Category</th><th>Price (₹)</th><th>GST %</th><th>On sale</th><th th:text="${ratePartners.isEmpty()} ? 'Options' : 'Options &amp; partner prices'">Options</th>
+        <thead><tr><th>Item</th><th>Barcode</th><th>Food type</th><th>Category</th><th>Price (₹)</th><th>GST %</th><th>On sale</th><th th:text="${ratePartners.isEmpty()} ? 'Options' : 'Options &amp; partner prices'">Options</th>
           <th:block th:if="${stock}"><th>Count stock</th><th>In stock</th><th>Actual count</th><th>Alert at</th><th>Received</th><th>Wasted</th><th>
             <select id="status" aria-label="Show status">
               <option value="">Status: All</option>
@@ -47,6 +49,8 @@
           <td>
             <input type="hidden" class="item-id" th:name="items[__${row.index}__].id" th:value="${item.id}">
             <input type="text" class="name" aria-label="Item name" required th:name="items[__${row.index}__].name" th:value="${item.name}">
+          </td>
+          <td><input type="text" class="barcode" maxlength="40" placeholder="Optional" th:aria-label="|Barcode of ${item.name}|" th:name="items[__${row.index}__].barcode" th:value="${item.barcode}">
           </td>
           <td><select aria-label="Food type" th:name="items[__${row.index}__].foodType">
             <option th:each="type : ${foodTypes}" th:value="${type.name()}" th:text="${type.label}" th:selected="${item.foodType == type}">Veg</option>
@@ -102,6 +106,7 @@
   <template id="newRow">
     <tr>
       <td><input type="text" class="name" name="items[__i__].name" aria-label="Item name" placeholder="New item" required></td>
+      <td><input type="text" class="barcode" name="items[__i__].barcode" maxlength="40" placeholder="Optional" aria-label="Barcode"></td>
       <td><select name="items[__i__].foodType" aria-label="Food type">
         <option th:each="type : ${foodTypes}" th:value="${type.name()}" th:text="${type.label}">Veg</option>
       </select></td>
@@ -139,6 +144,11 @@
   document.getElementById('addItem').addEventListener('click', () => {
     rows.insertAdjacentHTML('beforeend', template.replaceAll('__i__', nextIndex).replaceAll('items[ROW]', 'items[' + nextIndex++ + ']'));
     rows.lastElementChild.querySelector('input').focus();
+  });
+
+  // a scanner presses Enter after the code, which must not save the screen
+  rows.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && event.target.classList.contains('barcode')) event.preventDefault();
   });
 
   // A saved item is removed only when the menu is saved
