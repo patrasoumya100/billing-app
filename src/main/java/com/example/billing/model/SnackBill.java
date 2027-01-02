@@ -32,6 +32,7 @@ public class SnackBill implements CustomerBill {
     private String partnerOrderNo; // the partner's number for an online order
     @Column(precision = 12, scale = 2)
     private BigDecimal orderAmount; // of an online order, as the partner shows it
+    private Boolean noItems; // an online order closed without its items being entered
     private LocalDateTime paidAt;
 
     @OneToMany(mappedBy = "bill", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
@@ -84,7 +85,8 @@ public class SnackBill implements CustomerBill {
 
     /** What the items come to, before any discount. */
     public BigDecimal getSubtotal() {
-        return items.stream().map(SnackBillItem::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        // with its amount alone, the amount is all there is to print
+        return isWithoutItems() ? orderAmount : items.stream().map(SnackBillItem::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     public void setDiscount(com.example.billing.dto.Discount discount) {
@@ -127,13 +129,21 @@ public class SnackBill implements CustomerBill {
 
     /** What the customer pays. */
     public BigDecimal getTotal() {
-        return isPending() ? orderAmount : totalFor(getSubtotal());
+        return isWithoutItems() ? orderAmount : totalFor(getSubtotal());
     }
 
     /** An online order saved with its amount alone: what was sold is still to be entered. */
     public boolean isPending() {
+        return isWithoutItems() && !Boolean.TRUE.equals(noItems);
+    }
+
+    /** An online order with its amount alone, whether still waiting or closed as it is. */
+    public boolean isWithoutItems() {
         return orderAmount != null && items.isEmpty();
     }
+
+    /** No longer asks for the items; they can still be added from Sales. */
+    public void closeWithoutItems() { this.noItems = true; }
 
     public void setOrderAmount(BigDecimal orderAmount) { this.orderAmount = orderAmount; }
 }

@@ -27,6 +27,7 @@ public class SnackBillItem implements BillLine {
     private BigDecimal typedAmount; // charged in place of price x quantity, when typed on Edit Bill
 
     private Integer holds; // on another way of selling: what one took from stock then
+    private Boolean uncounted; // billed while stock was not counted, so it took none
 
     public SnackBillItem() {
     }
@@ -54,6 +55,10 @@ public class SnackBillItem implements BillLine {
     public int stockUsed(int count) {
         return holds == null ? count : count * holds;
     }
+
+    /** Whether billing this line took stock, so that cancelling or changing it puts stock back. */
+    public boolean isFromStock() { return !Boolean.TRUE.equals(uncounted); }
+    public void setUncounted() { this.uncounted = true; }
 
     /** The name in sales reports, where bags must not be added to kilos. */
     public String getReportName() {

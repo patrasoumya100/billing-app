@@ -24,6 +24,7 @@ import java.math.BigDecimal;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -86,19 +87,19 @@ public class ExcelService {
         return workbook("Stock", new String[]{"Item", "Category", "In Stock", "Status"}, rows, null);
     }
 
-    /** The snacks stock as it is now. */
-    public byte[] snackStock(List<SnackItem> items) {
+    /** The snacks items, with their stock where it is counted. */
+    public byte[] snackStock(List<SnackItem> items, boolean counted) {
         List<Object[]> rows = items.stream().map(item -> new Object[]{item.getName(),
                 item.getCategory() != null ? item.getCategory() : "",
                 item.getBarcode() != null ? item.getBarcode() : "",
-                item.getUnit() == SaleUnit.PIECE ? (Object) item.getPrice() : item.getPrice() + " per " + item.getUnit().getPriced()
+                item.isOpenPrice() ? "At billing" : item.getUnit() == SaleUnit.PIECE ? (Object) item.getPrice() : item.getPrice() + " per " + item.getUnit().getPriced()
                         + item.getWays().stream().map(way -> ", " + way.getPrice() + " per " + way.getUnit().getLabel())
                         .collect(java.util.stream.Collectors.joining()),
                 item.getGstRate(),
-                item.getUnit().isMeasured() ? item.getStockText() : (Object) item.getStockQuantity(),
-                item.getStockStatus()}).toList();
-        return workbook("Stock", new String[]{"Item", "Category", "Barcode", "Price (Rs)", "GST %", "In Stock", "Status"},
-                rows, null);
+                item.isOpenPrice() ? "-" : item.getUnit().isMeasured() ? item.getStockText() : (Object) item.getStockQuantity(),
+                item.getStockStatus()}).map(row -> counted ? row : Arrays.copyOf(row, 5)).toList();
+        String[] columns = {"Item", "Category", "Barcode", "Price (Rs)", "GST %", "In Stock", "Status"};
+        return workbook(counted ? "Stock" : "Items", counted ? columns : Arrays.copyOf(columns, 5), rows, null);
     }
 
     /** Raw material over the period, and the production that used it. */

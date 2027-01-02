@@ -31,6 +31,7 @@ public class SnackItem {
     private boolean available = true;
     private int stockQuantity;
     private Integer lowAt; // alert level in pieces, g or ml; null for 5 pieces, a kg or a litre
+    private Boolean openPrice; // no fixed price: it is typed while billing, and no stock is kept
 
     @Column(length = 2000)
     private String partnerRates;
@@ -54,8 +55,14 @@ public class SnackItem {
     public void setPrice(BigDecimal price) { this.price = price; }
     public BigDecimal getGstRate() { return gstRate; }
     public void setGstRate(BigDecimal gstRate) { this.gstRate = gstRate; }
+    public boolean isOpenPrice() { return Boolean.TRUE.equals(openPrice); }
+    public void setOpenPrice(boolean openPrice) { this.openPrice = openPrice; }
+
     /** How Inventory describes what is left. */
     public String getStockStatus() {
+        if (isOpenPrice()) {
+            return "Not counted";
+        }
         if (stockQuantity <= 0) {
             return "Out of stock";
         }
@@ -73,7 +80,7 @@ public class SnackItem {
 
     /** At or below its own level; without one, five pieces or a kilogram or litre. */
     public boolean isLow() {
-        return stockQuantity <= getLowLevel();
+        return !isOpenPrice() && stockQuantity <= getLowLevel();
     }
 
     public SaleUnit getUnit() { return unit != null ? unit : SaleUnit.PIECE; }
@@ -108,7 +115,7 @@ public class SnackItem {
     public BigDecimal priceOf(SaleUnit sold) { return way(sold) == null ? null : way(sold).getPrice(); }
     public BigDecimal ownPriceOf(SaleUnit sold, String partner) { return way(sold) == null ? null : way(sold).ownPrice(partner); }
     /** Whether billing has to ask how it is being bought. */
-    public boolean isAsked() { return getUnit().isMeasured() || !ways.isEmpty(); }
+    public boolean isAsked() { return isOpenPrice() || getUnit().isMeasured() || !ways.isEmpty(); }
     /** "about 300 pieces · about 2 bags", as things never weigh quite the same; empty without other ways. */
     public String getWaysText() {
         return getWays().stream()
@@ -117,6 +124,9 @@ public class SnackItem {
     }
     /** The price on the billing card: one line for each way it is sold. */
     public List<String> cardPrices(String partner) {
+        if (isOpenPrice()) {
+            return List.of();
+        }
         if (ways.isEmpty()) {
             return List.of(priceText(partner));
         }

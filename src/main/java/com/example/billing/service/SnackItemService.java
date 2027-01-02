@@ -156,6 +156,7 @@ public class SnackItemService {
         item.setBarcode(code.isEmpty() ? null : code);
         item.setName(title);
         item.setUnit(unit);
+        item.setOpenPrice(false); // saveOpenPrice sets it after
         item.setPrice(amount);
         item.setGstRate(gst);
         item.setAvailable(available);
@@ -252,6 +253,16 @@ public class SnackItemService {
                 lowAt, actual, note, partnerPrices);
         item.setWays(chosen);
         item.setFoodType(food);
+        return item;
+    }
+
+    /** An item with no fixed price, such as Tiffin: it is typed while billing, and no stock is kept. */
+    public SnackItem saveOpenPrice(Long id, String barcode, String name, String gstRate, boolean available,
+                                   String category, FoodType food) {
+        SnackItem item = saveCounted(id, barcode, name, "0", gstRate, available, "", "", category, SaleUnit.PIECE,
+                null, "", "", Map.of(), List.of(), food);
+        item.setOpenPrice(true);
+        item.setPartnerRates(null);
         return item;
     }
 
@@ -402,6 +413,9 @@ public class SnackItemService {
         BigDecimal more = decimal(percent, "500", "Enter the percent to add, from 0 to 500.");
         int filled = 0;
         for (SnackItem item : items()) {
+            if (item.isOpenPrice()) {
+                continue; // there is no shop price to add to
+            }
             boolean others = false;
             for (SnackWay way : item.getWays()) {
                 if (way.ownPrice(partner) == null) {
@@ -441,13 +455,25 @@ public class SnackItemService {
         }
     }
 
+    /** Whether stock is counted; when it is not, anything can be billed and billing takes none. */
+    @Transactional(readOnly = true)
+    public boolean stockCounted() {
+        return setting().isStockCounted();
+    }
+
+    public void saveStockCounted(boolean counted) {
+        SnackSetting setting = setting();
+        setting.setStockCounted(counted);
+        settingRepository.save(setting);
+    }
+
     /** Takes sold items out of stock, or puts them back when the number is negative. */
     void sell(Long itemId, int quantity) {
         SnackItem item = itemRepository.findById(itemId).orElse(null);
         if (item == null || quantity == 0) {
             return;
         }
-        if (quantity > 0 && quantity > item.getStockQuantity()) {
+        if (quantity > 0 && quantity > item.getStockQuantity() && stockCounted()) {
             throw new InvalidSnackException(item.getStockQuantity() <= 0
                     ? item.getName() + " is out of stock. Enter what arrived under Inventory."
                     : "Only " + item.getStockText() + " " + item.getName() + " in stock.");

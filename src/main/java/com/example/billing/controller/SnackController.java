@@ -79,7 +79,9 @@ public class SnackController {
 
     @GetMapping("/billing")
     public String billing(HttpSession session, Model model) {
-        model.addAttribute("lowStock", itemService.items().stream().filter(item -> item.isAvailable() && item.isLow())
+        boolean counted = itemService.stockCounted();
+        model.addAttribute("stockCounted", counted);
+        model.addAttribute("lowStock", itemService.items().stream().filter(item -> counted && item.isAvailable() && item.isLow())
                 .map(item -> item.getName() + " (" + item.getStockText() + ")").toList());
         Map<Long, Integer> cart = cart(session);
         String channel = channel(session);
@@ -98,14 +100,17 @@ public class SnackController {
         model.addAttribute("searchable", itemService.items().stream().filter(SnackItem::isAvailable)
                 .map(item -> Map.ofEntries(Map.entry("id", item.getId()), Map.entry("name", item.getName()),
                         Map.entry("barcode", item.getBarcode() == null ? "" : item.getBarcode()),
-                        Map.entry("price", item.priceText(channel)), Map.entry("stock", item.getStockQuantity()),
-                        Map.entry("left", item.getStockText()), Map.entry("unit", item.getUnit().name()),
+                        Map.entry("price", item.isOpenPrice() ? "" : item.priceText(channel)),
+                        Map.entry("stock", counted && !item.isOpenPrice() ? item.getStockQuantity() : Integer.MAX_VALUE),
+                        Map.entry("left", counted && !item.isOpenPrice() ? item.getStockText() : ""),
+                        Map.entry("open", item.isOpenPrice()), Map.entry("unit", item.getUnit().name()),
                         Map.entry("measured", item.getUnit().isMeasured()),
-                        Map.entry("ways", popupWays(item, channel)),
+                        Map.entry("ways", popupWays(item, channel, counted)),
                         Map.entry("food", item.getFoodType() == null ? "" : item.getFoodType().name())))
                 .toList());
         model.addAttribute("payLater", accounts.payLater(Counter.SNACKS));
         model.addAttribute("pending", billService.pendingOnline());
+        model.addAttribute("canSkip", true); // café orders have no such button
         model.addAttribute("parcelCharge",
                 features.has(com.example.billing.model.Extra.SNACK_PARCEL) ? itemService.setting().getParcelCharge() : null);
         model.addAttribute("upi", features.has(com.example.billing.model.Extra.SNACK_UPI) && itemService.setting().getUpiId() != null);
@@ -121,18 +126,18 @@ public class SnackController {
     }
 
     /** The choices of the billing popup for an item sold in more than one way; empty otherwise. */
-    private static List<Map<String, Object>> popupWays(SnackItem item, String channel) {
+    private static List<Map<String, Object>> popupWays(SnackItem item, String channel, boolean counted) {
         if (item.getWays().isEmpty()) {
             return List.of();
         }
         List<Map<String, Object>> ways = new ArrayList<>();
         SaleUnit unit = item.getUnit();
         ways.add(Map.of("key", item.getId(), "label", "Per " + (unit.getPriced().isEmpty() ? unit.getLabel() : unit.getPriced()),
-                "price", "₹" + item.priceFor(channel), "left", item.getStockText(),
+                "price", "₹" + item.priceFor(channel), "left", counted ? item.getStockText() : "",
                 "counted", !unit.isMeasured()));
         item.getWays().forEach(way -> ways.add(Map.of("key", SnackBillService.wayKey(item.getId(), way.getUnit()),
                 "label", "Per " + way.getUnit().getLabel(), "price", "₹" + way.priceFor(channel),
-                "left", "about " + Math.max(0, item.getStockQuantity() / way.getHolds()) + " " + way.getUnit().getMany(),
+                "left", counted ? "about " + Math.max(0, item.getStockQuantity() / way.getHolds()) + " " + way.getUnit().getMany() : "",
                 "counted", true)));
         return ways;
     }
@@ -146,7 +151,7 @@ public class SnackController {
             } else if (item.get().isAsked()) {
                 redirect.addFlashAttribute("ask", item.get().getId()); // the screen asks how much
             } else {
-                add(item.get().getId(), null, null, session, redirect);
+                add(item.get().getId(), null, null, null, session, redirect);
             }
         }
         return "redirect:/snacks/billing";
@@ -155,13 +160,15 @@ public class SnackController {
     /** A piece, or for what is weighed a quantity in grams or ml, or a sum of money. */
     @PostMapping("/billing/add")
     public String add(@RequestParam Long itemId, @RequestParam(required = false) String quantity,
-                      @RequestParam(required = false) String money, HttpSession session,
+                      @RequestParam(required = false) String money,
+                      @RequestParam(required = false) String price, HttpSession session,
                       RedirectAttributes redirect) {
         try {
             Map<Long, Integer> cart = cart(session);
             Map<Long, BigDecimal> charges = charges(session);
-            if (money == null && (SnackBillService.isWayKey(itemId)
-                    || !itemService.item(itemId).getUnit().isMeasured())) {
+            if (price != null) {
+                billService.addOpen(cart, itemId, price);
+            } else if (money == null && (itemId < 0 || !itemService.item(itemId).getUnit().isMeasured())) {
                 billService.add(cart, itemId, count(quantity));
             } else {
                 billService.addMeasured(cart, charges, itemId, quantity, money, channel(session));
@@ -239,6 +246,28 @@ public class SnackController {
         return "redirect:/snacks/billing";
     }
 
+    /** "No items needed": the order stays as its amount alone. */
+    @PostMapping("/billing/online/{id}/skip")
+    public String skipOnlineItems(@PathVariable Long id, @RequestParam(defaultValue = "false") boolean confirmed,
+                                  HttpServletRequest request, Model model, RedirectAttributes redirect) {
+        try {
+            if (!confirmed) {
+                SnackBill bill = billService.pending(id);
+                return Confirmation.ask(model, request, "Close this order without items?",
+                        List.of(bill.getPayment() + " order " + bill.getPartnerOrderNo() + " of ₹" + bill.getTotal(),
+                                "Its amount stays in the sales. Item sales and GST will not include it"
+                                        + (itemService.stockCounted() ? ". Its items are not taken out of stock" : "")),
+                        "Yes, close it", "/snacks/billing");
+            }
+            SnackBill bill = billService.closeWithoutItems(id);
+            redirect.addFlashAttribute("message", bill.getPayment() + " order " + bill.getPartnerOrderNo()
+                    + " closed without items.");
+        } catch (InvalidSnackException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/snacks/billing";
+    }
+
     @GetMapping("/billing/online/{id}")
     public String onlineItems(@PathVariable Long id, Model model, RedirectAttributes redirect) {
         try {
@@ -246,8 +275,10 @@ public class SnackController {
             model.addAttribute("bill", bill);
             model.addAttribute("back", "/snacks/billing");
             model.addAttribute("action", "/snacks/billing/online/" + id);
+            boolean counted = itemService.stockCounted();
+            model.addAttribute("stockCounted", counted);
             model.addAttribute("choices", itemService.items().stream().filter(SnackItem::isAvailable)
-                    .flatMap(item -> choices(item, bill.getPayment()))
+                    .flatMap(item -> choices(item, bill.getPayment(), counted))
                     .toList());
             return "cafe/online-items";
         } catch (InvalidSnackException e) {
@@ -257,16 +288,17 @@ public class SnackController {
     }
 
     /** What a waiting order can be filled with; every way an item is sold. */
-    private static java.util.stream.Stream<Map<String, Object>> choices(SnackItem item, String partner) {
+    private static java.util.stream.Stream<Map<String, Object>> choices(SnackItem item, String partner, boolean counted) {
         List<Map<String, Object>> choices = new ArrayList<>();
         choices.add(Map.of("key", item.getId().toString(), "name", item.getName(),
                 "price", item.priceFor(partner), "per", item.getUnit().getPer(), "unit", item.getUnit().getSmall(),
-                "shown", item.priceText(partner), "left", item.getStockText()));
+                "shown", item.isOpenPrice() ? "-" : item.priceText(partner),
+                "left", counted && !item.isOpenPrice() ? item.getStockText() : ""));
         item.getWays().forEach(way -> choices.add(Map.of(
                 "key", "" + SnackBillService.wayKey(item.getId(), way.getUnit()),
                 "name", SnackBillItem.reportName(item.getName(), way.getUnit()),
                 "price", way.priceFor(partner), "per", 1, "unit", "", "shown", "₹" + way.priceFor(partner),
-                "left", "about " + item.getStockQuantity() / way.getHolds() + " " + way.getUnit().getMany())));
+                "left", counted ? "about " + item.getStockQuantity() / way.getHolds() + " " + way.getUnit().getMany() : "")));
         return choices.stream();
     }
 
@@ -472,6 +504,7 @@ public class SnackController {
                 add = true;
             }
         }
+        model.addAttribute("stockCounted", itemService.stockCounted());
         model.addAttribute("item", item);
         model.addAttribute("canDelete", item != null && itemService.canDelete(item.getId()));
         model.addAttribute("adding", add && item == null);
@@ -503,6 +536,7 @@ public class SnackController {
 
     private String editTable(Map<String, String> typed, Model model) {
         model.addAttribute("typed", typed);
+        model.addAttribute("stockCounted", itemService.stockCounted());
         model.addAttribute("partners", onlinePartners());
         model.addAttribute("items", itemService.items());
         model.addAttribute("categories", itemService.categories());
@@ -538,7 +572,8 @@ public class SnackController {
                        @RequestParam(defaultValue = "") String barcode,
                        @RequestParam String name,
                        @RequestParam(defaultValue = "") String category,
-                       @RequestParam(required = false) SaleUnit unit, @RequestParam String price, @RequestParam String gstRate,
+                       @RequestParam(required = false) SaleUnit unit, @RequestParam(defaultValue = "") String price,
+                       @RequestParam(defaultValue = "false") boolean openPrice, @RequestParam String gstRate,
                        @RequestParam(defaultValue = "false") boolean available,
                        @RequestParam(defaultValue = "") String received,
                        @RequestParam(defaultValue = "") String wasted,
@@ -549,10 +584,13 @@ public class SnackController {
                        @RequestParam Map<String, String> fields,
                        RedirectAttributes redirect) {
         try {
-            SnackItem item = itemService.saveCounted(id, barcode, name, price, gstRate, available, received, wasted,
-                    category, unit, lowAt, actual, note, partnerPrices(fields, "rate|"),
-                    ways(fields), foodType);
-            redirect.addFlashAttribute("message", item.getName() + " saved. In stock: " + item.getStockText() + ".");
+            SnackItem item = openPrice
+                    ? itemService.saveOpenPrice(id, barcode, name, gstRate, available, category, foodType)
+                    : itemService.saveCounted(id, barcode, name, price, gstRate, available, received, wasted,
+                            category, unit, lowAt, actual, note, partnerPrices(fields, "rate|"),
+                            ways(fields), foodType);
+            redirect.addFlashAttribute("message", item.getName() + " saved."
+                    + (itemService.stockCounted() && !item.isOpenPrice() ? " In stock: " + item.getStockText() + "." : ""));
             return "redirect:/snacks/items";
         } catch (InvalidSnackException e) {
             redirect.addFlashAttribute("error", e.getMessage());
@@ -607,7 +645,7 @@ public class SnackController {
     @GetMapping("/items/download")
     public ResponseEntity<byte[]> download(@RequestParam(defaultValue = "") String status) {
         byte[] file = excelService.snackStock(itemService.items().stream()
-                .filter(item -> status.isEmpty() || item.getStockStatus().equals(status)).toList());
+                .filter(item -> status.isEmpty() || item.getStockStatus().equals(status)).toList(), itemService.stockCounted());
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=snack_stock_" + LocalDate.now() + ".xlsx")
@@ -619,6 +657,9 @@ public class SnackController {
     public String report(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                          Model model) {
+        if (!itemService.stockCounted()) {
+            return "redirect:/snacks/items";
+        }
         LocalDate end = to != null ? to : LocalDate.now();
         LocalDate start = from != null ? from : LocalDate.of(2000, 1, 1);
         model.addAttribute("today", LocalDate.now());
@@ -714,7 +755,7 @@ public class SnackController {
     public String edit(@PathVariable Long id, Model model, RedirectAttributes redirect) {
         try {
             SnackBill bill = billService.bill(id);
-            if (bill.isPaid() && bill.isPending()) {
+            if (bill.isPaid() && bill.isWithoutItems()) {
                 return "redirect:/snacks/billing/online/" + id;
             }
             if (bill.isPaid()) {
@@ -819,6 +860,17 @@ public class SnackController {
     public String savePartners(@RequestParam(required = false) List<String> partner, RedirectAttributes redirect) {
         itemService.savePartners(partner != null ? partner : List.of());
         redirect.addFlashAttribute("message", "Online partners saved.");
+        return "redirect:/snacks/setup";
+    }
+
+    /** Counting stock, or billing without it. */
+    @PostMapping("/setup/stock")
+    public String saveStockCount(@RequestParam(defaultValue = "false") boolean counted, RedirectAttributes redirect) {
+        boolean before = itemService.stockCounted();
+        itemService.saveStockCounted(counted);
+        redirect.addFlashAttribute("message", !counted ? "Stock is not counted now. Any item on sale can be billed."
+                : before ? "Stock is counted."
+                : "Stock is counted again. Enter what is on the shelf under Inventory.");
         return "redirect:/snacks/setup";
     }
 

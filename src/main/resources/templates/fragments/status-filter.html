@@ -11,11 +11,12 @@
     const rows = [...document.querySelectorAll('tr[data-status]')];
     const word = find ? find.value.trim().toLowerCase() : '';
     // name, category and barcode are the first three columns
-    rows.forEach(row => row.hidden = status.value !== '' && row.dataset.status !== status.value
+    const picked = status ? status.value : ''; // no status column where stock is not counted
+    rows.forEach(row => row.hidden = picked !== '' && row.dataset.status !== picked
         || word !== '' && ![...row.cells].slice(0, 3).some(cell => cell.textContent.toLowerCase().includes(word)));
     document.getElementById('none').hidden = rows.some(row => !row.hidden);
     const url = new URL(download.href);
-    status.value ? url.searchParams.set('status', status.value) : url.searchParams.delete('status');
+    picked ? url.searchParams.set('status', picked) : url.searchParams.delete('status');
     download.href = url;
   }
   status?.addEventListener('change', filter);
